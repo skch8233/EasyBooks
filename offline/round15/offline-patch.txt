@@ -649,17 +649,19 @@ index 8831db1..efac9ae 100644
  ## Lock files
  The platform's Save to GitHub does not upload `yarn.lock` files. Copies are kept in `offline/locks/` (`frontend-yarn-lock.txt`, `desktop-yarn-lock.txt`), and the GitHub build restores them before installing. If you add or upgrade packages, refresh the copies:
 diff --git a/offline/build-settings.txt b/offline/build-settings.txt
-index ca412c2..2a2d495 100644
+index ca412c2..1015c7a 100644
 --- a/offline/build-settings.txt
 +++ b/offline/build-settings.txt
-@@ -1,5 +1,5 @@
+@@ -1,6 +1,6 @@
 -# Easy Books offline build settings - the ONE place to change them. (Plain .txt on purpose: *.env files are not saved to GitHub.)
 -# WEBSITE_URL: your live Easy Books website, used by "Activate online" in the offline app.
 +# EASYTALLY BOOKS offline build settings - the ONE place to change them. (Plain .txt on purpose: *.env files are not saved to GitHub.)
 +# WEBSITE_URL: your live EASYTALLY BOOKS website, used by "Activate online" in the offline app.
  # Leave as https://YOUR-EASYBOOKS-SITE until you have a website; customers then use the paste-code option.
- WEBSITE_URL=https://YOUR-EASYBOOKS-SITE
+-WEBSITE_URL=https://YOUR-EASYBOOKS-SITE
++WEBSITE_URL=https://hannusoft.com
  # MongoDB database engine bundled inside the installer (Windows x64 ZIP).
+ MONGODB_ZIP=https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-7.0.14.zip
 diff --git a/offline/desktop/main.js b/offline/desktop/main.js
 index be9e05d..a1bba3b 100644
 --- a/offline/desktop/main.js

@@ -217,3 +217,6 @@ Round 14 decisions (user):
 - Rename product from "Easy Books" to the new name everywhere.
 - User decisions: name exactly "EASYTALLY BOOKS". Apply to "Online and the offline installer too". Offline: "Yes, wait and include the new name in that same offline build" — i.e. the pending Round 15 offline build (v1.0.14 code + side menu) must ALSO carry the rename (app title, window title, installer name/shortcut, screens, invoices/emails branding). Keep the download link working (if the .exe file name changes, keep EasyBooksSetup.exe available too or keep that file name).
 - Keep "by Hannusoft Private Limited" branding. Do not change data/licence compatibility for existing users.
+
+## Round 17 — live domain
+- App is live at https://hannusoft.com (production on Emergent). Use it as the website address everywhere it's needed: offline "Activate online" licence server (WEBSITE_URL in offline/build-settings.txt / offline build), shared invoice/payment links, emails, download/activate page links.

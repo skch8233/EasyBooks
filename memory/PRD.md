@@ -130,3 +130,7 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - All visible branding (screens, page title, emails, invoices/PDF, Razorpay checkout, offline window/installer/shortcut) renamed to "EASYTALLY BOOKS"; Hannusoft branding kept
 - Compatibility kept: EasyBooksSetup.exe file name + download link, appId in.hannusoft.easybooks, registry key Software\Hannusoft\EasyBooks, DB name, machine-ID salt, licence key formats; offline userData pinned to old "Easy Books" folder so existing data stays
 - Offline build = d55a429 (v1.0.14) + offline/round15/offline-patch.txt (side menu + rename only); regenerate with offline/round15/rename.py
+
+## Round 17 - Live domain https://hannusoft.com (Nov 2026)
+- Offline build: WEBSITE_URL=https://hannusoft.com in offline/build-settings.txt and in offline/round15/offline-patch.txt (v1.0.14 + side menu + rename + URL); "Activate online" posts to https://hannusoft.com/api/shop/activate (verified reachable)
+- Emails: emailer.site_url() uses the https Origin/Referer of the current request (live domain in production), falling back to PUBLIC_APP_URL env; WhatsApp/pay/invoice share links already use window.location.origin

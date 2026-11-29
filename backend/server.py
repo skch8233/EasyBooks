@@ -5,6 +5,7 @@ load_dotenv(Path(__file__).parent / ".env")
 
 import logging
 import os
+from urllib.parse import urlparse
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 import jwt
@@ -12,6 +13,7 @@ from pymongo import ASCENDING, DESCENDING
 from starlette.middleware.cors import CORSMiddleware
 
 from db import db, client
+from emailer import REQUEST_ORIGIN
 import auth
 import routes_ledgers
 import routes_vouchers
@@ -57,6 +59,8 @@ BILLING_BLOCK = ("/api/reports/", "/api/depreciation", "/api/tax-provision", "/a
 
 @app.middleware("http")
 async def billing_only_guard(request, call_next):
+    o = urlparse(request.headers.get("origin") or request.headers.get("referer") or "")
+    REQUEST_ORIGIN.set(f"{o.scheme}://{o.netloc}" if o.scheme == "https" and o.netloc and o.hostname not in ("localhost", "127.0.0.1") else "")
     p = request.url.path
     if p.startswith(BILLING_BLOCK) and not (p == "/api/reports/register" and request.query_params.get("voucher_type", "sales") == "sales"):
         h = request.headers.get("authorization", "")

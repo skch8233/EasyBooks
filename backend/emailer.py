@@ -2,6 +2,7 @@ import ipaddress
 import logging
 import os
 import re
+from contextvars import ContextVar
 from datetime import date
 from html import escape
 from html.parser import HTMLParser
@@ -11,6 +12,14 @@ import httpx
 from fastapi import HTTPException
 
 from db import db, new_id, now_iso
+
+REQUEST_ORIGIN: ContextVar[str] = ContextVar("REQUEST_ORIGIN", default="")
+
+
+def site_url() -> str:
+    """Site the current request came from (live domain in production), else PUBLIC_APP_URL."""
+    o = REQUEST_ORIGIN.get()
+    return o if o.startswith("https://") else os.environ.get("PUBLIC_APP_URL", "").rstrip("/")
 
 logger = logging.getLogger(__name__)
 EMAIL_BASE_URL = "https://integrations.emergentagent.com"
@@ -171,7 +180,7 @@ def _invoice_html(inv: dict) -> str:
 
 
 async def email_purchase(*, to: str, name: str, inv: dict, expires: str, code: str | None = None, offline: bool = False) -> dict:
-    site = os.environ.get("PUBLIC_APP_URL", "").rstrip("/")
+    site = site_url()
     brand = escape(os.environ.get("EMAIL_FROM_NAME", ""))
     p = 'style="font-size:14px;line-height:1.5;margin:0 0 12px"'
     if offline and code:
