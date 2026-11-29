@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { CheckCircle2, Circle, FileSpreadsheet, Calculator, LogIn, Plus, Trash2, UserPlus } from "lucide-react";
+import { Banknote, CheckCircle2, Circle, FileSpreadsheet, Calculator, LogIn, Plus, Trash2, UserPlus } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { STATES } from "@/lib/format";
@@ -62,9 +62,10 @@ const ClientRow = ({ b, onOpen }) => (
     <td className="py-3 pr-3"><Tick ok={b.tax_posted} testid={`ca-client-tax-${b.id}`} /></td>
     <td className="py-3 pr-3 text-xs capitalize">{b.plan_status}</td>
     <td className="py-3 text-right whitespace-nowrap space-x-1">
+      {!b.home && !OFFLINE && <Link to={`/ca/clients/${b.id}`}><Button size="sm" data-testid={`ca-profile-${b.id}`}><Banknote className="h-3.5 w-3.5 mr-1" />Client profile</Button></Link>}
       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/")} data-testid={`ca-open-${b.id}`}><LogIn className="h-3.5 w-3.5 mr-1" />Open</Button>
       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/year-end")} data-testid={`ca-yearend-${b.id}`}><Calculator className="h-3.5 w-3.5 mr-1" />Dep & Tax</Button>
-      <Button size="sm" onClick={() => onOpen(b, "/final-accounts")} data-testid={`ca-final-${b.id}`}><FileSpreadsheet className="h-3.5 w-3.5 mr-1" />Final accounts</Button>
+      <Button size="sm" variant="outline" onClick={() => onOpen(b, "/final-accounts")} data-testid={`ca-final-${b.id}`}><FileSpreadsheet className="h-3.5 w-3.5 mr-1" />Final accounts</Button>
     </td>
   </tr>
 );

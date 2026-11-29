@@ -1,0 +1,40 @@
+{
+  "summary": "Retest of root fixes 1-4 + Round 19 offline link. Backend: new tests/test_round21d_bank_iter33.py 5/5 (manual-match reverse fully undone: pending, recon_voucher_id/voucher_id null, voucher.bank_txn_id removed, book voucher stays active, recon matched=0 and voucher back in unmatched_books, re-approve 200; party_name('NEFT CR-HDFC0001234-ZETA1234 SUPPLIES-INV PAY')=='Zeta1234 Supplies'; generic patterns (pay inv/transfer/neft cr/upi pay) never saved and a planted 'pay inv' mapping is not used; posted_ledgers has auto-created ledger name+amount, reason 'Posted'; book_duplicates only for same date+amount+same non-empty reference). Regression 21*/20*/19*/18*/17*/15*/10*/9* with -n 0: 146/147, the 1 failure (15b retail_multi price 8600) was a test-artifact of 19b (fixed, rerun 18/18). FOUND + FIXED a real cleanup bug: the session-scoped autouse fixture in tests/conftest.py ran in EACH xdist worker, so under the default pytest.ini (-n 2) the first worker to finish wiped the other worker's TEST_Bank client -> 3 x 403 failures in 21c; replaced with pytest_sessionfinish that runs only in the controller -> 28/28 with -n 2 and 0 TEST_Bank left. UI: /welcome hero link + footer link on /welcome,/pricing,/about correct (href https://www.hannusoft.in, _blank, rel noopener noreferrer), mobile OK. CA client profile upload (6 rows) -> bulk approve 3 -> txn-posted-ledgers-N show actual ledgers (incl. auto-created 'Bank Charges'), TxnDialog txn-posted-detail 'POSTED TO PMT/2026-27/0001 | Bank Charges | 17.70'; reverse via UI -> pending; viewer sees 6 eye buttons (txn-view-N), no approve/reverse/save/attach, dialog shows posted detail; recon tab renders. Dashboard Create Invoice -> /erp/invoices/new OK.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/ca/clients/{bid}/bank/reconcile/{sid}/match", "issue": "Manual match sets status=posted/post_mode=linked but does NOT set posted_ledgers or suggestion.reason. So a hand-matched row shows the old suggestion ledger (e.g. 'Cash' guess / reason 'Recognised as cash withdrawal') instead of the matched voucher's ledgers, and TxnDialog shows no txn-posted-detail for it (verified via API: posted_ledgers None). Fix: compute posted_ledgers from the matched voucher's non-bank entries and set reason 'Linked to an existing book entry' in manual_match (and clear on unmatch)."},
+      {"endpoint": "POST /api/ca/clients/{bid}/bank/txns/{tid}/reverse", "issue": "Reverse does not reset suggestion.reason, so a reversed (now pending) row still shows sub-text 'Posted' in the review table (seen on row #5 SALARY NOV STAFF after UI reverse). Reset reason on reverse (e.g. 'Reversed - review again' or recompute)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Public nav (mobile 390px)", "issues": ["Header 'Start Free Trial' button is clipped at the right edge on /welcome (pre-existing)."]},
+      {"screen": "/erp/invoices/new", "issues": ["Invoice/Due date fields use the browser native date picker (mm/dd/yyyy) instead of the app DateInput used elsewhere (pre-existing)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round21d_bank_iter33.py", "/app/backend/tests/conftest.py", "/app/test_reports/pytest/iter33_regression.xml"],
+  "action_items": [
+    "manual_match: set posted_ledgers (+ suggestion.reason) from the matched voucher so hand-matched rows/TxnDialog show actual ledgers; clear them on unmatch",
+    "reverse: reset suggestion.reason so reversed rows don't still say 'Posted'",
+    "Keep tests/conftest.py as pytest_sessionfinish (controller-only) - do NOT go back to a session autouse fixture (breaks under -n 2)"
+  ],
+  "critical_code_review_comments": [
+    "bank_cleanup.cleanup(ids=...) still deletes ALL users matching ^test_r21 globally, not just those of the given ids - could remove another concurrent run's viewer.",
+    "Prefix-based cleanup (TEST_Bank*) at session end can delete businesses of another concurrent test run; acceptable per request but note it.",
+    "bank_stmt.py is 665 lines - near the 700 split threshold."
+  ],
+  "updated_files": [
+    "/app/backend/tests/conftest.py (session fixture -> controller-only pytest_sessionfinish)",
+    "/app/backend/tests/bank_cleanup.py (regex also covers TEST_R21UIV viewer businesses from ui_setup_round21.py; one orphan from an earlier UI run removed)",
+    "/app/backend/tests/test_round19b_naive_dates_retest.py (restore plan via API in finally so in-memory price cache resets; backend restarted once to clear stale 8600)",
+    "/app/backend/tests/test_round21d_bank_iter33.py (new)"
+  ],
+  "success_rate": {"backend": "100% (152/152 after test-infra fixes; 2 minor gaps)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "Only TEST_BankD_*/TEST_BankUI_* client businesses + test_r21ui viewer, all removed (0 TEST_Bank/TEST_R21* businesses, 0 test_r21 users left). Retail multi plan price confirmed back at 8500.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend; set -a; . ./.env; set +a; export REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL ../frontend/.env | cut -d= -f2). Bank tests now pass with default -n 2 too. UI bank setup: python tests/ui_setup_round21.py setup|cleanup (/tmp/ui_r21.json). Bank ledger 'State Bank of India' is created only on first upload. Online only; /app/offline untouched."
+}

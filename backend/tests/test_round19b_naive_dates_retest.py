@@ -106,4 +106,7 @@ def test_multi_plan_users_label_kept_after_edit(sup):
         p = next(p for p in sup.get(f"{API}/super/plans").json() if p["key"] == key)
         assert p["users_label"] == "3 to 8 users"
     finally:
+        # restore through the API so the backend's in-memory plan cache is reset too (a DB-only delete left 8600 live)
+        sup.put(f"{API}/super/plans/{key}", json={"name": orig["name"], "price": orig["price"], "monthly_price": orig.get("monthly_price", 0),
+                                                  "max_users": orig["max_users"], "active": orig.get("active", True), "modules": orig.get("modules", [])})
         DB.plan_settings.delete_many({"key": key})

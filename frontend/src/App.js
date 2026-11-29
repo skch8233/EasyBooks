@@ -40,6 +40,7 @@ import FinalAccounts from "@/pages/FinalAccounts";
 import EwayBill from "@/pages/EwayBill";
 import YearEnd from "@/pages/YearEnd";
 import CaClients from "@/pages/CaClients";
+import ClientProfile from "@/pages/ca/ClientProfile";
 import Pricing from "@/pages/Pricing";
 import Solutions from "@/pages/Solutions";
 import About, { Features } from "@/pages/About";
@@ -98,6 +99,7 @@ function App() {
             <Route path="eway-bill" element={<EwayBill />} />
             <Route path="year-end" element={<YearEnd />} />
             <Route path="ca" element={<CaClients />} />
+            <Route path="ca/clients/:bid" element={<ClientProfile />} />
             <Route path="pos" element={<Protected write><Pos /></Protected>} />
             <Route path="students" element={<Students />} />
             <Route path="payroll" element={<Payroll />} />

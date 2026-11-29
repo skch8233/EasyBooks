@@ -8,6 +8,7 @@ from db import db, NO_ID
 from erp_core import erp
 from erp_purchase import _po_view
 
+from erp_sales import _proj_label
 router = APIRouter(prefix="/api/erp/reports")
 
 
@@ -64,18 +65,22 @@ async def _project_money(bid: str, f: F):
     notes = await find("erp_notes", {**q(bid, g), "status": "active"})
     bills = await find("erp_bills", {**q(bid, g, "vendor_invoice_date"), "status": "posted"})
     exps = await find("erp_expenses", {**q(bid, g), "status": "posted"})
-    out = []
-    for p in projects:
-        pid = p["id"]
-        income = sum(i["totals"]["taxable"] for i in inv if i["project_id"] == pid)
-        income += sum(n["totals"]["taxable"] * (1 if n["kind"] == "debit" else -1) for n in notes if n["project_id"] == pid)
-        pur = sum(b["totals"]["taxable"] for b in bills if b["project_id"] == pid)
-        ex = sum(e["totals"]["taxable"] for e in exps if e["project_id"] == pid)
-        out.append({"id": pid, "code": p["code"], "project": p["name"], "client": p.get("client_name", ""), "status": p["status"], "contract_value": r2(p["contract_value"]),
-                    "billed": r2(sum(i["totals"]["total"] for i in inv if i["project_id"] == pid)), "received": r2(sum(i.get("paid", 0) for i in inv if i["project_id"] == pid)),
-                    "outstanding": r2(sum(i.get("balance", 0) for i in inv if i["project_id"] == pid)),
-                    "income": r2(income), "purchases": r2(pur), "expenses": r2(ex), "cost": r2(pur + ex), "profit": r2(income - pur - ex),
-                    "margin_pct": r2((income - pur - ex) / income * 100) if income else 0})
+    def row(pid, p):
+        mine = lambda xs: [x for x in xs if (x.get("project_id") or None) == pid]
+        i_, n_, b_, e_ = mine(inv), mine(notes), mine(bills), mine(exps)
+        income = sum(i["totals"]["taxable"] for i in i_) + sum(n["totals"]["taxable"] * (1 if n["kind"] == "debit" else -1) for n in n_)
+        pur, ex = sum(b["totals"]["taxable"] for b in b_), sum(e["totals"]["taxable"] for e in e_)
+        return {"id": pid or "general", "code": p["code"], "project": p["name"], "client": p.get("client_name", ""), "status": p["status"],
+                "contract_value": r2(p.get("contract_value", 0)), "billed": r2(sum(i["totals"]["total"] for i in i_)), "received": r2(sum(i.get("paid", 0) for i in i_)),
+                "outstanding": r2(sum(i.get("balance", 0) for i in i_)), "income": r2(income), "purchases": r2(pur), "expenses": r2(ex), "cost": r2(pur + ex),
+                "profit": r2(income - pur - ex), "margin_pct": r2((income - pur - ex) / income * 100) if income else 0, "_any": bool(i_ or n_ or b_ or e_)}
+    out = [row(p["id"], p) for p in projects]
+    if not (f.project_id or f.client_id or f.status):
+        g_row = row(None, {"code": "-", "name": "General (unallocated)", "status": "-"})
+        if g_row["_any"]:
+            out.append(g_row)
+    for r in out:
+        r.pop("_any")
     return out
 
 
@@ -140,14 +145,14 @@ async def quotations(bid, f):
         st = "expired" if x["status"] == "sent" and x.get("valid_until") and x["valid_until"] < t else x["status"]
         if f.status == "expired" and st != "expired":
             continue
-        rows.append({"number": x["number"], "date": x["date"], "valid_until": x.get("valid_until", ""), "project": f"{x['project_code']} {x['project_name']}", "client": x["client_name"],
+        rows.append({"number": x["number"], "date": x["date"], "valid_until": x.get("valid_until", ""), "project": _proj_label(x), "client": x["client_name"],
                      "taxable": x["totals"]["taxable"], "gst": r2(x["totals"]["total"] - x["totals"]["taxable"]), "total": x["totals"]["total"], "status": st})
     return C(("number", "Number"), ("date", "Date"), ("valid_until", "Valid until"), ("project", "Project"), ("client", "Client"), ("taxable", "Taxable", 1),
              ("gst", "GST", 1), ("total", "Total", 1), ("status", "Status")), rows
 
 
 def _inv_row(x, t):
-    return {"number": x["number"], "date": x["date"], "due_date": x.get("due_date", ""), "project": f"{x['project_code']} {x['project_name']}", "client": x["client_name"],
+    return {"number": x["number"], "date": x["date"], "due_date": x.get("due_date", ""), "project": _proj_label(x), "client": x["client_name"],
             "taxable": x["totals"]["taxable"], "gst": r2(x["totals"].get("cgst", 0) + x["totals"].get("sgst", 0) + x["totals"].get("igst", 0)), "total": x["totals"]["total"],
             "paid": r2(x.get("paid", 0)), "balance": r2(x.get("balance", 0)) if x["status"] == "finalized" else 0,
             "status": "overdue" if x["status"] == "finalized" and x.get("balance", 0) > 0.005 and x.get("due_date", "9") < t else x["status"]}
@@ -162,7 +167,7 @@ async def invoices(bid, f):
 
 
 async def cancelled_invoices(bid, f):
-    rows = [{"number": x["number"], "date": x["date"], "project": f"{x['project_code']} {x['project_name']}", "client": x["client_name"], "total": x["totals"]["total"],
+    rows = [{"number": x["number"], "date": x["date"], "project": _proj_label(x), "client": x["client_name"], "total": x["totals"]["total"],
              "cancelled_at": (x.get("cancelled_at") or "")[:10], "cancelled_by": x.get("cancelled_by", ""), "reason": x.get("cancel_reason", ""), "voucher": x.get("voucher_no", "")}
             for x in await find("erp_invoices", {**q(bid, f, party="client_id", status=False), "status": "cancelled"})]
     return C(("number", "Number"), ("date", "Invoice date"), ("project", "Project"), ("client", "Client"), ("total", "Total", 1), ("cancelled_at", "Cancelled on"),
@@ -182,7 +187,7 @@ async def outstanding_invoices(bid, f):
 
 
 async def prs(bid, f):
-    rows = [{"number": x["number"], "date": x["date"], "project": f"{x['project_code']} {x['project_name']}", "required_by": x.get("required_by", ""),
+    rows = [{"number": x["number"], "date": x["date"], "project": _proj_label(x), "required_by": x.get("required_by", ""),
              "items": "; ".join(f"{i['description']} x {i['qty']:g} {i.get('unit', '')}".strip() for i in x["items"]), "requested_by": x.get("requested_by", ""),
              "approved_by": x.get("approved_by", ""), "rfqs": ", ".join(r.get("number", "") for r in x.get("rfqs", []) if isinstance(r, dict)), "status": x["status"]}
             for x in await find("erp_prs", q(bid, f))]

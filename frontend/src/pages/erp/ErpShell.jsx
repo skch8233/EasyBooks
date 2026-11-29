@@ -9,7 +9,7 @@ const ErpCtx = createContext(null);
 export const useErp = () => useContext(ErpCtx);
 
 const TABS = [["/erp", "Dashboard", "dashboard"], ["/erp/projects", "Projects", "projects"], ["/erp/parties", "Clients & Vendors", "parties"],
-  ["/erp/quotations", "Quotations", "quotations"], ["/erp/invoices", "Invoices", "invoices"], ["/erp/purchases", "Purchases", "purchases"], ["/erp/expenses", "Expenses", "expenses"], ["/erp/reports", "Reports", "reports"], ["/erp/settings", "ERP Settings", "settings"]];
+  ["/erp/quotations", "Quotations", "quotations"], ["/erp/purchases", "Purchases", "purchases"], ["/erp/expenses", "Expenses", "expenses"], ["/erp/reports", "Reports", "reports"], ["/erp/settings", "ERP Settings", "settings"]];
 
 export const Badge = ({ s, testid }) => <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${TONE[s] || "bg-slate-100"}`} data-testid={testid}>{String(s).replace(/_/g, " ")}</span>;
 

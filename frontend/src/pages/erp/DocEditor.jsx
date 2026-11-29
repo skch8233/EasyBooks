@@ -15,6 +15,7 @@ import { DocTemplate } from "@/components/erp/DocTemplate";
 import { LineItems, cleanLines } from "@/components/erp/LineItems";
 import { InvoiceSide, ReasonDialog } from "@/components/erp/InvoiceSide";
 import { useErp, Badge } from "@/pages/erp/ErpShell";
+import { SearchSelect } from "@/components/SearchSelect";
 
 const addDays = (iso, d) => { const x = new Date(iso); x.setDate(x.getDate() + Number(d || 0)); return x.toISOString().slice(0, 10); };
 
@@ -52,7 +53,7 @@ export default function DocEditor({ kind }) {
       setUnlock(false);
     } else {
       const pid = sp.get("project");
-      const pr = p.data.find((x) => x.id === pid);
+      const pr = p.data.find((x) => x.id === pid) || (inv && p.data.length === 1 ? p.data[0] : null);
       setF({ ...blank(inv, inv ? s.data.default_invoice_template : s.data.default_quote_template), project_id: pr?.id || "", client_id: pr?.client_id || "",
         payment_terms: !inv ? "" : "", notes: inv ? "" : s.data.quote_terms || "" });
     }
@@ -80,7 +81,7 @@ export default function DocEditor({ kind }) {
   const st = doc?.status || "new";
   const editable = inv ? (st === "new" || st === "draft" || (st === "finalized" && unlock)) : ["new", "draft", "sent"].includes(st);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const body = () => ({ ...f, gst_type: f.gst_type || null, project_id: f.project_id || (inv ? "" : null), items: cleanLines(f.items),
+  const body = () => ({ ...f, gst_type: f.gst_type || null, project_id: f.project_id || null, items: cleanLines(f.items),
     retention_pct: Number(f.retention_pct || 0), advance_adjust: Number(f.advance_adjust || 0), deductions: Number(f.deductions || 0), template: f.template });
   const run = async (fn, msg) => { try { const r = await fn(); if (msg) toast.success(msg); return r; } catch (e) { toast.error(errMsg(e)); return null; } };
   const save = async () => {
@@ -107,8 +108,9 @@ export default function DocEditor({ kind }) {
         <fieldset disabled={!editable} className="rounded-xl border bg-white p-4 grid gap-3 sm:grid-cols-2">
           <div className="space-y-1"><Label>{inv ? "Invoice" : "Quotation"} number</Label><Input className="h-10 font-mono" placeholder="Automatic" value={f.number} onChange={set("number")} disabled={!!doc?.number} data-testid={`${kind}-number-input`} /></div>
           <div className="space-y-1"><Label>Date</Label><Input type="date" className="h-10" value={f.date} onChange={set("date")} disabled={st === "finalized"} data-testid={`${kind}-date-input`} /></div>
-          <div className="space-y-1"><Label>Project{inv ? " *" : ""}</Label><select className="h-10 w-full rounded-md border px-2 bg-white" value={f.project_id} onChange={(e) => pickProject(e.target.value)} data-testid={`${kind}-project-select`} disabled={st === "finalized"}>
-            <option value="">{inv ? "Select project" : "No project yet"}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</select></div>
+          {projects.length > 0 && <div className="space-y-1"><Label>Project <span className="font-normal text-slate-400">(optional)</span></Label>
+            <SearchSelect testid={`${kind}-project-select`} value={f.project_id} onChange={pickProject} disabled={st === "finalized"} placeholder="No project (general)"
+              options={[{ value: "", label: "No project (general / unallocated)" }, ...projects.filter((p) => !f.client_id || p.client_id === f.client_id || p.id === f.project_id).map((p) => ({ value: p.id, label: `${p.code} · ${p.name}`, sub: p.client_name }))]} /></div>}
           <div className="space-y-1"><Label>Client *</Label><select className="h-10 w-full rounded-md border px-2 bg-white" value={f.client_id} onChange={(e) => setF({ ...f, client_id: e.target.value, project_id: project && project.client_id !== e.target.value ? "" : f.project_id })} data-testid={`${kind}-client-select`} disabled={st === "finalized"}>
             <option value="">Select client</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}</select>
             {st !== "finalized" && <GstinPicker mode="party" testid={`${kind}-buyer-gstin`} onPicked={(id, rec) => { if (rec) setClients((x) => [...x, rec]); setF((x) => ({ ...x, client_id: id, project_id: x.client_id === id ? x.project_id : "" })); }} />}</div>

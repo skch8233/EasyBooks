@@ -82,7 +82,7 @@ export const DocTemplate = forwardRef(({ kind, doc, company = {}, logo, template
       </table>
       <div className="flex gap-6 mt-4">
         <div className="flex-1 space-y-3">
-          {inv && doc.billing && (
+          {inv && doc.billing && (doc.project_id || doc.project_code) && (
             <table className="text-[12px] border-collapse w-full" data-testid="invoice-preview-billing">
               <thead><tr className={t.th}><th className="border px-2 py-1 text-left">Billing summary</th><th className="border px-2 py-1 text-right">Amount (₹)</th></tr></thead>
               <tbody>

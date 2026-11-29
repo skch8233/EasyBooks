@@ -37,6 +37,7 @@ import gstin
 import ca
 import industry
 import superadmin
+import bank_stmt
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router):
+          industry.router, superadmin.router, bank_stmt.router):
     app.include_router(r)
 
 
@@ -107,6 +108,9 @@ async def startup():
         for c in ("ledgers", "vouchers", "financial_years", "audit_logs", "settings", "payments", "licences"):
             await db[c].create_index("business_id")
         await superadmin.load_plan_overrides()
+        await db.bank_txns.create_index([("business_id", ASCENDING), ("hash", ASCENDING)])
+        await db.bank_txns.create_index([("statement_id", ASCENDING), ("seq", ASCENDING)])
+        await db.bank_mappings.create_index([("business_id", ASCENDING), ("pattern", ASCENDING)], unique=True)
         await db.payroll_runs.create_index([("business_id", ASCENDING), ("month", ASCENDING)], unique=True)
         await db.vouchers.create_index([("business_id", ASCENDING), ("status", ASCENDING), ("date", ASCENDING)])
         await db.licences.create_index("key", unique=True)

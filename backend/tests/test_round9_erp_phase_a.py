@@ -25,6 +25,20 @@ def admin():
     return login("admin@easybooks.in", "Admin@123")
 
 
+
+def fresh_owner(admin):
+    """Fresh business (ERP on trial) with room for extra users, so tests never hit the admin business seat limit."""
+    import uuid
+    u = uuid.uuid4().hex[:8]
+    r = requests.post(f"{API}/auth/signup", json={"industry_type": "wholesale", "industry_mode": "complete", "business_name": f"TEST_ERP_Perm_{u}",
+                                                  "name": "TEST Owner", "email": f"test_perm_{u}@example.com", "password": "secret1", "state": "Maharashtra"})
+    assert r.status_code == 200, r.text
+    bid = r.json()["user"]["business_id"]
+    assert admin.put(f"{API}/super/orgs/{bid}/config", json={"industry_type": "wholesale", "industry_mode": "complete", "max_users_override": 10, "erp": True}).status_code == 200
+    s = requests.Session()
+    s.headers.update({"Authorization": f"Bearer {r.json()['token']}"})
+    return s
+
 def line(desc="TEST_work", qty=1, rate=10000, disc=0, gst=18):
     return {"description": desc, "hsn": "9954", "unit": "nos", "qty": qty, "rate": rate, "discount": disc, "gst_rate": gst}
 
@@ -67,7 +81,7 @@ class TestGating:
         assert r.status_code == 200, r.text
         s = requests.Session()
         s.headers.update({"Authorization": f"Bearer {r.json()['token']}"})
-        assert s.get(f"{API}/erp/parties").status_code == 402
+        assert s.get(f"{API}/erp/parties").status_code == 200  # ERP is included in the free trial since Round 14
         bid = r.json()["user"]["business_id"]
         # non-superadmin cannot grant
         assert s.post(f"{API}/erp/platform/{bid}/grant", json={"days": 365}).status_code == 403
@@ -290,16 +304,17 @@ class TestInvoices:
 # ---------- permissions ----------
 class TestPermissions:
     def test_roles(self, admin):
+        own = fresh_owner(admin)
         users = {}
         for role in ("viewer", "data_entry", "project_manager", "accountant"):
             email = f"test_{role}_{U}@example.com"
-            r = admin.post(f"{API}/users", json={"name": f"TEST {role}", "email": email, "password": "secret1", "role": role})
+            r = own.post(f"{API}/users", json={"name": f"TEST {role}", "email": email, "password": "secret1", "role": role})
             assert r.status_code == 200, r.text
             users[role] = (r.json()["id"], login(email, "secret1"))
         try:
             vw, de, pm, ac = (users[r][1] for r in ("viewer", "data_entry", "project_manager", "accountant"))
-            c = mk_party(admin)
-            p = mk_project(admin, c["id"])
+            c = mk_party(own)
+            p = mk_project(own, c["id"])
             assert vw.get(f"{API}/erp/projects").status_code == 200
             assert vw.post(f"{API}/erp/parties", json={"kind": "client", "company_name": f"TEST_v_{U}"}).status_code == 403
             inv = mk_invoice(de, c["id"], p["id"])
@@ -317,21 +332,21 @@ class TestPermissions:
             for s in (pm, de, vw):
                 assert s.post(f"{API}/vouchers", json={"voucher_type": "receipt", "date": TODAY, "entries": []}).status_code == 403
             # permission matrix change takes effect
-            st = admin.get(f"{API}/erp/settings").json()
+            st = own.get(f"{API}/erp/settings").json()
             orig = {k: st[k] for k in ("industry", "quotation_prefix", "invoice_prefix", "default_quote_template", "default_invoice_template",
                                        "authorized_signatory", "quote_terms", "permissions")}
             perms = {**orig["permissions"], "finalize": ["admin", "accountant", "data_entry"]}
             try:
-                r = admin.put(f"{API}/erp/settings", json={**orig, "permissions": perms})
+                r = own.put(f"{API}/erp/settings", json={**orig, "permissions": perms})
                 assert r.status_code == 200 and "data_entry" in r.json()["permissions"]["finalize"]
                 assert ac.put(f"{API}/erp/settings", json={**orig, "permissions": perms}).status_code == 403
                 inv2 = mk_invoice(de, c["id"], p["id"])
                 assert de.post(f"{API}/erp/invoices/{inv2['id']}/finalize").status_code == 200
             finally:
-                admin.put(f"{API}/erp/settings", json=orig)
+                own.put(f"{API}/erp/settings", json=orig)
         finally:
             for uid, _ in users.values():
-                admin.put(f"{API}/users/{uid}", json={"active": False})
+                own.put(f"{API}/users/{uid}", json={"active": False})
 
 
 # ---------- regression ----------

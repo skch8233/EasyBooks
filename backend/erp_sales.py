@@ -263,7 +263,7 @@ class InvoiceIn(BaseModel):
     date: str = Field(pattern=DATE)
     due_date: str = ""
     client_id: str
-    project_id: str
+    project_id: Optional[str] = None
     quotation_id: Optional[str] = None
     template: Template = "classic"
     gst_type: Optional[Literal["intra", "inter", "none"]] = None
@@ -278,6 +278,10 @@ class InvoiceIn(BaseModel):
     gst_meta: dict = {}
 
 
+def _proj_label(x: dict) -> str:
+    return f"{x.get('project_code', '')} {x.get('project_name', '')}".strip() or "General (unallocated)"
+
+
 async def _previous_billing(bid: str, pid: str, exclude: str, before_iso: str | None) -> float:
     q = {"business_id": bid, "project_id": pid, "status": "finalized", "id": {"$ne": exclude}}
     if before_iso:
@@ -290,8 +294,9 @@ async def _inv_doc(i: InvoiceIn, bid: str, inv_id: str = "", finalized_at: str |
     client = await get_party(i.client_id, bid)
     if client["kind"] != "client":
         raise HTTPException(400, "Select a client")
-    proj = await get_project(i.project_id, bid)
-    if proj["client_id"] != i.client_id:
+    i.project_id = i.project_id or None
+    proj = await get_project(i.project_id, bid) if i.project_id else None
+    if proj and proj["client_id"] != i.client_id:
         raise HTTPException(400, "The project belongs to a different client")
     gt = await _gst_type(client, bid, i.gst_type)
     items, t = compute(i.items, gt)
@@ -299,14 +304,14 @@ async def _inv_doc(i: InvoiceIn, bid: str, inv_id: str = "", finalized_at: str |
     net = round(t["total"] - retention - i.advance_adjust - i.deductions, 2)
     if net < 0:
         raise HTTPException(400, "Retention, advance and deductions are more than the invoice total")
-    prev = await _previous_billing(bid, i.project_id, inv_id, finalized_at)
+    prev = await _previous_billing(bid, i.project_id, inv_id, finalized_at) if proj else 0
     due = i.due_date or i.date
     return {**i.model_dump(exclude={"number"}), "due_date": due, "gst_type": gt, "items": items,
             "totals": {**t, "retention": retention, "advance_adjust": i.advance_adjust, "deductions": i.deductions, "net_payable": net},
-            "billing": {"previous": prev, "current": t["total"], "cumulative": round(prev + t["total"], 2), "contract_value": proj["contract_value"]},
+            "billing": {"previous": prev, "current": t["total"], "cumulative": round(prev + t["total"], 2), "contract_value": proj["contract_value"] if proj else 0},
             "client_name": client["company_name"], "client_ledger_id": client["ledger_id"],
             "client": {k: client.get(k, "") for k in ("company_name", "gstin", "pan", "address", "state", "contact_person", "mobile", "email")},
-            "project_name": proj["name"], "project_code": proj["code"], "project_location": proj.get("location", "")}
+            "project_name": proj["name"] if proj else "", "project_code": proj["code"] if proj else "", "project_location": proj.get("location", "") if proj else ""}
 
 
 def _inv_view(i: dict) -> dict:
@@ -371,9 +376,9 @@ async def _number_used(bid: str, n: str) -> bool:
 def _voucher_in(inv: dict, sales_ledger: str, vtype: str = "sales", lines: list | None = None, ref: str = "") -> VoucherIn:
     lines = lines if lines is not None else inv["items"]
     return VoucherIn(voucher_type=vtype, date=inv["date"], reference_no=ref or inv["number"], party_ledger_id=inv["client_ledger_id"],
-                     account_ledger_id=sales_ledger, gst_type=inv["gst_type"], project_id=inv["project_id"],
+                     account_ledger_id=sales_ledger, gst_type=inv["gst_type"], project_id=inv.get("project_id") or None,
                      invoice_format="service" if inv.get("template") == "gst_service" else "goods", gst_meta=inv.get("gst_meta") or {},
-                     narration=f"ERP {inv['number']} · {inv['project_code']} {inv['project_name']}"[:250],
+                     narration=f"ERP {inv['number']} · {_proj_label(inv)}"[:250],
                      items=[Item(description=x["description"][:200], hsn=x.get("hsn", ""), qty=x["qty"], rate=x["net_rate"],
                                  gst_rate=x["gst_rate"] if inv["gst_type"] != "none" else 0) for x in lines])
 
@@ -502,8 +507,8 @@ async def add_payment(iid: str, p: PaymentIn, user=Depends(erp("finalize"))):
     led = await db.ledgers.find_one({"id": p.ledger_id, "business_id": bid, "group": {"$in": ["cash", "bank"]}, "active": True}, NO_ID)
     if not led:
         raise HTTPException(400, "Select a Cash or Bank ledger")
-    v = await create_voucher(VoucherIn(voucher_type="receipt", date=p.date, reference_no=p.reference or inv["number"], project_id=inv["project_id"],
-                                       narration=f"Payment for {inv['number']} · {inv['project_code']}",
+    v = await create_voucher(VoucherIn(voucher_type="receipt", date=p.date, reference_no=p.reference or inv["number"], project_id=inv.get("project_id") or None,
+                                       narration=f"Payment for {inv['number']} · {inv['project_code'] or 'General'}",
                                        entries=[Entry(ledger_id=led["id"], debit=p.amount), Entry(ledger_id=inv["client_ledger_id"], credit=p.amount)]), user=user)
     pay = {"id": new_id(), **p.model_dump(), "mode": led["name"], "voucher_id": v["id"], "voucher_no": v["voucher_no"], "by": user["name"], "at": now_iso()}
     await db.erp_invoices.update_one({"id": iid}, {"$inc": {"paid": p.amount}, "$push": {"payments": pay}})
@@ -532,7 +537,7 @@ async def add_note(iid: str, n: NoteIn, user=Depends(erp("finalize"))):
     number = f"{pre}/{_fy_name(n.date)}/{await next_seq(bid, pre + ':' + _fy_name(n.date)):04d}"
     v = await create_voucher(_voucher_in({**inv, "date": n.date}, await _sales_ledger(bid), "credit_note" if n.kind == "credit" else "sales",
                                          items, ref=f"{number} against {inv['number']}"), user=user)
-    doc = {"id": new_id(), "business_id": bid, "invoice_id": iid, "invoice_number": inv["number"], "project_id": inv["project_id"], "client_id": inv["client_id"],
+    doc = {"id": new_id(), "business_id": bid, "invoice_id": iid, "invoice_number": inv["number"], "project_id": inv.get("project_id"), "client_id": inv["client_id"],
            "kind": n.kind, "number": number, "date": n.date, "reason": n.reason, "items": items, "totals": totals, "status": "active",
            "voucher_id": v["id"], "voucher_no": v["voucher_no"], "created_by": user["name"], "created_at": now_iso()}
     await db.erp_notes.insert_one({**doc})
@@ -558,7 +563,7 @@ async def email_invoice(iid: str, user=Depends(erp("edit"))):
                    f'<td style="padding:6px;border:1px solid #e2e8f0;text-align:right">₹{x["total"]:,.2f}</td></tr>' for x in inv["items"])
     html = (f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif;color:#0f172a;font-size:14px">'
             f'<p>Dear {escape(inv["client_name"])},</p><p>Please find the details of invoice <b>{escape(inv["number"])}</b> dated {escape(inv["date"])} '
-            f'for project <b>{escape(inv["project_code"])} {escape(inv["project_name"])}</b>.</p>'
+            + (f' for project <b>{escape(inv["project_code"])} {escape(inv["project_name"])}</b>' if inv.get("project_id") else "") + '.</p>'
             f'<table style="border-collapse:collapse;width:100%">{rows}</table>'
             f'<p>Invoice total: <b>₹{inv["totals"]["total"]:,.2f}</b><br>Net payable: <b>₹{inv["totals"]["net_payable"]:,.2f}</b><br>'
             f'Balance due: <b>₹{inv["balance"]:,.2f}</b> by {escape(inv["due_date"])}</p>'

@@ -12,7 +12,7 @@ export default function DocRegister({ kind }) {
   const { perm } = useErp();
   const nav = useNavigate();
   const [rows, setRows] = useState([]);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get("status") || "");
   const [q, setQ] = useState("");
   const statuses = inv ? ["", "draft", "finalized", "cancelled", "overdue"] : ["", "draft", "sent", "accepted", "rejected", "expired", "converted", "cancelled"];
   const load = useCallback(() => api.get(`/erp/${kind}`, { params: { status: status && status !== "overdue" ? status : undefined, overdue: status === "overdue" || undefined, q: q || undefined } })
@@ -32,7 +32,7 @@ export default function DocRegister({ kind }) {
             {rows.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-slate-500">Nothing here yet.</td></tr>}
             {rows.map((r) => <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => nav(`/erp/${kind}/${r.id}`)} data-testid={`${kind}-row-${r.id}`}>
               <td className="font-mono font-semibold text-primary">{r.number || "Draft"}</td><td className="font-mono text-xs">{dmy(r.date)}{inv && r.due_date ? ` → ${dmy(r.due_date)}` : ""}</td>
-              <td>{r.client_name}</td><td>{r.project_code} {r.project_name}</td><td className="text-right font-mono">{amt(inv ? r.totals.net_payable : r.totals.total)}</td>
+              <td>{r.client_name}</td><td>{r.project_code ? `${r.project_code} ${r.project_name}` : <span className="text-slate-400">General</span>}</td><td className="text-right font-mono">{amt(inv ? r.totals.net_payable : r.totals.total)}</td>
               {inv && <td className="text-right font-mono">{r.status === "finalized" ? amt(r.balance) : "-"}</td>}
               <td className="space-x-1"><Badge s={r.status} />{r.pay_status && <Badge s={r.pay_status} />}{r.overdue && <Badge s="overdue" />}</td></tr>)}
           </tbody>

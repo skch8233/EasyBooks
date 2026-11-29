@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { api } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { inr, dmy, VTYPES, VT } from "@/lib/format";
+import { DashboardInvoices } from "@/components/DashboardInvoices";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -46,6 +47,8 @@ export default function Dashboard() {
           <div className={`num text-xl font-semibold ${d.net_profit >= 0 ? "text-emerald-700" : "text-red-600"}`} data-testid="kpi-net-profit">{inr(d.net_profit)}</div>
         </div>
       </div>
+
+      {d.invoices && <DashboardInvoices inv={d.invoices} canWrite={canWrite} />}
 
       {canWrite && (
         <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3" data-testid="quick-voucher-actions">
@@ -94,7 +97,7 @@ export default function Dashboard() {
         </div>
         <div className="xl:col-span-2 rounded-xl border bg-white p-5">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="font-heading font-semibold text-lg">Recent Vouchers</h3>
+            <h3 className="font-heading font-semibold text-lg">Recent Transactions</h3>
             <Link to="/vouchers" className="text-sm text-primary font-medium hover:underline" data-testid="view-all-vouchers-link">View all</Link>
           </div>
           {d.recent.length === 0 ? <p className="text-sm text-slate-500 py-8 text-center" data-testid="recent-empty">No vouchers yet. Create your first entry.</p> : (

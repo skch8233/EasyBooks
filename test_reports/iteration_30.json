@@ -1,0 +1,43 @@
+{
+  "summary": "Round 18 Phase 1 (dashboard invoices + optional project) tested. Backend: new tests/test_round20_dashboard_invoices.py 11/11 pass (dashboard invoices shape {source,count,total,pending,pending_count,drafts,recent}; trial ERP business with 0 projects; POST /erp/invoices without project_id or with '' -> 200, project_id null, billing previous 0; finalize -> sales voucher project_id null + narration 'General (unallocated)'; payment works (receipt narration 'General'); ERP invoice register shows 'General (unallocated)'; email works without project; dashboard erp counts/pending/drafts/recent links correct; project invoices still compute previous/cumulative billing and client mismatch -> 400; Super Admin config erp=false switches dashboard to source 'vouchers' with sales vouchers, pending == receivables, erp=null restores). ERP regression round9 A/B/C + round10: 44/47 - the 3 failures are pre-existing test-data drift, NOT Phase 1 (2x admin business at 8-user plan limit on POST /api/users; 1x round9 asserts new signup gets 402 on ERP but trials have ERP since Round 14). Round 14-19 regression (14_ca,15,15b,17 demo ratelimit,17 retest,18 sample,19 superadmin,19b): 57/57 after fixing a self-inflicted artifact (my first run was killed mid-test, leaving retail_complete_multi at 8600 in memory + a TEST custom plan; I deleted that plan_settings doc, restarted backend, reran 15b/19b/17 demo = 19/19). Frontend: admin dashboard shows invoices section, Create Invoice (big green CTA), 3 tiles, 4 quick actions, recent invoices (rows open /erp/invoices/{id}), KPIs incl receivables/payables, alerts, Recent Transactions, no bank-statement upload. Create Invoice -> /erp/invoices/new; erp-tab-invoices absent; /erp/invoices?status=overdue preselects Overdue. Project SearchSelect labelled (optional) with 'No project (general / unallocated)' option, search filters; hidden for 0-project business (invoice saved+finalized, no billing summary in preview); auto-selected with 1 project and can be cleared (saved as no project); multi-project search+pick sets client. ERP-off business: Create Invoice -> /voucher/sales, recent shows SAL voucher 'Posted', quick actions go to voucher/report pages, /erp/invoices shows erp-locked. ONE BUG: in vouchers mode, clicking a recent invoice row does nothing useful (redirects to dashboard).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/reports/dashboard (invoices, erp source)", "issue": "count/total are FY-filtered but pending/pending_count/drafts are all-time (admin: 135 FY invoices vs 112 unpaid). Tile label 'Total invoices (FY)' next to all-time pending can confuse; either filter or label 'all time'."},
+      {"endpoint": "GET /api/reports/dashboard (invoices, erp source)", "issue": "For ERP-active businesses only erp_invoices are counted; sales vouchers entered directly via /voucher/sales are not reflected in Total invoices/recent."},
+      {"endpoint": "ERP project reports (project_income_expense / project_profitability)", "issue": "No-project (general) invoices are not shown as a 'General (unallocated)' row, so project-wise totals don't reconcile with total billing. Consider adding an unallocated row."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DashboardInvoices recent row (source 'vouchers', ERP off)", "issue": "Row link is /vouchers/{id} but App.js has no 'vouchers/:id' route -> catch-all Navigate to '/', so clicking a recent sales voucher just reloads the dashboard. Fix: backend link '/vouchers?open={id}' + open VoucherDialog in Vouchers.jsx, or open VoucherDialog directly from the dashboard.", "selector": "[data-testid^='recent-invoice-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard mobile (390px)", "issues": ["Recent invoices table overflows horizontally (document scrollWidth 451 > 390); amount column cut off. Hide number/status column on small screens or wrap in overflow-x-auto."]},
+      {"screen": "ERP invoice register /erp/invoices", "issues": ["No-project invoices show an empty Project cell; show 'General' for consistency with reports/narration."]},
+      {"screen": "Dashboard alerts", "issues": ["Admin alert says '₹20,180 overdue from 1 customer' while ERP shows many overdue invoices (₹19L pending) - alert source (reminders/bill-wise) differs from ERP overdue; may confuse users."]},
+      {"screen": "Invoice editor", "issues": ["Date/Due date use the browser native date picker (pre-existing)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round20_dashboard_invoices.py", "/app/backend/tests/ui_setup_round20.py", "/app/test_reports/pytest/iter30_erp_reg.xml", "/app/test_reports/pytest/iter30_r14_19.xml"],
+  "action_items": [
+    "Fix recent-invoice row navigation in vouchers mode (/vouchers/{id} has no route)",
+    "Make recent invoices table responsive on mobile",
+    "Optional: align FY vs all-time semantics of dashboard invoice tiles",
+    "Optional: show 'General' in ERP register project column and add an unallocated row to project reports",
+    "Update outdated regression tests: round9 phase A test_superadmin_grant (402 assumption) and round9 A/B permission tests that add users to admin business (8-user limit) - use a fresh signup business instead"
+  ],
+  "critical_code_review_comments": [
+    "_invoice_summary loads up to 5000 erp_invoices on every dashboard call (projection excludes items/versions) - fine now, consider aggregation/limit for scale",
+    "DocTemplate billing summary is correctly gated on project_id/project_code; erp_sales._inv_doc normalises '' -> None and skips _previous_billing when no project - good",
+    "Payment narration uses inv['project_code'] or 'General' while sales voucher uses 'General (unallocated)' - minor inconsistency"
+  ],
+  "updated_files": ["/app/backend/tests/test_round20_dashboard_invoices.py", "/app/backend/tests/ui_setup_round20.py"],
+  "success_rate": {"backend": "100% of Phase 1 tests (11/11); regression 101/104 with 3 pre-existing test-data-drift failures unrelated to Phase 1", "frontend": "~94% (1 navigation bug in ERP-off mode, 1 mobile overflow)"},
+  "seed_data_creation": "TEST_R20 signup businesses (pytest module + 4 UI orgs) created and deleted by business_id. Admin business: invoices created by regression suites remain (pre-existing pattern). Deleted plan_settings 'test_plan_83c103' left by my killed run; backend restarted; plan_settings count = 0.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0 in foreground or via setsid nohup (a backgrounded run inside a timed-out bash call gets killed and can leave round19b's plan edit at 8600 in memory -> restart backend). Export REACT_APP_BACKEND_URL and source backend/.env for MONGO_URL cleanup in round20 tests. ERP-off is set via PUT /api/super/orgs/{bid}/config {industry_type,industry_mode,erp:false}; erp:null restores default.",
+  "rca of the issue": "Vouchers-mode recent row: routes_reports._invoice_summary sets link f'/vouchers/{id}', but frontend only defines /vouchers (list) and /voucher/edit/:id; unknown path hits <Route path='*'> Navigate to '/'. Repro: ERP-off business with a sales voucher -> dashboard -> click recent invoice row -> stays on '/'."
+}

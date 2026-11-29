@@ -41,6 +41,20 @@ def setup(admin):
     return {"client": c, "v1": v1, "v2": v2, "project": p.json()}
 
 
+
+def fresh_owner(admin):
+    """Fresh business (ERP on trial) with room for extra users, so tests never hit the admin business seat limit."""
+    import uuid
+    u = uuid.uuid4().hex[:8]
+    r = requests.post(f"{API}/auth/signup", json={"industry_type": "wholesale", "industry_mode": "complete", "business_name": f"TEST_ERP_Perm_{u}",
+                                                  "name": "TEST Owner", "email": f"test_perm_{u}@example.com", "password": "secret1", "state": "Maharashtra"})
+    assert r.status_code == 200, r.text
+    bid = r.json()["user"]["business_id"]
+    assert admin.put(f"{API}/super/orgs/{bid}/config", json={"industry_type": "wholesale", "industry_mode": "complete", "max_users_override": 10, "erp": True}).status_code == 200
+    s = requests.Session()
+    s.headers.update({"Authorization": f"Bearer {r.json()['token']}"})
+    return s
+
 def items():
     return [{"description": "TEST_Cement bags", "unit": "bag", "qty": 100}, {"description": "TEST_Steel", "unit": "kg", "qty": 50}]
 
@@ -305,11 +319,14 @@ class TestExpenses:
 
 # ---------- Permissions ----------
 class TestPermissions:
-    def test_viewer_and_data_entry(self, admin, setup):
+    def test_viewer_and_data_entry(self, admin):
+        own = fresh_owner(admin)
+        c = mk_party(own, "client")
+        setup = {"v1": mk_party(own, "vendor"), "project": own.post(f"{API}/erp/projects", json={"name": f"TEST_projP_{U}", "client_id": c["id"], "contract_value": 1000}).json()}
         users = {}
         for role in ("viewer", "data_entry"):
             email = f"test_{role}_b_{U}@example.com"
-            r = admin.post(f"{API}/users", json={"name": f"TEST {role}", "email": email, "password": "secret1", "role": role})
+            r = own.post(f"{API}/users", json={"name": f"TEST {role}", "email": email, "password": "secret1", "role": role})
             assert r.status_code == 200, r.text
             users[role] = (r.json()["id"], login(email, "secret1"))
         try:
@@ -321,7 +338,7 @@ class TestPermissions:
             assert vw.post(f"{API}/erp/pos", json={"date": TODAY, "project_id": pid, "vendor_id": setup["v1"]["id"],
                                                   "items": [{"description": "x", "qty": 1, "rate": 1}]}).status_code == 403
             assert vw.post(f"{API}/erp/expenses", json={"project_id": pid, "date": TODAY, "category": "Fuel", "paid_to": "x", "amount": 1,
-                                                       "payment_ledger_id": ledger(admin, "cash")}).status_code == 403
+                                                       "payment_ledger_id": ledger(own, "cash")}).status_code == 403
             pr = de.post(f"{API}/erp/prs", json={"project_id": pid, "date": TODAY, "items": items()})
             assert pr.status_code == 200, pr.text
             assert de.post(f"{API}/erp/prs/{pr.json()['id']}/action", json={"action": "submit"}).status_code == 200
@@ -330,10 +347,10 @@ class TestPermissions:
             po = de.post(f"{API}/erp/pos", json={"date": TODAY, "project_id": pid, "vendor_id": setup["v1"]["id"], "items": [{"description": "x", "qty": 1, "rate": 1}]})
             assert po.status_code == 200
             assert de.post(f"{API}/erp/pos/{po.json()['id']}/approve").status_code == 403
-            admin.delete(f"{API}/erp/pos/{po.json()['id']}")
+            own.delete(f"{API}/erp/pos/{po.json()['id']}")
         finally:
             for uid, _ in users.values():
-                admin.put(f"{API}/users/{uid}", json={"active": False})
+                own.put(f"{API}/users/{uid}", json={"active": False})
 
     def test_trial_balance(self, admin):
         tb_ok(admin)

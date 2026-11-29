@@ -134,3 +134,20 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 ## Round 17 - Live domain https://hannusoft.com (Nov 2026)
 - Offline build: WEBSITE_URL=https://hannusoft.com in offline/build-settings.txt and in offline/round15/offline-patch.txt (v1.0.14 + side menu + rename + URL); "Activate online" posts to https://hannusoft.com/api/shop/activate (verified reachable)
 - Emails: emailer.site_url() uses the https Origin/Referer of the current request (live domain in production), falling back to PUBLIC_APP_URL env; WhatsApp/pay/invoice share links already use window.location.origin
+
+## Round 18 Phase 1 - Dashboard invoices + optional project (Nov 2026) - DONE
+- Dashboard: Invoices section with Create Invoice (ERP -> /erp/invoices/new, else /voucher/sales), total invoices (FY), pending payments, drafts, quick actions (Record Payment, Record Expense, All Invoices, Pending Payments), recent invoices; Recent Transactions; Invoices tab removed from ERP nav
+- Optional project: SearchSelect (searchable), hidden with 0 projects, auto-selected with 1, no-project invoices post as "General (unallocated)"
+- Tests: test_round20_dashboard_invoices.py (iteration_30)
+## Round 18 Phase 2 - CA bank statement upload (next): bank picker (major Indian banks + Other) with bank-specific layout + generic fallback, free OCR
+
+## Round 18 Phase 2 - CA Client Profile: bank statements (Nov 2026) - DONE
+- /ca/clients/:bid Client Profile (CA clients only; viewers read-only): Bank Statement Upload (bank picker: 21 Indian banks + Other; bank layout first, generic fallback), Review & post, Ledgers & rules, Reconciliation (printable)
+- Reading: CSV, XLSX/XLS, PDF tables, PDF text, scanned PDF + JPG/PNG via free RapidOCR (backend/bank_parse.py); balance validation, newest-first handling, account/IFSC/UTR/cheque extraction
+- Review (backend/bank_stmt.py): rule categories, ERP invoice/bill matching, party-name ledger matching, remembered mappings (generic patterns ignored), confidence (<75% must be confirmed), duplicate + already-in-books detection, edit/split/notes/docs/history, approve one/many, reject, reverse with audit; ledgers auto-created only on approval; posted rows show actual ledgers
+- Reconciliation: matched / missing in books / missing in statement / duplicates (books only when same reference), opening + closing differences, manual match with amount check
+- Project reports include "General (unallocated)" row; Round 9 tests use fresh businesses
+- Tests: test_round21*.py (+ bank_samples_gen.py, bank_cleanup.py, conftest pytest_sessionfinish cleanup); iteration_31, 33
+
+## Round 19 - Offline version link (Nov 2026) - DONE
+- Home page hero link "Offline version - visit www.hannusoft.in" and footer link (https://www.hannusoft.in, new tab); online only, offline build frozen

@@ -206,4 +206,23 @@ async def dashboard(from_date: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$"), to_d
     return {"total_sales": t.get("sales", 0), "total_purchases": t.get("purchase", 0),
             "cash_balance": sumg("cash"), "bank_balance": sumg("bank"),
             "receivables": sumg("sundry_debtors"), "payables": round(-sumg("sundry_creditors"), 2),
-            "net_profit": pl["net_profit"], "voucher_count": len(vs), "monthly": monthly, "recent": clean(recent)}
+            "net_profit": pl["net_profit"], "voucher_count": len(vs), "monthly": monthly, "recent": clean(recent),
+            "invoices": await _invoice_summary(user["business_id"], vs, from_date, to_date, sumg("sundry_debtors"))}
+
+
+async def _invoice_summary(bid: str, vs: list, from_date: str, to_date: str, receivables: float) -> dict:
+    from business import get_business
+    from erp_core import erp_active
+    if erp_active(await get_business(bid)):
+        rows = await db.erp_invoices.find({"business_id": bid, "status": {"$ne": "cancelled"}}, {**NO_ID, "versions": 0, "items": 0}).sort("created_at", -1).to_list(5000)
+        fin = [r for r in rows if r["status"] == "finalized" and from_date <= r["date"] <= to_date]
+        due = [r for r in rows if r["status"] == "finalized" and r.get("balance", 0) > 0.005]
+        recent = [{"id": r["id"], "number": r.get("number") or "Draft", "date": r["date"], "party": r["client_name"], "amount": r["totals"]["net_payable"],
+                   "balance": r.get("balance", 0) if r["status"] == "finalized" else None, "status": r["status"], "link": f"/erp/invoices/{r['id']}"} for r in rows[:6]]
+        return {"source": "erp", "count": len(fin), "total": round(sum(r["totals"]["total"] for r in fin), 2),
+                "pending": round(sum(r["balance"] for r in due), 2), "pending_count": len(due), "drafts": sum(r["status"] == "draft" for r in rows), "recent": recent}
+    sales = sorted([v for v in vs if v["voucher_type"] == "sales"], key=lambda v: (v["date"], v.get("created_at", "")), reverse=True)
+    recent = [{"id": v["id"], "number": v["voucher_no"], "date": v["date"], "party": v.get("party_name", ""), "amount": v.get("amount", 0), "balance": None,
+               "status": "posted", "link": f"/voucher/edit/{v['id']}"} for v in sales[:6]]
+    return {"source": "vouchers", "count": len(sales), "total": round(sum(v.get("amount", 0) for v in sales), 2),
+            "pending": receivables, "pending_count": None, "drafts": 0, "recent": recent}

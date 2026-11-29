@@ -31,6 +31,8 @@ const Hero = () => {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to={`/signup?industry=${tab}`}><Button className="h-12 px-7 text-base bg-emerald-500 hover:bg-emerald-600" data-testid="landing-hero-trial-button">Start 30-day free trial</Button></Link>
             <Link to={`/demo?industry=${tab}`}><Button variant="outline" className="h-12 px-7 text-base bg-transparent text-white border-white/30 hover:bg-white/10 hover:text-white" data-testid="landing-hero-demo-button">Try the live demo</Button></Link>
+            <a href="https://www.hannusoft.in" target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 px-2 text-base font-semibold text-emerald-300 hover:text-emerald-200 underline-offset-4 hover:underline" data-testid="landing-offline-version-link">
+              Offline version <span className="text-sm font-normal text-slate-300">visit www.hannusoft.in</span> <ArrowRight className="h-4 w-4" /></a>
           </div>
         </div>
         <div className="fade-up space-y-4" style={{ animationDelay: "120ms" }}>

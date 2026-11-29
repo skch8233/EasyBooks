@@ -1,0 +1,60 @@
+{
+  "summary": "Round 18 Phase 2 (CA Client Profile -> Bank Statement Upload) tested backend + UI. test_round21_bank_statements.py 12/12 PASS (all 8 formats incl. OCR). New tests/test_round21b_bank_extra.py 7/8 PASS. It covers non-member 403, viewer 403 on upload/approve/bulk/edit/reject/delete, receipt voucher in the Day Book with narration '[bank statement State Bank of India]', remembered mapping on re-upload, no duplicate auto-ledger, edit guards, link to an existing book entry plus a manual recon match, doc attach and ERP invoice match. The 1 failure is a real bug: invoice still settled after the CA changes the ledger. Doc attach WORKS (200, object storage path returned). UI flows PASS: bank-picker gates bank-file-input (disabled + 'Select the bank first'); 22 banks; upload toast '6 entries read (State Bank of India, table)'; Review tab opens. Also PASS: statement-summary; bulk approve '4 posted, 2 need review' with skip reasons; txn-ledger SearchSelect change -> 100% confirmed; approve / reverse / reject via prompt; all filters; TxnDialog split (split-add, split-ledger, split-new + name/group, split-total gating Save), notes, reason, history. Also PASS: Ledgers tab (4 auto ledgers, remembered rules, delete rule); Reconciliation cards plus a manual match (recon-pick/recon-match) -> 'Reconciled'; print button; PNG OCR upload with duplicates flagged; statement delete; viewer read-only UI; Phase 1 dashboard Create Invoice -> /erp/invoices/new. Found 3 HIGH logic bugs and several medium ones (see action_items).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/ca/clients/{bid}/bank/txns/{tid} + approve", "issue": "When the CA changes ledger_id/new_ledger/splits on an entry that had an ERP invoice/bill match, suggestion.match is kept. _post then calls add_payment against the invoice and posts to the party ledger, ignoring the CA's chosen ledger. Reproduced: CA chose 'Capital Account', the voucher posted to 'TEST Sigma.. Corp' and the invoice balance went 2619.6 -> 0. The UI row still shows Capital Account.", "priority": "HIGH"},
+      {"endpoint": "POST /api/ca/clients/{bid}/bank/reconcile/{sid}/match then POST .../txns/{tid}/approve", "issue": "A manual recon match only sets recon_voucher_id; the txn stays 'pending' (counted in 'Waiting for review'). Approving it afterwards creates a second voucher (PMT/0005 on top of the matched PMT/0004), so the books double count and the recon moves from 0 to a 2,500 difference. Fix: the manual match should mark the txn posted/linked (post_mode 'linked'), or approve should refuse when recon_voucher_id is set.", "priority": "HIGH"},
+      {"endpoint": "_suggest (bank_stmt.py L140)", "issue": "Open invoice/bill matching runs only when confidence < 0.9. A remembered mapping gives 0.95, so the second and later payments from a known customer/supplier are never matched to open ERP invoices/bills. They post as plain receipts and the invoice stays open. Reproduced with the 'TEST Omega' second invoice: match=None.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "read_statement OCR (scanned PDF / PNG / JPG)", "issue": "RapidOCR output loses spaces ('SMSCHARGESQTR', 'SALARYNOVSTAFF', 'ATMWDL0123MGR0AD' with O->0) and row 3 (UPI/RAVI KUMAR) gets an EMPTY description. As a result no rule matches (bank charges / salary / ATM all come out at 45% as new ledgers 'Smschargesqtr', 'Salarynovstaff'). Amounts and balances are correct."},
+      {"endpoint": "read_statement text-PDF/OCR path", "issue": "The selected bank's layout is used only for table formats. Text PDF (Axis) and OCR (PNB) always report 'Generic layout' because _from_lines ignores the bank profile."},
+      {"endpoint": "_utr regex", "issue": "[A-Z]{4}[RNH0-9][0-9A-Z]{8,18} matches plain words, so the UI shows 'UTR SMSCHARGESQTR' / 'UTR SALARYNOVSTAFF'. Require digits (e.g. at least 6 digits in the token)."},
+      {"endpoint": "GET /bank/reconcile/{sid}", "issue": "Rejected statement rows are excluded from all lists, but the statement closing still includes them. The difference then shows as 'Unexplained' with no line item (seen: rejected 2,500 -> Unexplained -2,500). List rejected rows under 'missing in books' or in their own section."},
+      {"endpoint": "_approve", "issue": "The ledger auto-created on approval is not written back to suggestion.ledger_id. Posted rows keep showing 'New: Bank Charges' / 'New: Acme Traders' and the old 45% confidence. Split rows also show only the first ledger."},
+      {"endpoint": "reverse/reject", "issue": "A remembered mapping created by an approval stays after that approval is reversed/rejected ('ravi kumar -> Salary' is still remembered). A wrong choice keeps auto-applying at 95%."},
+      {"endpoint": "_suggest remembered path", "issue": "Category falls back to other_expense/other_income for non-party ledgers (SMS charges -> other_expense, interest -> other_income) instead of the rule category."},
+      {"endpoint": "manual_match", "issue": "There is no amount/date sanity check, and the same voucher can be matched to several statement rows."},
+      {"endpoint": "_hash", "issue": "The duplicate hash ignores balance, so two identical same-day charges inside one file are flagged as duplicates of each other."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TxnDialog attach", "issue": "Attaching a document calls onSaved(), which closes the dialog and DISCARDS unsaved edits (description, split lines, notes, reason). Reproduced: after the attach toast and reopening, the description had reverted and the split was gone.", "selector": "[data-testid='txn-doc-input']", "priority": "MEDIUM"},
+      {"component": "BankReview Row (posted/split)", "issue": "Posted rows show 'New: <ledger>' instead of the actual ledger, plus the stale confidence. Split rows show a single ledger.", "selector": "[data-testid^='txn-row-']", "priority": "LOW"},
+      {"component": "BankReview viewer", "issue": "Viewer has no edit/view button, so cannot see history, notes or attached docs. Doc chips are not clickable/downloadable for anyone.", "selector": "[data-testid^='txn-edit-']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Ledger change on an invoice-matched row", "issue": "The UI shows the chosen ledger, but the backend posts to the invoice party (see backend HIGH #1).", "affected_selectors": ["txn-ledger-<seq>", "txn-approve-<seq>"]},
+      {"flow": "Manual recon match", "issue": "The row stays Pending with the approve button active, so it can be double-posted (backend HIGH #2).", "affected_selectors": ["recon-match-<seq>", "txn-approve-<seq>"]}
+    ],
+    "design_issues": [
+      {"screen": "Client profile facts", "issues": ["Fact cards show '-' for 0 (Vouchers, Waiting for review)."]},
+      {"screen": "Ledgers & rules tab", "issues": ["No loading state: briefly shows '(0)' and 'All 0 client ledgers' before data arrives."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round21_bank_statements.py", "/app/backend/tests/test_round21b_bank_extra.py", "/app/test_reports/pytest/r21_regression.xml", "/app/test_reports/pytest/r21_regression2.xml", "/app/test_reports/pytest/r21_regression3.xml"],
+  "action_items": [
+    "HIGH: edit_txn should clear suggestion.match when ledger_id/new_ledger/splits change, unless the chosen ledger equals the match's party ledger.",
+    "HIGH: manual recon match should mark the txn as linked/posted (or approve should refuse when recon_voucher_id is set) so it cannot be double-posted.",
+    "HIGH: run open invoice/bill matching even when a remembered mapping hits. Prefer the exact-amount match whose party ledger equals the mapped ledger.",
+    "MEDIUM: TxnDialog attach must not call onSaved/close. Refresh the docs list in place and keep unsaved edits.",
+    "MEDIUM: improve OCR reading. Normalise descriptions for RULES (also match with spaces removed), fix empty descriptions on OCR rows, and apply the bank profile in _from_lines for text PDF/OCR.",
+    "MEDIUM: tighten the UTR regex so it requires digits.",
+    "MEDIUM: show rejected statement rows in reconciliation, so the difference is not left 'Unexplained'.",
+    "LOW: write the resolved ledger_id back to the suggestion on approve; drop or decrement the mapping on reverse; use the rule category on remembered hits; add a manual-match amount check; add balance to the within-file duplicate hash; add loading states; show 0 instead of '-'."
+  ],
+  "critical_code_review_comments": [
+    "bank_stmt.py _post: the erp_invoice/erp_bill path ignores sug.ledger_id. Combined with the stale match this posts to the wrong ledger.",
+    "bank_stmt.py reconcile(): the txns query has no business_id filter (statement_id is a UUID, so low risk, but add it for defence in depth).",
+    "bank_stmt.py reverse(): ERP-payment vouchers cannot be reversed from the bank screen (400 telling the user to reverse from the invoice screen). After the user does that, the bank txn stays 'posted' pointing at a cancelled voucher, with no resync.",
+    "approve_many runs vouchers one at a time with no transaction. A failure in _post after the voucher is created (e.g. the mapping update) could leave a voucher without a posted status. Low risk."
+  ],
+  "updated_files": ["/app/backend/tests/test_round21b_bank_extra.py"],
+  "success_rate": {"backend": "95% (round21: 12/12, round21b: 7/8; regression of round9/10/14/15/16/17/18/19/20: all pass)", "frontend": "90% (all flows work; attach-closes-dialog and misleading posted-ledger display)"},
+  "seed_data_creation": "Created and then deleted by id: the TEST_UI_BankClient_R21 client, a TEST_R21UI viewer user + business, TEST_BankX_* clients and the TEST_R21V business from my 21b runs. LEFT IN DB: TEST_BankClient_<hex> client businesses created by test_round21_bank_statements.py, which has no teardown (ids 5130fdfb..., 32eac873..., aecd4bf0..., 9f23bc3b...). I did not delete them because I could not be sure which runs were mine. Add a teardown to that test.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run with: cd /app/backend; set -a; . ./.env; set +a; export REACT_APP_BACKEND_URL=...; pytest -n 0. test_round21b_bank_extra.py::test_invoice_match_ledger_change is EXPECTED to fail until HIGH #1 is fixed. The manual-match double-post bug (HIGH #2) was reproduced by script and is not yet a pytest test. Legacy failures not related to R21 (stale expectations or data state): round2 test_plans / round3 public_plans (KeyError 'basic' plan key), round2/3/4 expired -> 423 vs 402 expected, and easybooks_api roles/lockout + round8 test_fy_flow fail because admin@easybooks.in's business hit the 8 active users plan limit (accumulated test users). Viewer is granted by switching into the client (/api/ca/switch) and calling POST /api/ca/access {email, role:'viewer'}.",
+  "rca of the issue": "HIGH #1: edit_txn does sug.update(ledger_id=..., new_ledger=..., confidence=1.0) but leaves sug['match']. _post checks m.type in (erp_invoice, erp_bill) before using the ledger. HIGH #2: manual_match writes only recon_voucher_id; _approve never checks it. HIGH #3: in _suggest, the remembered-mapping branch sets confidence to 0.95, and the invoice-matching block is guarded by `if s['confidence'] < 0.9`."
+}
