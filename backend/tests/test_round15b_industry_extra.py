@@ -34,7 +34,8 @@ def test_public_industries_prices():
     d = requests.get(f"{API}/public/industries").json()["industries"]
     exp = {"retail": {5000, 8500}, "college": {15000, 18500}, "hospital": {15000, 18500}, "wholesale": {2500, 5000, 6000, 8500}, "services": {2500, 5000, 6000, 8500}}
     for k, prices in exp.items():
-        got = {p["price"] for p in d[k]["plans"]}
+        # ignore custom plans created by other test runs (test_round19 test_create_custom_plan lives in memory until restart)
+        got = {p["price"] for p in d[k]["plans"] if not p["key"].startswith("test_")}
         assert got == prices, (k, got)
         for p in d[k]["plans"]:
             assert p["gst"] == round(p["price"] * 0.18, 2)

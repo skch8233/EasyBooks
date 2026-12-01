@@ -8,6 +8,7 @@ import { GstMetaFields } from "@/components/GstMetaFields";
 import { GstinPicker } from "@/components/GstinPicker";
 import { BLANK_LINE, INVOICE_TEMPLATES, TEMPLATES, computeLines, guessGst, invoiceTotals, loadLogo, loadSignature, printNode } from "@/lib/erp";
 import { useApp } from "@/context/AppContext";
+import { isBillingOnly } from "@/lib/industry";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +30,9 @@ export default function DocEditor({ kind }) {
   const { id } = useParams();
   const [sp] = useSearchParams();
   const nav = useNavigate();
-  const { settings } = useApp();
+  const { settings, industry } = useApp();
+  const billing = isBillingOnly(industry);
+  const initKey = useRef("");
   const { perm } = useErp();
   const [doc, setDoc] = useState(null);
   const [f, setF] = useState(null);
@@ -51,8 +54,11 @@ export default function DocEditor({ kind }) {
       setDoc(data);
       setF({ ...blank(inv), ...data, number: data.number || data.manual_number || "", project_id: data.project_id || "", items: data.items.map((x) => ({ ...BLANK_LINE, ...x })) });
       setUnlock(false);
+      initKey.current = "";
     } else {
       const pid = sp.get("project");
+      if (initKey.current === `new|${pid || ""}`) return;
+      initKey.current = `new|${pid || ""}`;
       const pr = p.data.find((x) => x.id === pid) || (inv && p.data.length === 1 ? p.data[0] : null);
       setF({ ...blank(inv, inv ? s.data.default_invoice_template : s.data.default_quote_template), project_id: pr?.id || "", client_id: pr?.client_id || "",
         payment_terms: !inv ? "" : "", notes: inv ? "" : s.data.quote_terms || "" });
@@ -122,7 +128,7 @@ export default function DocEditor({ kind }) {
             : <div className="space-y-1 sm:col-span-2"><Label>Subject</Label><Input className="h-10" value={f.subject} onChange={set("subject")} data-testid="quotation-subject-input" /></div>}
           <div className="sm:col-span-2"><LineItems lines={f.items} setLines={(items) => setF({ ...f, items })} disabled={!editable} /></div>
           {inv ? <>
-            {[["retention_pct", "Retention %"], ["advance_adjust", "Advance adjustment (₹)"], ["deductions", "Other deductions (₹)"], ["deduction_note", "Deduction note"]].map(([k, l]) =>
+            {!billing && [["retention_pct", "Retention %"], ["advance_adjust", "Advance adjustment (₹)"], ["deductions", "Other deductions (₹)"], ["deduction_note", "Deduction note"]].map(([k, l]) =>
               <div key={k} className="space-y-1"><Label>{l}</Label><Input className="h-10 font-mono" type={k === "deduction_note" ? "text" : "number"} step="any" min="0" value={f[k]} onChange={set(k)} data-testid={`invoice-${k}-input`} /></div>)}
             <div className="sm:col-span-2 space-y-1"><Label>Terms / notes</Label><textarea rows={2} className="w-full rounded-md border p-2 text-sm" value={f.terms} onChange={set("terms")} data-testid="invoice-terms-input" /></div>
             <GstMetaFields value={f.gst_meta || {}} onChange={(gst_meta) => setF({ ...f, gst_meta })} disabled={!editable} prefix="invoice-meta" />

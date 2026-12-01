@@ -28,10 +28,12 @@ INDUSTRIES = {
     "hospital": {"label": "Hospitals & Clinics", "modes": ["complete"]},
     "wholesale": {"label": "Wholesalers & Distributors", "modes": ["billing", "complete"]},
     "services": {"label": "Service Agencies", "modes": ["billing", "complete"]},
+    "construction": {"label": "Construction & Contractors", "modes": ["complete"]},
 }
 MODE_LABEL = {"billing": "Invoice & Billing Only", "complete": "Complete Accounting & Billing"}
 BASE_PRICE = {"retail_complete": 5000, "college_complete": 15000, "hospital_complete": 15000, "wholesale_billing": 2500,
-              "wholesale_complete": 5000, "services_billing": 2500, "services_complete": 5000}
+              "wholesale_complete": 5000, "services_billing": 2500, "services_complete": 5000,
+              "construction_complete": 10000}
 MULTI_USER_ADDON = 3500  # default for the 3-8 user tier; editable later in the Super Admin plan manager
 for k, price in BASE_PRICE.items():
     ind, mode = k.split("_")

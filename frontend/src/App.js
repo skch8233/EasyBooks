@@ -12,6 +12,7 @@ import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import AuditLog from "@/pages/AuditLog";
 import Signup from "@/pages/Signup";
+import { ForgotPassword, ResetPassword } from "@/pages/ForgotPassword";
 import Subscription from "@/pages/Subscription";
 import SuperAdmin from "@/pages/SuperAdmin";
 import Landing from "@/pages/Landing";
@@ -54,13 +55,18 @@ import Recurring from "@/pages/industry/Recurring";
 import Tds from "@/pages/industry/Tds";
 import ErpReports from "@/pages/erp/ErpReports";
 import { OFFLINE } from "@/lib/offline";
+import { isBillingOnly } from "@/lib/industry";
+
+const BILLING_PATHS = ["/", "/erp/invoices", "/erp/parties", "/erp/settings", "/reports/sales-register", "/settings", "/subscription", "/platform"];
 
 const Protected = ({ children, write }) => {
-  const { user, fy, canWrite, biz } = useApp();
+  const { user, fy, fys, fysLoaded, canWrite, biz, industry } = useApp();
   const loc = useLocation();
+  if (user && !fy && fys.length === 0 && fysLoaded) return <div className="min-h-screen flex items-center justify-center text-slate-600 p-6 text-center" data-testid="no-fy-message">No financial year was found for this business. Please refresh the page; if it persists, contact support.</div>;
   if (user === null || (user && !fy)) return <div className="min-h-screen flex items-center justify-center text-slate-500">Loading...</div>;
   if (!user) return OFFLINE ? <div className="min-h-screen flex items-center justify-center text-slate-500" data-testid="offline-start-error">EASYTALLY BOOKS could not start. Close and open it again.</div> : <Navigate to="/welcome" replace />;
   if (OFFLINE && biz?.status === "expired" && loc.pathname !== "/licence") return <Navigate to="/licence" replace />;
+  if (isBillingOnly(industry) && !BILLING_PATHS.some((b) => loc.pathname === b || loc.pathname.startsWith(`${b}/`))) return <Navigate to="/" replace />;
   if (write && !canWrite) return <Navigate to={user.role === "viewer" ? "/" : OFFLINE ? "/licence" : "/subscription"} replace />;
   return children;
 };
@@ -72,6 +78,8 @@ function App() {
         <Routes>
           <Route path="/login" element={OFFLINE ? <Navigate to="/" replace /> : <Login />} />
           <Route path="/signup" element={OFFLINE ? <Navigate to="/" replace /> : <Signup />} />
+          <Route path="/forgot-password" element={OFFLINE ? <Navigate to="/" replace /> : <ForgotPassword />} />
+          <Route path="/reset-password" element={OFFLINE ? <Navigate to="/" replace /> : <ResetPassword />} />
           <Route path="/welcome" element={OFFLINE ? <Navigate to="/login" replace /> : <Landing />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/solutions/:industry" element={<Solutions />} />

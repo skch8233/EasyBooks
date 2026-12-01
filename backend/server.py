@@ -38,6 +38,8 @@ import ca
 import industry
 import superadmin
 import bank_stmt
+import pwreset
+import construction
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -46,7 +48,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router):
     app.include_router(r)
 
 
@@ -63,7 +65,8 @@ async def billing_only_guard(request, call_next):
     o = urlparse(request.headers.get("origin") or request.headers.get("referer") or "")
     REQUEST_ORIGIN.set(f"{o.scheme}://{o.netloc}" if o.scheme == "https" and o.netloc and o.hostname not in ("localhost", "127.0.0.1") else "")
     p = request.url.path
-    if p.startswith(BILLING_BLOCK) and not (p == "/api/reports/register" and request.query_params.get("voucher_type", "sales") == "sales"):
+    sales_reg = p == "/api/reports/register" and request.query_params.get("voucher_type", "sales") == "sales"
+    if p.startswith(BILLING_BLOCK) and not sales_reg and p != "/api/reports/dashboard":
         h = request.headers.get("authorization", "")
         if h.startswith("Bearer "):
             try:
@@ -93,6 +96,8 @@ async def startup():
         await db.users.create_index("email", unique=True)
         await db.users.create_index("id", unique=True)
         await db.login_attempts.create_index("identifier")
+        await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)
+        await db.password_reset_tokens.create_index("token_hash")
         await db.ledgers.create_index("id", unique=True)
         await db.ledgers.create_index("name_lower")
         await db.vouchers.create_index("id", unique=True)

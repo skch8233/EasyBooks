@@ -249,3 +249,26 @@ Round 18 decisions (user):
 ## Round 19 — queued (user's words)
 "Also add in main page to offline version visit www.hannusoft.in"
 - Meaning (user decisions): "On the website's home page, as an "Offline version" link" to "www.hannusoft.in"; also "Just the website link in the footer". User: "It is the website where offline version of various software of our company avilable to download". Online website only (offline build stays frozen). Link opens https://www.hannusoft.in.
+
+## Round 20 — user's request (build now)
+"Mobile Header Fix: Make the website's top bar fit fully on phones, including Start Free Trial
+Offline Bank Upload: Add bank statement upload and reconciliation to the offline Windows version"
+- Mobile header: online website only.
+- Offline: add the Round 18 Phase 2 bank statement features (CA Clients → Client Profile: bank picker, upload Excel/CSV/PDF/scanned PDF/JPG/PNG with free OCR working fully offline, review, auto ledgers, approval, reverse/reject with audit trail, reconciliation report) to the offline installer. Keep the same pattern as before: offline = frozen v1.0.14 code + existing offline patch (side menu, rename, hannusoft.com) + ONLY these bank features. No other online changes (no industries, dashboard changes, Super Admin, etc.). Standalone, no sync (user decision from Round 18). Same download link, existing licences and data keep working; publish as new offline-final-v1.0.N marked latest, then re-freeze.
+
+## Round 21 — queued (user's words)
+"Also add option to forgot password if user forget his password in online and offline both"
+- Online: "Forgot password?" on login → reset link by email (Resend, Emergent-managed) → set new password; link expires; works for all users incl. CA and Super Admin.
+- Offline: currently has NO login (Round 8 user decision: "No login at all, the app opens straight to the books"). User chose "B": add an OPTIONAL password the owner can switch on in the offline software (default stays no login). If forgotten, reset it offline using the licence key plus a recovery code shown once when the password is set. Works without internet. Offline build pattern unchanged: frozen v1.0.14 code + existing offline patch + Round 20 bank features + ONLY this password feature; publish as new offline-final-v1.0.N marked latest, same download link, existing licences/data keep working, re-freeze.
+
+## Round 22 — user's request + BUG (billing-only plan)
+"In online version we have one option to generate invoice only at rs 2500 it's dashboard is not working in both the industry plz make it very simple create invoice, sale register, client list with all invoice format"
+- Bug: dashboard of the ₹2,500 Billing Only mode (Wholesale and Services) is not working.
+- Wanted: Billing Only workspace kept very simple: Create Invoice, Sales Register, Client List, with all invoice formats (goods/service samples + 3 designs) available.
+- Repro (user): seen on both hannusoft.com and preview; dashboard is "Stuck on "Loading..."" for Billing Only mode in both Wholesale and Services.
+- Payments: "Yes, simple "mark paid / part paid" on each invoice".
+
+## Round 23 — queued (user's words)
+"Plz add one more industry construction and contractor"
+- New industry "Construction & Contractors" on the online website (industry page, signup choice, own workspace/menu, pricing).
+- User decisions: price "10000 plus gst" per year (complete ERP only, no billing-only mode). Features beyond existing project ERP: "All of the above" = BOQ with measurement-based running (RA) bills; site labour attendance and wages; TDS and labour cess on contract bills. User limits as other plans (3-8 user tier editable in Super Admin plan manager). Online only (offline stays as built).

@@ -59,7 +59,7 @@ export default function Login() {
           <p className="mt-2 text-slate-500">Enter your email and password to open your books.</p>
           <div className="mt-8 space-y-5">
             <div className="space-y-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 text-base" data-testid="login-email-input" /></div>
-            <div className="space-y-2"><Label htmlFor="password">Password</Label><Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 text-base" data-testid="login-password-input" /></div>
+            <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="password">Password</Label>{!OFFLINE && <Link to="/forgot-password" className="text-sm text-primary font-medium hover:underline" data-testid="forgot-password-link">Forgot password?</Link>}</div><Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 text-base" data-testid="login-password-input" /></div>
             {error && <div className="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" data-testid="login-error">{error}</div>}
             <Button type="submit" disabled={busy} className="w-full h-12 text-base" data-testid="login-submit-button">
               {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Sign in

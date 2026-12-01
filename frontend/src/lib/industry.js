@@ -1,4 +1,4 @@
-import { Store, GraduationCap, Stethoscope, Truck, Briefcase } from "lucide-react";
+import { Store, GraduationCap, Stethoscope, Truck, Briefcase, HardHat } from "lucide-react";
 
 export const INDUSTRIES = {
   retail: { label: "Retail & Shopkeepers", short: "Retail", icon: Store, tagline: "Fast POS billing, barcode & MRP lookup, thermal receipts and Udhaar reminders.",
@@ -21,6 +21,10 @@ export const INDUSTRIES = {
     price: "₹2,500 / ₹5,000", format: "Existing invoice format (preserved as-is)",
     points: ["Client list and project / retainer invoicing", "Recurring monthly bills generated in one click", "Payment receipts with TDS deducted", "Complete set: project expenses, ledgers, P&L and balance sheet", "Choose Billing Only or Complete Set"],
     flow: [["Set up retainers", "Monthly bills for each client on autopilot."], ["Receive payment", "Record TDS deducted by the client in the same entry."], ["Track TDS", "TDS receivable register for your return."]] },
+  construction: { label: "Construction & Contractors", short: "Construction", icon: HardHat, tagline: "BOQ, measurement book, RA bills with TDS and labour cess, site labour attendance and wages.",
+    price: "₹10,000", format: "RA (running account) bill with BOQ abstract",
+    points: ["BOQ for every project with progress and balance quantity", "Measurement book (Nos × L × B × D) feeding RA bills", "RA bills with previous / this / cumulative quantities", "TDS 194C, labour welfare cess and retention on every bill", "Site labour attendance, overtime and wage payments", "Sub-contractor bills with TDS, plus full ERP and final accounts"],
+    flow: [["Enter the BOQ", "Items, units, quantities and rates from the work order."], ["Record measurements", "Site engineer adds measurements; quantities add up per item."], ["Raise the RA bill", "Unbilled work becomes the next RA bill with TDS, cess and retention."]] },
 };
 export const IND_KEYS = Object.keys(INDUSTRIES);
 export const MODES = { billing: "Invoice & Billing Only", complete: "Complete Accounting & Billing" };
@@ -35,19 +39,28 @@ const EXTRA = {
   pharmacy: { to: "/pharmacy", label: "Pharmacy Stock", id: "pharmacy" },
   recurring: { to: "/recurring", label: "Recurring Bills", id: "recurring" },
   tds: { to: "/tds", label: "Receipts & TDS", id: "tds" },
+  conbill: { to: "/con/billing", label: "BOQ & RA Bills", id: "con-billing" },
+  conlabour: { to: "/con/labour", label: "Site Labour", id: "con-labour" },
   salesreg: { to: "/reports/sales-register", label: "Sales Register", id: "sales-register" },
+  newinv: { to: "/erp/invoices/new", label: "Create Invoice", id: "create-invoice", write: true },
+  invoices: { to: "/erp/invoices", label: "Invoices", id: "invoices", match: (p) => p.startsWith("/erp/invoices") && p !== "/erp/invoices/new" },
+  clients: { to: "/erp/parties", label: "Client List", id: "clients", match: (p) => p.startsWith("/erp/parties") },
 };
+const BILLING_ONLY = { only: new Set(["dashboard", "create-invoice", "invoices", "sales-register", "clients", "settings", "subscription", "platform"]),
+  hide: new Set(), extra: [EXTRA.newinv, EXTRA.invoices, EXTRA.salesreg, EXTRA.clients], labels: {} };
+export const isBillingOnly = (ind) => !!ind && ["wholesale", "services"].includes(ind.industry_type) && ind.industry_mode === "billing";
 
 // Returns { hide: Set of nav ids, extra: [nav items to insert after Dashboard], labels: {id: label} }
 export function navFor(ind = "wholesale", mode = "complete") {
   if (ind === "retail") return { hide: new Set(["erp"]), extra: [EXTRA.pos], labels: { ledgers: "Customers & Suppliers", reminders: "Udhaar Reminders" } };
   if (ind === "college") return { hide: new Set(["erp", "eway", "stock", "reminders"]), extra: [EXTRA.students, EXTRA.payroll], labels: { reminders: "Fee Reminders" } };
   if (ind === "hospital") return { hide: new Set(["erp", "eway", "reminders"]), extra: [EXTRA.patients, EXTRA.pharmacy], labels: {} };
+  if (ind === "construction") return { hide: new Set(), extra: [EXTRA.conbill, EXTRA.conlabour], labels: { erp: "Projects & Contracts" } };
   if (ind === "services") {
     const extra = [EXTRA.recurring, EXTRA.tds];
-    if (mode === "billing") return { hide: new Set([...ACCOUNTING, "eway", "stock"]), extra: [...extra, EXTRA.salesreg], labels: { ledgers: "Client List", erp: "Projects & Invoicing" } };
+    if (mode === "billing") return BILLING_ONLY;
     return { hide: new Set(), extra, labels: { erp: "Projects & Invoicing" } };
   }
-  if (mode === "billing") return { hide: new Set([...ACCOUNTING, "erp", "reminders"]), extra: [EXTRA.salesreg], labels: { ledgers: "Party Master" } };
+  if (mode === "billing") return BILLING_ONLY;
   return { hide: new Set(), extra: [], labels: {} };
 }

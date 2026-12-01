@@ -35,7 +35,7 @@ class PlanIn(BaseModel):
 
 class NewPlanIn(PlanIn):
     key: str = Field(pattern=r"^[a-z0-9_]{3,40}$")
-    industry: Literal["retail", "college", "hospital", "wholesale", "services"]
+    industry: Literal["retail", "college", "hospital", "wholesale", "services", "construction"]
     mode: Literal["billing", "complete"] = "complete"
 
 
@@ -184,7 +184,7 @@ async def extend(bid: str, body: ExtendIn, user=Depends(SUPER)):
 
 
 class ConfigIn(BaseModel):
-    industry_type: Literal["retail", "college", "hospital", "wholesale", "services"]
+    industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction"]
     industry_mode: Literal["billing", "complete"] = "complete"
     plan: Optional[str] = None
     max_users_override: Optional[int] = Field(None, ge=1, le=500)

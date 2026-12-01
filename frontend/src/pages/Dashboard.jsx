@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { TrendingUp, TrendingDown, Wallet, Landmark, Users, Truck, PiggyBank, BellRing, Package } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api } from "@/lib/api";
+import { api, errMsg } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { inr, dmy, VTYPES, VT } from "@/lib/format";
 import { DashboardInvoices } from "@/components/DashboardInvoices";
+import { BillingHome } from "@/components/BillingHome";
+import { isBillingOnly } from "@/lib/industry";
+import { Button } from "@/components/ui/button";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -20,19 +23,24 @@ const Kpi = ({ label, value, icon: I, tone, testid, to }) => (
 );
 
 export default function Dashboard() {
-  const { fy, canWrite } = useApp();
+  const { fy, canWrite, industry } = useApp();
   const [d, setD] = useState(null);
+  const [err, setErr] = useState("");
+  const billing = isBillingOnly(industry);
   const [alerts, setAlerts] = useState(null);
   const nav = useNavigate();
   useEffect(() => {
-    if (fy) api.get("/reports/dashboard", { params: { from_date: fy.start_date, to_date: fy.end_date } }).then((r) => setD(r.data));
+    if (fy) api.get("/reports/dashboard", { params: { from_date: fy.start_date, to_date: fy.end_date } }).then((r) => { setD(r.data); setErr(""); }).catch((e) => setErr(errMsg(e)));
   }, [fy]);
   useEffect(() => {
+    if (billing) return;
     Promise.all([api.get("/stock-items"), api.get("/reminders/overdue")])
       .then(([s, o]) => setAlerts({ low: s.data.low_count, stockValue: s.data.total_value, overdue: o.data.total_overdue, overdueCount: o.data.overdue_customers }))
       .catch(() => {});
-  }, []);
+  }, [billing]);
+  if (err && !d) return <div className="rounded-xl border bg-white p-6 space-y-3 max-w-lg" data-testid="dashboard-error"><p className="font-semibold">The dashboard could not load.</p><p className="text-sm text-slate-600">{err}</p><Button onClick={() => window.location.reload()} data-testid="dashboard-retry">Try again</Button></div>;
   if (!d) return <div className="text-slate-500" data-testid="dashboard-loading">Loading dashboard...</div>;
+  if (billing) return <BillingHome d={d} canWrite={canWrite} />;
   const chart = d.monthly.map((m) => ({ ...m, name: MONTHS[Number(m.month.slice(5)) - 1] }));
 
   return (

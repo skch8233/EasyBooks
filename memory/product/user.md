@@ -6,4 +6,5 @@
 - Company: Hannusoft Private Limited (maker brand)
 - ERP added (projects, quotations, invoices, purchases, expenses); ERP plan ₹15,000 + GST/yr; target "a mix of project businesses" with industry selection
 - ERP first customer: "Contractor" (user is talking to / selling to contractors)
+- Asked to add a 6th industry "construction and contractor" (Round 23)
 - Suggested: multi-company / multi-tenant support (pending, next round)

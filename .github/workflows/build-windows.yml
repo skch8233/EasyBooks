@@ -16,7 +16,7 @@ permissions:
 
 env:
   OFFLINE_BASE: d55a42965bc0f7a201aed94f040aab2b439a353d
-  OFFLINE_PATCH: offline/round15/offline-patch.txt
+  OFFLINE_PATCH: offline/round15/offline-patch-r21.txt
 
 concurrency:
   group: windows-build-${{ github.event_name }}
@@ -52,7 +52,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Use the exact offline-final-v1.0.14 code plus only the side-menu + EASYTALLY BOOKS rename patch
+      - name: Use the exact offline-final-v1.0.14 code plus only the offline patch (side menu, rename, bank upload, start-up password)
         if: env.FROZEN != '1'
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
@@ -124,9 +124,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-offline.txt pyinstaller
-          $mods = "erp_core","erp_sales","erp_purchase","erp_reports","final_accounts","eway","fa_tax","gstin","ca","accounting","auth","billing","business","db","emailer","gst","licensing","public","reminders","routes_admin","routes_ledgers","routes_reports","routes_vouchers","shop","stock","server","bcrypt","email_validator"
+          $mods = "erp_core","erp_sales","erp_purchase","erp_reports","final_accounts","eway","fa_tax","gstin","ca","accounting","auth","billing","business","db","emailer","gst","licensing","public","reminders","routes_admin","routes_ledgers","routes_reports","routes_vouchers","shop","stock","server","bcrypt","email_validator","bank_stmt","bank_parse","openpyxl","xlrd","pdfplumber","pypdfium2","PIL","numpy"
           $hidden = $mods | ForEach-Object { "--hidden-import"; $_ }
-          pyinstaller --noconfirm --onedir --name easybooks-server --paths ../../backend --collect-all uvicorn --collect-submodules motor --collect-submodules pymongo --collect-submodules cryptography --copy-metadata razorpay @hidden offline_server.py
+          pyinstaller --noconfirm --onedir --name easybooks-server --paths ../../backend --collect-all uvicorn --collect-submodules motor --collect-submodules pymongo --collect-submodules cryptography --copy-metadata razorpay --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all pypdfium2 --collect-all pypdfium2_raw --collect-all pdfplumber --collect-all pdfminer --collect-submodules openpyxl --collect-submodules cv2 --copy-metadata pdfminer.six --copy-metadata rapidocr_onnxruntime @hidden offline_server.py
 
       - name: Add the MongoDB database engine
         if: env.FROZEN != '1'
@@ -163,7 +163,7 @@ jobs:
           gh api "repos/$env:GITHUB_REPOSITORY/git/refs/tags/$tag" *> $null
           if ($LASTEXITCODE -eq 0) { $tag = "$tag-$(Get-Date -Format yyyyMMddHHmmss)" }
           Write-Host "Publishing tag $tag on workflow commit $env:GITHUB_SHA (installer built from $env:OFFLINE_BASE + offline patch)"
-          $notes = "Final one-click Windows installer for EASYTALLY BOOKS offline (formerly Easy Books), version $env:APP_VERSION: offline-final-v1.0.14 plus the collapsible side menu (four groups with down/up arrows) and the new name. Existing data and licence keys keep working. Built from commit $env:OFFLINE_BASE + $env:OFFLINE_PATCH; the tag points at the workflow commit $env:GITHUB_SHA. Download EasyBooksSetup.exe and double-click it. This offline version is frozen; later updates are online only."
+          $notes = "Final one-click Windows installer for EASYTALLY BOOKS offline (formerly Easy Books), version $env:APP_VERSION: offline-final-v1.0.14 plus the collapsible side menu (four groups with down/up arrows), the new name, CA bank statement upload (free offline OCR) and an optional start-up password with offline recovery. Existing data and licence keys keep working. Built from commit $env:OFFLINE_BASE + $env:OFFLINE_PATCH; the tag points at the workflow commit $env:GITHUB_SHA. Download EasyBooksSetup.exe and double-click it. This offline version is frozen; later updates are online only."
           $out = gh release create $tag $exe --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "EASYTALLY BOOKS $env:APP_VERSION (final offline version)" --notes $notes --latest 2>&1
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::gh release create failed for tag $tag : $out"

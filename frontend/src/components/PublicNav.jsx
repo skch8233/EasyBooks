@@ -27,17 +27,17 @@ export const PublicHeader = () => {
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur">
-      <div className="max-w-6xl mx-auto flex items-center gap-2 px-5 h-16">
-        <Link to="/welcome" className="flex items-center gap-3 mr-4" data-testid="nav-home"><div className="h-9 w-9 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-5 w-5 text-white" /></div>
-          <span className="font-heading text-xl font-extrabold whitespace-nowrap">EASYTALLY BOOKS</span></Link>
+      <div className="max-w-6xl mx-auto flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 h-16">
+        <Link to="/welcome" className="flex min-w-0 items-center gap-1.5 sm:gap-3 mr-0 sm:mr-4" data-testid="nav-home"><div className="h-7 w-7 min-[360px]:h-8 min-[360px]:w-8 sm:h-9 sm:w-9 shrink-0 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-4 w-4 sm:h-5 sm:w-5 text-white" /></div>
+          <span className="font-heading text-[13px] min-[360px]:text-[15px] leading-tight sm:text-xl font-extrabold whitespace-nowrap truncate">EASYTALLY BOOKS</span></Link>
         <nav className="hidden lg:flex items-center gap-1">
           <Solutions /><NavA to="/features" testid="nav-features">Accounting & ERP Features</NavA><NavA to="/pricing" testid="nav-pricing">Pricing</NavA>
           <NavA to="/demo" testid="nav-demo">Live Demo</NavA><NavA to="/about" testid="nav-about">About Us</NavA>
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <Link to="/login" className="hidden sm:block"><Button variant="ghost" data-testid="nav-signin">Login</Button></Link>
-          <Button onClick={() => nav("/signup")} className="bg-emerald-600 hover:bg-emerald-700" data-testid="nav-trial">Start Free Trial</Button>
-          <button className="lg:hidden p-2" onClick={() => setM(!m)} data-testid="nav-mobile-toggle">{m ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
+          <Button onClick={() => nav("/signup")} className="h-9 px-2 min-[360px]:px-3 text-[12px] min-[360px]:text-[13px] sm:h-10 sm:px-4 sm:text-sm bg-emerald-600 hover:bg-emerald-700" data-testid="nav-trial"><span className="sm:hidden">Free Trial</span><span className="hidden sm:inline">Start Free Trial</span></Button>
+          <button className="lg:hidden p-1.5 sm:p-2" aria-label="Menu" onClick={() => setM(!m)} data-testid="nav-mobile-toggle">{m ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
         </div>
       </div>
       {m && <div className="lg:hidden border-t bg-white px-5 py-3 grid gap-1" data-testid="nav-mobile-menu">

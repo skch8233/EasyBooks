@@ -24,7 +24,7 @@ const PJ = (p) => (p.project ? { project_id: p.project } : {});
 const register = (voucher_type) => async (p) => {
   const { data } = await api.get("/reports/register", { params: { voucher_type, from_date: p.from, to_date: p.to, ...PJ(p) } });
   return { sections: [{
-    columns: [C("date", "Date"), C("voucher_no", "Voucher No"), C("party", "Party"), C("gstin", "GSTIN"), N("taxable", "Taxable"), N("cgst", "CGST"), N("sgst", "SGST"), N("igst", "IGST"), N("total", "Total")],
+    columns: [C("date", "Date"), p.billing ? C("invoice_no", "Invoice No") : C("voucher_no", "Voucher No"), C("party", "Party"), C("gstin", "GSTIN"), N("taxable", "Taxable"), N("cgst", "CGST"), N("sgst", "SGST"), N("igst", "IGST"), N("total", "Total")],
     rows: data.rows.map((r) => ({ ...r, date: dmy(r.date) })), footer: { party: "Total", ...data.totals },
   }] };
 };

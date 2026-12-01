@@ -8,12 +8,14 @@ const ROWS = [
   ["retail", "complete", "Complete Set", 5000], ["college", "complete", "Complete Set", 15000], ["hospital", "complete", "Complete Set", 15000],
   ["wholesale", "billing", "Option 1 · Billing Only", 2500], ["wholesale", "complete", "Option 2 · Complete Set", 5000],
   ["services", "billing", "Option 1 · Billing Only", 2500], ["services", "complete", "Option 2 · Complete Set", 5000],
+  ["construction", "complete", "Complete Set", 10000],
 ];
 const DESC = {
   "wholesale-billing": "Party master, invoices & challans in your existing bill format, e-way bill, sales register.",
   "wholesale-complete": "Existing bill format + full ERP, godown stock, credit limits, GSTR-1, ledgers, final accounts.",
   "services-billing": "Client list, project / retainer invoicing, recurring bills, payment receipts, TDS tracking.",
   "services-complete": "Existing bill format + project expenses, cash/bank book, ledgers, P&L, balance sheet.",
+  "construction-complete": "BOQ, measurement book, RA bills with TDS 194C, labour cess and retention, site labour wages, sub-contractor bills, full ERP and final accounts.",
 };
 const inr = (n) => `₹${n.toLocaleString("en-IN")}`;
 

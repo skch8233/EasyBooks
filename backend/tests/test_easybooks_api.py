@@ -38,6 +38,27 @@ def L(admin):
     return {l["name"]: l for l in admin.get(f"{API}/ledgers").json()}
 
 
+@pytest.fixture(scope="session")
+def owner(admin):
+    """Fresh paid business for user-creation tests, so admin's own 8-user cap is never hit."""
+    email = f"test_owner_{uuid.uuid4().hex[:6]}@example.com"
+    r = requests.post(f"{API}/auth/signup", json={"business_name": "TEST users biz", "name": "TEST owner", "email": email,
+                                                    "password": "Test@123", "industry_type": "services", "industry_mode": "complete"})
+    assert r.status_code == 200, r.text
+    bid = r.json()["user"]["business_id"]
+    assert admin.post(f"{API}/super/orgs/{bid}/extend", json={"period": "year", "plan": "services_complete", "amount": 0, "method": "None"}).status_code == 200
+    assert admin.put(f"{API}/super/orgs/{bid}/config", json={"industry_type": "services", "industry_mode": "complete", "max_users_override": 8}).status_code == 200
+    s = requests.Session()
+    s.headers.update({"Authorization": f"Bearer {r.json()['token']}"})
+    yield s
+    from pymongo import MongoClient
+    env = dict(l.strip().split("=", 1) for l in open("/app/backend/.env") if "=" in l)
+    db = MongoClient(env["MONGO_URL"].strip('"'))[env["DB_NAME"].strip('"')]
+    for c in db.list_collection_names():
+        db[c].delete_many({"business_id": bid})
+    db.businesses.delete_one({"id": bid})
+
+
 def mk_user(admin, role):
     email = f"test_{role}_{uuid.uuid4().hex[:6]}@example.com"
     r = admin.post(f"{API}/users", json={"name": f"TEST {role}", "email": email, "password": "Test@123", "role": role})
@@ -71,8 +92,8 @@ class TestAuth:
     def test_me_requires_auth(self):
         assert requests.get(f"{API}/auth/me").status_code == 401
 
-    def test_lockout_after_5_fails(self, admin):
-        _, email = mk_user(admin, "viewer")
+    def test_lockout_after_5_fails(self, owner):
+        _, email = mk_user(owner, "viewer")
         codes = [login(email, "wrong-pass").status_code for _ in range(5)]
         assert codes == [401] * 5
         r = login(email, "Test@123")  # correct password must be blocked now
@@ -81,15 +102,15 @@ class TestAuth:
 
 # ---------- Roles ----------
 class TestRoles:
-    def test_viewer_cannot_write(self, admin, L):
-        v, _ = mk_user(admin, "viewer")
+    def test_viewer_cannot_write(self, owner):
+        v, _ = mk_user(owner, "viewer")
         assert v.get(f"{API}/vouchers").status_code == 200
         r = v.post(f"{API}/vouchers", json={"voucher_type": "journal", "date": D1, "entries": []})
         assert r.status_code == 403
         assert v.post(f"{API}/ledgers", json={"name": "TEST_x", "group": "cash"}).status_code == 403
 
-    def test_accountant_restrictions(self, admin):
-        a, _ = mk_user(admin, "accountant")
+    def test_accountant_restrictions(self, owner):
+        a, _ = mk_user(owner, "accountant")
         assert a.get(f"{API}/users").status_code == 403
         assert a.get(f"{API}/backup").status_code == 403
         assert a.put(f"{API}/settings", json={"company_name": "X"}).status_code == 403

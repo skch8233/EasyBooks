@@ -8,6 +8,7 @@ export const useApp = () => useContext(AppCtx);
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null); // null = checking, false = logged out
   const [fys, setFys] = useState([]);
+  const [fysLoaded, setFysLoaded] = useState(false);
   const [fy, setFyState] = useState(null);
   const [settings, setSettings] = useState(null);
   const [biz, setBiz] = useState(null);
@@ -18,6 +19,7 @@ export function AppProvider({ children }) {
   const loadMeta = useCallback(async (me) => {
     const [f, s] = await Promise.all([api.get("/financial-years"), api.get("/settings"), loadBiz(), loadIndustry()]);
     setFys(f.data);
+    setFysLoaded(true);
     setSettings(s.data);
     const want = me?.working_fy_id || localStorage.getItem("eb_fy");
     setFyState(f.data.find((x) => x.id === want) || f.data.find((x) => x.is_active) || f.data[0] || null);
@@ -109,7 +111,7 @@ export function AppProvider({ children }) {
   const isAdmin = user && user.role === "admin";
 
   return (
-    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, enterSupport, exitSupport, startDemo, industry, setIndustry, biz, loadBiz, expired, fys, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, canWrite, isAdmin }}>
+    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, enterSupport, exitSupport, startDemo, industry, setIndustry, biz, loadBiz, expired, fys, fysLoaded, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, canWrite, isAdmin }}>
       {children}
     </AppCtx.Provider>
   );

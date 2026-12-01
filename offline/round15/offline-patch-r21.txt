@@ -1,0 +1,2661 @@
+diff --git a/backend/auth.py b/backend/auth.py
+index f3e08e3..a8b1994 100644
+--- a/backend/auth.py
++++ b/backend/auth.py
+@@ -223,7 +223,7 @@ async def check_user_limit(bid: str):
+ async def seed_admin():
+     email = os.environ["ADMIN_EMAIL"].lower()
+     if not await db.users.find_one({"email": email}):
+-        biz = await create_business("Easy Books Demo", email)
++        biz = await create_business("EASYTALLY BOOKS Demo", email)
+         await db.users.insert_one({"id": new_id(), "business_id": biz["id"], "name": "Admin", "email": email, "role": "admin",
+                                    "active": True, "is_superadmin": True,
+                                    "password_hash": hash_password(os.environ["ADMIN_PASSWORD"]), "created_at": now_iso()})
+diff --git a/backend/bank_parse.py b/backend/bank_parse.py
+new file mode 100644
+index 0000000..1149c23
+--- /dev/null
++++ b/backend/bank_parse.py
+@@ -0,0 +1,251 @@
++"""Bank statement reading: CSV / Excel / PDF tables / PDF text / scanned PDF and images (free RapidOCR)."""
++import csv
++import io
++import re
++from datetime import datetime
++
++BANKS = {
++    "sbi": ("State Bank of India", {"date": ["txn date"], "desc": ["description"], "ref": ["ref no./cheque no.", "ref no./cheque no"], "debit": ["debit"], "credit": ["credit"], "balance": ["balance"]}),
++    "hdfc": ("HDFC Bank", {"date": ["date"], "desc": ["narration"], "ref": ["chq./ref.no.", "chq/ref number"], "debit": ["withdrawal amt.", "withdrawal amt"], "credit": ["deposit amt.", "deposit amt"], "balance": ["closing balance"]}),
++    "icici": ("ICICI Bank", {"date": ["transaction date", "value date"], "desc": ["transaction remarks", "particulars"], "ref": ["cheque number", "chequeno."], "debit": ["withdrawal amount (inr )", "withdrawal amount(inr)", "withdrawals"], "credit": ["deposit amount (inr )", "deposit amount(inr)", "deposits"], "balance": ["balance (inr )", "balance(inr)", "balance"]}),
++    "axis": ("Axis Bank", {"date": ["tran date"], "desc": ["particulars"], "ref": ["chqno", "chq no"], "debit": ["dr", "debit"], "credit": ["cr", "credit"], "balance": ["bal", "balance"]}),
++    "kotak": ("Kotak Mahindra Bank", {"date": ["transaction date", "date"], "desc": ["description", "narration"], "ref": ["chq / ref no.", "chq/ref no"], "debit": ["withdrawal (dr)", "debit"], "credit": ["deposit (cr)", "credit"], "balance": ["balance"]}),
++    "pnb": ("Punjab National Bank", {"date": ["transaction date", "txn date"], "desc": ["narration", "particulars"], "ref": ["cheque number", "instrument id"], "debit": ["withdrawal", "debit"], "credit": ["deposit", "credit"], "balance": ["balance"]}),
++    "bob": ("Bank of Baroda", {"date": ["tran date", "date"], "desc": ["narration", "description"], "ref": ["chq.no.", "cheque no"], "debit": ["withdrawal (dr)", "debit"], "credit": ["deposit (cr)", "credit"], "balance": ["balance"]}),
++    "canara": ("Canara Bank", {"date": ["trans date", "txn date"], "desc": ["particulars", "description"], "ref": ["chq no", "cheque no"], "debit": ["debit"], "credit": ["credit"], "balance": ["balance"]}),
++    "union": ("Union Bank of India", {"date": ["tran date", "date"], "desc": ["remarks", "particulars"], "ref": ["tran id", "chq no"], "debit": ["withdrawal", "debit"], "credit": ["deposit", "credit"], "balance": ["balance"]}),
++    "boi": ("Bank of India", {"date": ["txn date", "date"], "desc": ["description", "particulars"], "ref": ["cheque no"], "debit": ["withdrawal", "debit"], "credit": ["deposits", "credit"], "balance": ["balance"]}),
++    "indian": ("Indian Bank", {"date": ["value date", "post date"], "desc": ["details", "narration"], "ref": ["ref no./cheque no."], "debit": ["debit"], "credit": ["credit"], "balance": ["balance"]}),
++    "iob": ("Indian Overseas Bank", {"date": ["date"], "desc": ["particulars", "narration"], "ref": ["chq no"], "debit": ["withdrawals", "debit"], "credit": ["deposits", "credit"], "balance": ["balance"]}),
++    "central": ("Central Bank of India", {"date": ["post date", "value date"], "desc": ["description", "branch"], "ref": ["cheque no."], "debit": ["debit"], "credit": ["credit"], "balance": ["balance"]}),
++    "indusind": ("IndusInd Bank", {"date": ["date"], "desc": ["particulars", "description"], "ref": ["chq./ref. no", "chq no"], "debit": ["withdrawal", "debit"], "credit": ["deposit", "credit"], "balance": ["balance"]}),
++    "yes": ("Yes Bank", {"date": ["transaction date", "value date"], "desc": ["description"], "ref": ["cheque no/reference no"], "debit": ["withdrawals", "debit"], "credit": ["deposits", "credit"], "balance": ["running balance", "balance"]}),
++    "idfc": ("IDFC First Bank", {"date": ["transaction date", "date"], "desc": ["particulars", "narrative"], "ref": ["cheque no.", "ref no"], "debit": ["debit", "withdrawal"], "credit": ["credit", "deposit"], "balance": ["balance"]}),
++    "federal": ("Federal Bank", {"date": ["date"], "desc": ["particulars"], "ref": ["cheque details", "tran id"], "debit": ["withdrawals", "debit"], "credit": ["deposits", "credit"], "balance": ["balance"]}),
++    "idbi": ("IDBI Bank", {"date": ["txn date", "value date"], "desc": ["description"], "ref": ["cheque no"], "debit": ["debit", "withdrawal"], "credit": ["credit", "deposit"], "balance": ["balance"]}),
++    "bandhan": ("Bandhan Bank", {"date": ["transaction date"], "desc": ["description"], "ref": ["cheque no"], "debit": ["withdrawal"], "credit": ["deposit"], "balance": ["balance"]}),
++    "au": ("AU Small Finance Bank", {"date": ["transaction date"], "desc": ["description"], "ref": ["cheque/reference no"], "debit": ["debit"], "credit": ["credit"], "balance": ["balance"]}),
++    "rbl": ("RBL Bank", {"date": ["transaction date"], "desc": ["transaction details", "description"], "ref": ["cheque id"], "debit": ["withdrawal amt", "debit"], "credit": ["deposit amt", "credit"], "balance": ["balance"]}),
++    "other": ("Other bank", {}),
++}
++GENERIC = {
++    "date": ["txn date", "transaction date", "tran date", "trans date", "value date", "post date", "date"],
++    "desc": ["narration", "description", "particulars", "transaction remarks", "remarks", "details", "transaction details"],
++    "ref": ["chq./ref.no.", "ref no./cheque no.", "cheque no", "chq no", "reference", "ref no", "utr", "instrument"],
++    "debit": ["withdrawal", "withdrawals", "debit", "dr", "paid out", "debit amount"],
++    "credit": ["deposit", "deposits", "credit", "cr", "paid in", "credit amount"],
++    "balance": ["closing balance", "running balance", "balance", "bal"],
++    "amount": ["amount", "txn amount", "transaction amount"],
++    "drcr": ["dr/cr", "cr/dr", "type", "dr / cr"],
++}
++DATE_RX = r"(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{1,2}[\s\-/](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-/,]*\d{2,4}|\d{4}-\d{2}-\d{2})"
++AMT_RX = r"\(?-?(?:\d{1,3}(?:,\d{2,3})+|\d+)\.\d{1,2}\)?(?:\s?(?:cr|dr))?"
++FORMATS = ["%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y", "%d-%m-%y", "%d.%m.%y", "%Y-%m-%d", "%d %b %Y", "%d-%b-%Y", "%d %b %y", "%d-%b-%y",
++           "%d %B %Y", "%d/%b/%Y", "%d %b, %Y", "%Y-%m-%d %H:%M:%S"]
++
++
++def bank_list():
++    return [{"key": k, "name": v[0]} for k, v in BANKS.items()]
++
++
++def parse_date(v) -> str | None:
++    if isinstance(v, datetime):
++        return v.date().isoformat()
++    s = re.sub(r"\s+", " ", str(v or "").strip().lower())[:30]
++    m = re.search(DATE_RX, s)
++    if not m:
++        return None
++    t = m.group(1).replace(",", ", ").replace("  ", " ")
++    for f in FORMATS:
++        try:
++            return datetime.strptime(t.title() if "%b" in f or "%B" in f else t, f).date().isoformat()
++        except ValueError:
++            continue
++    return None
++
++
++def parse_amt(v) -> float | None:
++    if v is None:
++        return None
++    if isinstance(v, (int, float)):
++        return round(float(v), 2)
++    s = str(v).strip().lower().replace("₹", "").replace("inr", "").replace(",", "").replace(" ", "")
++    if not s or s in ("-", "--", "nil", "0.00cr", "0.00dr"):
++        return None if s != "0.00cr" else 0.0
++    neg = s.startswith("(") or s.startswith("-") or s.endswith("dr")
++    s = re.sub(r"[()a-z+\-]", "", s)
++    try:
++        n = float(s)
++    except ValueError:
++        return None
++    return round(-n if neg else n, 2)
++
++
++def _norm(c) -> str:
++    return re.sub(r"\s+", " ", str(c or "").strip().lower())
++
++
++def _map_header(row, bank: str):
++    cells = [_norm(c) for c in row]
++    prof = BANKS.get(bank, BANKS["other"])[1]
++    out, used_profile = {}, False
++    for key in ("date", "desc", "ref", "debit", "credit", "balance", "amount", "drcr"):
++        for src, aliases in ((True, prof.get(key, [])), (False, GENERIC.get(key, []))):
++            idx = next((i for a in aliases for i, c in enumerate(cells) if c == a and i not in out.values()), None)
++            if idx is None and not src:
++                idx = next((i for a in aliases for i, c in enumerate(cells) if a in c and len(a) > 2 and i not in out.values()), None)
++            if idx is not None:
++                out[key] = idx
++                used_profile |= src
++                break
++    ok = "date" in out and "desc" in out and (("debit" in out and "credit" in out) or "amount" in out)
++    return (out, used_profile) if ok else (None, False)
++
++
++def _meta(text: str) -> dict:
++    t = text or ""
++    g = lambda rx: (re.search(rx, t, re.I) or [None, ""])[1]
++    return {"account_no": g(r"(?:a/?c|account)\s*(?:no|number)?\.?\s*[:\-]?\s*([0-9X*]{6,20})"), "ifsc": g(r"\b([A-Z]{4}0[A-Z0-9]{6})\b"),
++            "holder": g(r"(?:account name|name|customer name)\s*[:\-]\s*([A-Za-z .&]{3,60})").strip(),
++            "opening": parse_amt(g(r"opening balance\s*[:\-]?\s*(?:inr|rs\.?|₹)?\s*([\d,]+\.\d{2}(?:\s?(?:cr|dr))?)")),
++            "closing": parse_amt(g(r"closing balance\s*[:\-]?\s*(?:inr|rs\.?|₹)?\s*([\d,]+\.\d{2}(?:\s?(?:cr|dr))?)"))}
++
++
++def _from_table(rows: list, bank: str):
++    for hi, r in enumerate(rows[:80]):
++        cols, prof = _map_header(r, bank)
++        if not cols:
++            continue
++        out, cur = [], None
++        for r2 in rows[hi + 1:]:
++            cell = lambda k: r2[cols[k]] if k in cols and cols[k] < len(r2) else None
++            d = parse_date(cell("date"))
++            desc = re.sub(r"\s+", " ", str(cell("desc") or "")).strip()
++            if not d:
++                if cur and desc and not any(parse_amt(cell(k)) for k in ("debit", "credit", "amount")):
++                    cur["description"] = f"{cur['description']} {desc}".strip()
++                continue
++            dr, cr = parse_amt(cell("debit")), parse_amt(cell("credit"))
++            if "amount" in cols and dr is None and cr is None:
++                a, ty = parse_amt(cell("amount")), _norm(cell("drcr"))
++                if a is not None:
++                    dr, cr = (abs(a), None) if (ty.startswith("d") or a < 0) else (None, abs(a))
++            if not (dr or cr):
++                continue
++            cur = {"date": d, "description": desc, "ref": str(cell("ref") or "").strip(), "debit": abs(dr or 0), "credit": abs(cr or 0), "balance": parse_amt(cell("balance"))}
++            out.append(cur)
++        if out:
++            meta = _meta("\n".join(" ".join(str(c or "") for c in x) for x in rows[:hi]))
++            return out, meta, prof
++    return [], {}, False
++
++
++def _from_lines(lines: list, opening=None):
++    out, prev_bal = [], opening
++    for ln in lines:
++        s = re.sub(r"\s+", " ", ln).strip()
++        m = re.match(DATE_RX, s, re.I)
++        if not m or not parse_date(m.group(1)):
++            if out and s and not re.search(r"page \d|opening balance|closing balance|statement", s, re.I):
++                out[-1]["description"] = f"{out[-1]['description']} {s}".strip()[:300]
++            continue
++        rest = s[m.end():].strip()
++        rest = re.sub(r"^" + DATE_RX + r"\s*", "", rest, flags=re.I)
++        amts = list(re.finditer(AMT_RX, rest, re.I))
++        if not amts:
++            continue
++        vals = [parse_amt(a.group(0)) for a in amts]
++        desc = rest[:amts[0].start()].strip(" -|")
++        bal = vals[-1] if len(vals) >= 2 else None
++        amt = abs(vals[-2] if len(vals) >= 2 else vals[0])
++        low = (desc + " " + amts[-2 if len(vals) >= 2 else 0].group(0)).lower()
++        if prev_bal is not None and bal is not None and abs(abs(bal - prev_bal) - amt) < 0.02:
++            credit = bal > prev_bal
++        else:
++            credit = bool(re.search(r"\bcr\b|cr[-/]|deposit|\bby\s|credit|neftcr|impscr|upicr|rtgscr|interest|int\.?pd", low)) and not re.search(r"\bdr\b|dr[-/]|withdrawal|debit", low)
++        if len(vals) >= 3 and bal is not None:
++            d2, c2 = abs(vals[-3]) if vals[-3] else 0, abs(vals[-2]) if vals[-2] else 0
++            if d2 and not c2:
++                credit, amt = False, d2
++        ref = (re.search(r"\b(\d{6,})\b", desc) or [None, ""])[1]
++        out.append({"date": parse_date(m.group(1)), "description": desc[:300], "ref": ref, "debit": 0 if credit else amt, "credit": amt if credit else 0, "balance": bal})
++        prev_bal = bal if bal is not None else prev_bal
++    return out
++
++
++def _ocr_lines(images) -> list:
++    from rapidocr_onnxruntime import RapidOCR
++    eng, lines = RapidOCR(), []
++    for im in images:
++        res, _ = eng(im)
++        boxes = sorted((((b[0][0][1] + b[0][3][1]) / 2, b[0][0][0], b[1], max(8, b[0][3][1] - b[0][0][1])) for b in (res or [])), key=lambda x: (x[0], x[1]))
++        row, y0, tol = [], None, 12
++        for y, x, t, h in boxes:
++            if row and abs(y - y0) > tol:
++                lines.append(" ".join(t for _, t in sorted(row)))
++                row = []
++            if not row:
++                y0, tol = y, h * 0.6
++            t = re.sub(r"(?<=[\d,])[oO](?=[\d,.])", "0", re.sub(r"(?<=[\d,])[oO](?=[\d,.])", "0", t))
++            row.append((x, re.sub(r"(?<=[A-Za-z])0(?=[A-Za-z])", "O", t)))
++        if row:
++            lines.append(" ".join(t for _, t in sorted(row)))
++    return lines
++
++
++def read_statement(data: bytes, filename: str, bank: str) -> dict:
++    ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
++    method, rows, meta, prof, text = "table", [], {}, False, ""
++    if ext == "csv":
++        txt = data.decode("utf-8-sig", errors="ignore")
++        table = list(csv.reader(io.StringIO(txt)))
++        rows, meta, prof = _from_table(table, bank)
++        text = txt[:4000]
++    elif ext in ("xlsx", "xls"):
++        if ext == "xlsx":
++            import openpyxl
++            wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
++            table = [list(r) for ws in wb.worksheets for r in ws.iter_rows(values_only=True)]
++        else:
++            import xlrd
++            wb = xlrd.open_workbook(file_contents=data)
++            table = []
++            for sh in wb.sheets():
++                for i in range(sh.nrows):
++                    row = []
++                    for c in sh.row(i):
++                        row.append(datetime(*xlrd.xldate_as_tuple(c.value, wb.datemode)) if c.ctype == 3 else c.value)
++                    table.append(row)
++        rows, meta, prof = _from_table(table, bank)
++        text = "\n".join(" ".join(str(c or "") for c in r) for r in table[:30])
++    elif ext == "pdf":
++        import pdfplumber
++        with pdfplumber.open(io.BytesIO(data)) as pdf:
++            pages = pdf.pages[:60]
++            text = "\n".join((p.extract_text() or "") for p in pages)
++            table = [r for p in pages for t in (p.extract_tables() or []) for r in t]
++        if table:
++            rows, meta, prof = _from_table(table, bank)
++        if not rows and text.strip():
++            method, rows = "text", _from_lines(text.splitlines(), _meta(text).get("opening"))
++        if not rows and not text.strip():
++            import pypdfium2
++            doc = pypdfium2.PdfDocument(data)
++            imgs = [__import__("numpy").array(doc[i].render(scale=2.2).to_pil().convert("RGB")) for i in range(min(len(doc), 25))]
++            lines = _ocr_lines(imgs)
++            text = "\n".join(lines)
++            method, rows = "ocr", _from_lines(lines, _meta(text).get("opening"))
++    elif ext in ("jpg", "jpeg", "png"):
++        from PIL import Image
++        import numpy
++        im = numpy.array(Image.open(io.BytesIO(data)).convert("RGB"))
++        lines = _ocr_lines([im])
++        text = "\n".join(lines)
++        method, rows = "ocr", _from_lines(lines, _meta(text).get("opening"))
++    else:
++        raise ValueError("Upload an Excel (.xlsx/.xls), CSV, PDF, JPG or PNG bank statement")
++    meta = {**_meta(text), **{k: v for k, v in meta.items() if v}}
++    layout = BANKS.get(bank, BANKS["other"])[0] if prof else "Generic layout"
++    if method in ("text", "ocr") and rows and bank != "other":
++        layout = f"{BANKS[bank][0]} (line layout)"
++    return {"rows": rows, "meta": meta, "method": method, "layout": layout}
+diff --git a/backend/bank_stmt.py b/backend/bank_stmt.py
+new file mode 100644
+index 0000000..0845001
+--- /dev/null
++++ b/backend/bank_stmt.py
+@@ -0,0 +1,669 @@
++"""CA Clients -> Client Profile -> Bank Statement Upload, review, auto ledgers, posting and reconciliation."""
++import difflib
++import hashlib
++import re
++from datetime import date, timedelta
++from typing import List, Optional
++
++from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
++from pydantic import BaseModel, Field
++
++from accounting import CASH_BANK, GROUP_MAP, VoucherIn, Entry
++from auth import ANY
++from bank_parse import BANKS, bank_list, read_statement
++from db import db, NO_ID, new_id, now_iso, audit, clean
++
++router = APIRouter(prefix="/api/ca")
++AUTO_OK = 0.75
++STOP = {"upi", "neft", "imps", "rtgs", "trf", "to", "by", "cr", "dr", "transfer", "inb", "ib", "mob", "ach", "nach", "payment", "from", "ref", "the",
++        "pvt", "ltd", "bank", "india", "sbin", "hdfc", "icic", "utib", "kkbk", "paytm", "ybl", "okaxis", "oksbi", "okicici", "okhdfcbank", "apl", "ibl"}
++RULES = [  # (regex, side, category, ledger name, group, confidence)
++    (r"\b(sms|chrg|charges?|chgs|fee|annual fee|amc|min bal|non maint|gst on|service charge|debit card|atm fee|commission)\b", "out", "bank_charges", "Bank Charges", "indirect_expense", 0.9),
++    (r"\b(int\.?\s?pd|interest paid|int pd|interest credit|int\.?\s?cr|sb int|interest)\b", "in", "interest", "Interest Received", "indirect_income", 0.9),
++    (r"\b(int\.?\s?coll|interest on (od|cc|loan)|loan int|od int)\b", "out", "interest", "Interest Paid", "indirect_expense", 0.85),
++    (r"\b(atm wdl|atm|cash wdl|cash withdrawal|self chq|cash paid)\b", "out", "cash_withdrawal", "Cash", "cash", 0.9),
++    (r"\b(cash dep|cash deposit|by cash|cdm)\b", "in", "cash_deposit", "Cash", "cash", 0.9),
++    (r"\b(salary|sal for|wages|payroll)\b", "out", "salary", "Salary", "indirect_expense", 0.8),
++    (r"\b(rent)\b", "out", "rent", "Rent", "indirect_expense", 0.75),
++    (r"\b(gst|cbdt|tds|tax payment|challan|itns|cbic)\b", "out", "tax_payment", "Taxes Paid", "duties_taxes", 0.7),
++    (r"\b(electricity|power bill|bescom|mseb|tneb|telephone|airtel|jio|broadband)\b", "out", "utilities", "Electricity & Telephone", "indirect_expense", 0.75),
++    (r"\b(self|own a/?c|own account|sweep)\b", "both", "transfer", None, "bank", 0.6),
++]
++
++
++class EditIn(BaseModel):
++    date: Optional[str] = None
++    description: Optional[str] = None
++    debit: Optional[float] = Field(None, ge=0)
++    credit: Optional[float] = Field(None, ge=0)
++    category: Optional[str] = None
++    ledger_id: Optional[str] = None
++    new_ledger: Optional[dict] = None
++    splits: Optional[List[dict]] = None
++    match: Optional[dict] = None
++    notes: Optional[str] = None
++    reason: str = ""
++
++
++class IdsIn(BaseModel):
++    ids: List[str] = []
++
++
++class ReasonIn(BaseModel):
++    reason: str = Field(min_length=3, max_length=300)
++
++
++class MatchIn(BaseModel):
++    txn_id: str
++    voucher_id: Optional[str] = None
++
++
++async def client_ctx(bid: str, user=Depends(ANY)) -> dict:
++    home = user.get("home_business_id") or user["business_id"]
++    if bid == home:
++        raise HTTPException(403, "Bank Statement Upload is for CA client businesses. Open it from CA Clients > client profile.")
++    m = await db.memberships.find_one({"user_id": user["id"], "business_id": bid}, NO_ID)
++    if not m:
++        raise HTTPException(403, "You do not have access to this client")
++    return {**user, "business_id": bid, "role": m["role"], "home_business_id": home}
++
++
++def _w(ctx):
++    if ctx["role"] == "viewer":
++        raise HTTPException(403, "Viewers can only look at bank statements")
++
++
++def party_name(desc: str) -> str:
++    parts = [p.strip() for p in re.split(r"[/\-|:*]|\s{2,}", desc or "") if p.strip()]
++    best = ""
++    for p in parts:
++        if "@" in p or sum(c.isdigit() for c in p) > 0.6 * max(1, len(p.replace(" ", ""))):
++            continue
++        w = [x for x in re.findall(r"[A-Za-z][A-Za-z0-9&.]*", p) if x.lower() not in STOP and len(x) > 1 and not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", x.upper())]
++        cand = " ".join(w)
++        if len(cand) > len(best):
++            best = cand
++    return best.title()[:60]
++
++
++GENERIC_PATTERNS = {"pay", "payment", "inv", "invoice", "transfer", "trf", "neft", "upi", "imps", "rtgs", "cr", "dr", "by", "to", "misc", "others", "deposit", "withdrawal"}
++
++
++def useful_pattern(pat: str) -> bool:
++    words = [w for w in pat.split() if w not in GENERIC_PATTERNS]
++    return len("".join(words)) >= 4
++
++
++def pattern_of(desc: str) -> str:
++    n = party_name(desc)
++    return (n or " ".join(re.sub(r"[^a-z ]", " ", (desc or "").lower()).split()[:4])).lower().strip()
++
++
++def _utr(desc: str, ref: str):
++    t = f"{desc} {ref}".upper()
++    cands = [m for m in re.findall(r"\b([A-Z]{4}[RNH0-9][0-9A-Z]{8,18})\b", t) if sum(c.isdigit() for c in m) >= 6]
++    utr = cands[0] if cands else (re.search(r"(?:UPI|IMPS|UTR)\D{0,6}(\d{12})\b", t) or [None, ""])[1]
++    chq = (re.search(r"\b(?:CHQ|CHEQUE|CLG)\D{0,6}(\d{6})\b", t) or [None, ""])[1] or (ref if re.fullmatch(r"\d{6}", ref or "") else "")
++    return utr, chq
++
++
++def _hash(bid, r) -> str:
++    key = f"{bid}|{r['date']}|{r['debit']:.2f}|{r['credit']:.2f}|{re.sub(r'[^a-z0-9]', '', r['description'].lower())[:40]}|{r.get('ref', '')}|{r.get('balance')}"
++    return hashlib.sha1(key.encode()).hexdigest()
++
++
++async def _ledgers(bid):
++    return await db.ledgers.find({"business_id": bid, "active": True}, NO_ID).to_list(10000)
++
++
++def _find(ledgers, name, groups=None):
++    nl = (name or "").lower().strip()
++    pool = [x for x in ledgers if not groups or x["group"] in groups]
++    exact = next((x for x in pool if x["name"].lower() == nl), None)
++    if exact or not nl:
++        return exact, 1.0 if exact else 0
++    best = max(pool, key=lambda x: difflib.SequenceMatcher(None, nl, x["name"].lower()).ratio(), default=None)
++    r = difflib.SequenceMatcher(None, nl, best["name"].lower()).ratio() if best else 0
++    return (best, r) if r >= 0.82 else (None, r)
++
++
++def _compact_rx(rx: str) -> str:
++    return rx.replace(r"\b", "").replace(r"\s?", "").replace(r"\s", "").replace(r"\.?", "").replace(r"\.", "").replace(" ", "").replace("/?", "").replace("-", "")
++
++
++async def _suggest(bid, t, ledgers, maps, open_inv, open_bills, bank_ledger_id):
++    inflow, amt, desc = t["credit"] > 0, t["credit"] or t["debit"], t["description"]
++    low, pname, pat = desc.lower(), party_name(desc), pattern_of(desc)
++    s = {"ledger_id": None, "new_ledger": None, "confidence": 0.2, "reason": "", "category": "other_income" if inflow else "other_expense", "match": None}
++    merged = " " not in desc.strip() or len(desc) / max(1, desc.count(" ")) > 15
++    compact = re.sub(r"[^a-z]", "", low)
++    hit_rule = lambda rx: re.search(rx, low) or (merged and re.search(_compact_rx(rx), compact))
++    mapped = next((x for x in ledgers if useful_pattern(pat) and pat in maps and x["id"] == maps[pat]), None)
++    for rx, side, cat, lname, grp, conf in RULES:
++        if (side == "both" or (side == "in") == inflow) and hit_rule(rx):
++            if grp == "bank":
++                other = next((x for x in ledgers if x["group"] == "bank" and x["id"] != bank_ledger_id), None)
++                if other:
++                    s.update(ledger_id=other["id"], confidence=conf, category=cat, reason="Looks like a transfer between own bank accounts")
++                break
++            led = next((x for x in ledgers if x["group"] == "cash"), None) if grp == "cash" else _find(ledgers, lname, [grp])[0]
++            s.update(category=cat, confidence=conf, reason=f"Recognised as {cat.replace('_', ' ')}",
++                     ledger_id=led["id"] if led else None, new_ledger=None if led else {"name": lname, "group": grp})
++            break
++    if mapped:
++        s.update(ledger_id=mapped["id"], new_ledger=None, confidence=0.95, reason=f"Remembered from an earlier approval ({pat})",
++                 category="customer_receipt" if mapped["group"] == "sundry_debtors" else "supplier_payment" if mapped["group"] == "sundry_creditors" else s["category"])
++    if True:
++        pool = [x for x in (open_inv if inflow else open_bills) if not mapped or x["ledger_id"] == mapped["id"]]
++        hit = next((x for x in pool if abs(x["balance"] - amt) < 0.01 and (not pname or difflib.SequenceMatcher(None, pname.lower(), x["party"].lower()).ratio() > 0.5)), None) \
++            or next((x for x in pool if abs(x["balance"] - amt) < 0.01), None)
++        if hit:
++            named = pname and difflib.SequenceMatcher(None, pname.lower(), hit["party"].lower()).ratio() > 0.5
++            s.update(ledger_id=hit["ledger_id"], new_ledger=None, confidence=0.95 if mapped else 0.9 if named else 0.7, category="customer_receipt" if inflow else "supplier_payment",
++                     match={"type": hit["type"], "id": hit["id"], "number": hit["number"], "ledger_id": hit["ledger_id"]}, reason=f"Amount matches {'invoice' if inflow else 'bill'} {hit['number']} of {hit['party']}")
++    if s["confidence"] < 0.8 and pname:
++        led, r = _find(ledgers, pname, ["sundry_debtors"] if inflow else ["sundry_creditors"])
++        led, r = (led, r) if led else _find(ledgers, pname)
++        if led:
++            s.update(ledger_id=led["id"], new_ledger=None, confidence=round(0.6 + 0.3 * r, 2), reason=f"Name matches ledger {led['name']}",
++                     category="customer_receipt" if led["group"] == "sundry_debtors" else "supplier_payment" if led["group"] == "sundry_creditors" else s["category"])
++        elif not s["ledger_id"] and not s["new_ledger"]:
++            s.update(new_ledger={"name": pname, "group": "sundry_debtors" if inflow else "sundry_creditors"}, confidence=0.45,
++                     category="customer_receipt" if inflow else "supplier_payment", reason="New party - a ledger will be created on approval")
++    if not s["ledger_id"] and not s["new_ledger"]:
++        sus = _find(ledgers, "Suspense")[0]
++        s.update(ledger_id=sus["id"] if sus else None, new_ledger=None if sus else {"name": "Suspense", "group": "current_liabilities"}, confidence=0.2,
++                 reason="Could not classify - please choose a ledger")
++    return s
++
++
++async def _open_docs(bid):
++    inv = [{"type": "erp_invoice", "id": i["id"], "number": i["number"], "party": i["client_name"], "ledger_id": i["client_ledger_id"], "balance": i.get("balance", 0)}
++           for i in await db.erp_invoices.find({"business_id": bid, "status": "finalized", "balance": {"$gt": 0.005}}, NO_ID).to_list(5000)]
++    bills = []
++    for b in await db.erp_bills.find({"business_id": bid, "status": "posted"}, NO_ID).to_list(5000):
++        bal = round(b["totals"]["total"] - b.get("paid", 0), 2)
++        if bal > 0.005:
++            bills.append({"type": "erp_bill", "id": b["id"], "number": b.get("vendor_invoice_no") or b.get("number", ""), "party": b.get("vendor_name", ""),
++                          "ledger_id": b.get("vendor_ledger_id"), "balance": bal})
++    return inv, [b for b in bills if b["ledger_id"]]
++
++
++def _validate(rows, meta):
++    issues = []
++    for i in range(1, len(rows)):
++        a, b = rows[i - 1], rows[i]
++        if a["balance"] is not None and b["balance"] is not None and abs(round(a["balance"] + b["credit"] - b["debit"], 2) - b["balance"]) > 0.05:
++            issues.append(f"Row {i + 1} ({b['date']}): balance {b['balance']:,.2f} does not follow from the previous balance {a['balance']:,.2f}")
++    first = rows[0] if rows else None
++    opening = round(first["balance"] - first["credit"] + first["debit"], 2) if first and first["balance"] is not None else meta.get("opening")
++    closing = next((r["balance"] for r in reversed(rows) if r["balance"] is not None), meta.get("closing"))
++    tdr, tcr = round(sum(r["debit"] for r in rows), 2), round(sum(r["credit"] for r in rows), 2)
++    if opening is not None and closing is not None and abs(opening + tcr - tdr - closing) > 0.05:
++        issues.append(f"Opening {opening:,.2f} + credits {tcr:,.2f} - debits {tdr:,.2f} does not equal closing {closing:,.2f}")
++    if meta.get("opening") is not None and opening is not None and abs(meta["opening"] - opening) > 0.05:
++        issues.append(f"Opening balance printed on the statement ({meta['opening']:,.2f}) differs from the first row ({opening:,.2f})")
++    return {"ok": not issues, "issues": issues[:50], "opening": opening, "closing": closing, "total_debit": tdr, "total_credit": tcr}
++
++
++@router.get("/banks")
++async def banks(user=Depends(ANY)):
++    return bank_list()
++
++
++@router.get("/clients/{bid}/profile")
++async def profile(ctx=Depends(client_ctx)):
++    from ca import _summary
++    bid = ctx["business_id"]
++    s = await _summary(bid, ctx["role"], ctx["business_id"])
++    led = await _ledgers(bid)
++    st = await db.bank_statements.count_documents({"business_id": bid})
++    pend = await db.bank_txns.count_documents({"business_id": bid, "status": "pending"})
++    return {**s, "bank_ledgers": [{"id": x["id"], "name": x["name"]} for x in led if x["group"] == "bank"], "statements": st, "pending_review": pend,
++            "auto_ledgers": [clean(x) for x in led if x.get("auto_from_bank")]}
++
++
++@router.get("/clients/{bid}/bank/ledgers")
++async def client_ledgers(ctx=Depends(client_ctx)):
++    return [{"id": x["id"], "name": x["name"], "group": x["group"], "group_name": GROUP_MAP.get(x["group"], {}).get("name", x["group"]), "auto": bool(x.get("auto_from_bank"))}
++            for x in sorted(await _ledgers(ctx["business_id"]), key=lambda x: x["name"].lower())]
++
++
++@router.post("/clients/{bid}/bank/statements")
++async def upload(file: UploadFile = File(...), bank_key: str = Form(...), bank_ledger_id: str = Form(""), ctx=Depends(client_ctx)):
++    _w(ctx)
++    bid = ctx["business_id"]
++    if bank_key not in BANKS:
++        raise HTTPException(400, "Select the bank first")
++    data = await file.read()
++    if len(data) > 15 * 1024 * 1024:
++        raise HTTPException(400, "Statement file must be under 15 MB")
++    try:
++        res = read_statement(data, file.filename or "", bank_key)
++    except ValueError as e:
++        raise HTTPException(400, str(e))
++    except Exception as e:
++        raise HTTPException(400, f"Could not read this file ({type(e).__name__}). Check it is a real {BANKS[bank_key][0]} statement.")
++    rows = res["rows"]
++    if not rows:
++        raise HTTPException(400, "No transactions found in this file. Try the Excel/CSV download from net banking, or a clearer scan.")
++    if len(rows) > 1 and rows[0]["date"] > rows[-1]["date"]:
++        rows.reverse()
++    ledgers = await _ledgers(bid)
++    bank_led = next((x for x in ledgers if x["id"] == bank_ledger_id and x["group"] == "bank"), None)
++    if not bank_led:
++        bname = f"{BANKS[bank_key][0] if bank_key != 'other' else 'Bank'}{' A/c ' + res['meta']['account_no'][-4:] if res['meta'].get('account_no') else ''}"
++        bank_led = _find(ledgers, bname, ["bank"])[0] or await _mk_ledger(ctx, bname, "bank", ledgers)
++    val = _validate(rows, res["meta"])
++    if bank_led.get("auto_from_bank") and val["opening"] is not None and not await db.vouchers.count_documents({"business_id": bid, "entries.ledger_id": bank_led["id"]}) \
++            and not bank_led.get("opening_balance"):
++        ob = val["opening"]
++        await db.ledgers.update_one({"id": bank_led["id"]}, {"$set": {"opening_balance": abs(ob), "opening_type": "Dr" if ob >= 0 else "Cr"}})
++    sid = new_id()
++    maps = {m["pattern"]: m["ledger_id"] for m in await db.bank_mappings.find({"business_id": bid}, NO_ID).to_list(20000)}
++    inv, bills = await _open_docs(bid)
++    seen = {}
++    book = await db.vouchers.find({"business_id": bid, "status": "active", "entries.ledger_id": bank_led["id"],
++                                   "date": {"$gte": (date.fromisoformat(rows[0]["date"]) - timedelta(days=3)).isoformat(),
++                                            "$lte": (date.fromisoformat(rows[-1]["date"]) + timedelta(days=3)).isoformat()}}, NO_ID).to_list(20000)
++    docs = []
++    for i, r in enumerate(rows):
++        h = _hash(bid, r)
++        prev = seen.get(h) or await db.bank_txns.find_one({"business_id": bid, "hash": h, "status": {"$nin": ["rejected"]}}, {"_id": 0, "id": 1})
++        utr, chq = _utr(r["description"], r.get("ref", ""))
++        amt, inflow = r["credit"] or r["debit"], r["credit"] > 0
++        bm = next((v for v in book if not v.get("bank_txn_id") and any(e["ledger_id"] == bank_led["id"] and abs((e["debit"] if inflow else e["credit"]) - amt) < 0.01 for e in v["entries"])
++                   and abs((date.fromisoformat(v["date"]) - date.fromisoformat(r["date"])).days) <= 3), None)
++        t = {"id": new_id(), "business_id": bid, "statement_id": sid, "seq": i + 1, **r, "ref": r.get("ref", ""), "utr": utr, "cheque": chq,
++             "direction": "in" if inflow else "out", "hash": h, "duplicate_of": (prev or {}).get("id") if isinstance(prev, dict) else prev,
++             "book_match_voucher_id": bm["id"] if bm else None, "book_match_no": bm["voucher_no"] if bm else "", "status": "pending", "notes": "", "docs": [],
++             "confirmed": False, "history": [], "voucher_id": None, "created_at": now_iso()}
++        t["suggestion"] = await _suggest(bid, t, ledgers, maps, inv, bills, bank_led["id"])
++        t["original"] = {k: r[k] for k in ("date", "description", "debit", "credit", "balance")}
++        seen[h] = t["id"]
++        docs.append(t)
++    st = {"id": sid, "business_id": bid, "bank_key": bank_key, "bank_name": BANKS[bank_key][0], "bank_ledger_id": bank_led["id"], "bank_ledger_name": bank_led["name"],
++          "file_name": file.filename, "layout": res["layout"], "method": res["method"], **{k: res["meta"].get(k, "") for k in ("account_no", "ifsc", "holder")},
++          "period_from": rows[0]["date"], "period_to": rows[-1]["date"], "count": len(rows), "validation": val,
++          "duplicates": sum(bool(d["duplicate_of"]) for d in docs), "uploaded_by": ctx["name"], "created_at": now_iso()}
++    await db.bank_statements.insert_one({**st})
++    if docs:
++        await db.bank_txns.insert_many([{**d} for d in docs])
++    await audit("bank_statement", sid, "upload", ctx, note=f"{st['bank_name']} {file.filename}: {len(rows)} rows via {res['method']} ({res['layout']})")
++    return clean(st)
++
++
++async def _mk_ledger(ctx, name, group, ledgers=None):
++    if group not in GROUP_MAP:
++        raise HTTPException(400, "Choose a valid ledger group")
++    name = re.sub(r"\s+", " ", name or "").strip()[:120]
++    if not name:
++        raise HTTPException(400, "Enter a ledger name")
++    ex = await db.ledgers.find_one({"business_id": ctx["business_id"], "name_lower": name.lower(), "active": True}, NO_ID)
++    if ex:
++        return ex
++    from routes_ledgers import LedgerIn, create_ledger
++    led = await create_ledger(LedgerIn(name=name, group=group), user=ctx)
++    await db.ledgers.update_one({"id": led["id"]}, {"$set": {"auto_from_bank": True}})
++    return {**led, "auto_from_bank": True}
++
++
++@router.get("/clients/{bid}/bank/statements")
++async def statements(ctx=Depends(client_ctx)):
++    rows = await db.bank_statements.find({"business_id": ctx["business_id"]}, NO_ID).sort("created_at", -1).to_list(500)
++    for r in rows:
++        r["by_status"] = {s: await db.bank_txns.count_documents({"statement_id": r["id"], "status": s}) for s in ("pending", "posted", "rejected")}
++    return [clean(r) for r in rows]
++
++
++@router.get("/clients/{bid}/bank/statements/{sid}")
++async def statement(sid: str, ctx=Depends(client_ctx)):
++    st = await db.bank_statements.find_one({"id": sid, "business_id": ctx["business_id"]}, NO_ID)
++    if not st:
++        raise HTTPException(404, "Statement not found")
++    return {**clean(st), "txns": await db.bank_txns.find({"statement_id": sid, "business_id": ctx["business_id"]}, NO_ID).sort("seq", 1).to_list(20000)}
++
++
++@router.delete("/clients/{bid}/bank/statements/{sid}")
++async def delete_statement(sid: str, ctx=Depends(client_ctx)):
++    _w(ctx)
++    if await db.bank_txns.count_documents({"statement_id": sid, "business_id": ctx["business_id"], "status": "posted"}):
++        raise HTTPException(400, "Some entries of this statement are posted. Reverse them first.")
++    r = await db.bank_statements.delete_one({"id": sid, "business_id": ctx["business_id"]})
++    if not r.deleted_count:
++        raise HTTPException(404, "Statement not found")
++    await db.bank_txns.delete_many({"statement_id": sid, "business_id": ctx["business_id"]})
++    await audit("bank_statement", sid, "delete", ctx)
++    return {"ok": True}
++
++
++async def _txn(tid, ctx):
++    t = await db.bank_txns.find_one({"id": tid, "business_id": ctx["business_id"]}, NO_ID)
++    if not t:
++        raise HTTPException(404, "Transaction not found")
++    return clean(t)
++
++
++@router.put("/clients/{bid}/bank/txns/{tid}")
++async def edit_txn(tid: str, body: EditIn, ctx=Depends(client_ctx)):
++    _w(ctx)
++    t = await _txn(tid, ctx)
++    if t["status"] != "pending":
++        raise HTTPException(400, "Posted or rejected entries cannot be edited here. Reverse the posted entry first (with a reason).")
++    upd, sug = {}, dict(t["suggestion"])
++    if body.date is not None:
++        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", body.date):
++            raise HTTPException(400, "Invalid date")
++        upd["date"] = body.date
++    if body.description is not None:
++        upd["description"] = body.description.strip()[:300]
++    if body.debit is not None or body.credit is not None:
++        dr, cr = body.debit if body.debit is not None else t["debit"], body.credit if body.credit is not None else t["credit"]
++        if (dr > 0) == (cr > 0):
++            raise HTTPException(400, "Enter either a withdrawal or a deposit amount")
++        upd.update(debit=round(dr, 2), credit=round(cr, 2), direction="in" if cr > 0 else "out")
++    if body.ledger_id is not None or body.new_ledger is not None:
++        sug.update(ledger_id=body.ledger_id or None, new_ledger=body.new_ledger if not body.ledger_id else None, confidence=1.0, reason="Chosen by CA")
++        if sug.get("match") and sug["match"].get("ledger_id") != sug["ledger_id"]:
++            sug["match"] = None
++    if body.splits:
++        sug["match"] = None
++    if body.category is not None:
++        sug["category"] = body.category
++    if body.match is not None:
++        sug["match"] = body.match or None
++    if body.splits is not None:
++        upd["splits"] = [{"ledger_id": s.get("ledger_id"), "new_ledger": s.get("new_ledger"), "amount": round(float(s.get("amount") or 0), 2), "note": s.get("note", "")[:100]}
++                         for s in body.splits if float(s.get("amount") or 0) > 0]
++    if body.notes is not None:
++        upd["notes"] = body.notes[:500]
++    upd["suggestion"], upd["confirmed"] = sug, True
++    hist = {"at": now_iso(), "by": ctx["name"], "action": "edit", "reason": body.reason, "before": {k: t.get(k) for k in upd if k != "confirmed"}}
++    await db.bank_txns.update_one({"id": tid}, {"$set": upd, "$push": {"history": hist}})
++    return await _txn(tid, ctx)
++
++
++async def _post(t, ctx, st):
++    bid, amt, inflow = ctx["business_id"], t["credit"] or t["debit"], t["credit"] > 0
++    sug, bank = t["suggestion"], st["bank_ledger_id"]
++    if t.get("book_match_voucher_id") and sug.get("link_existing"):
++        await db.vouchers.update_one({"id": t["book_match_voucher_id"]}, {"$set": {"bank_txn_id": t["id"]}})
++        return t["book_match_voucher_id"], "linked"
++    ledgers = await _ledgers(bid)
++    resolve = lambda lid, nl: (lid, None) if lid else (None, nl)
++    lines = t.get("splits") or [{"ledger_id": sug.get("ledger_id"), "new_ledger": sug.get("new_ledger"), "amount": amt}]
++    if abs(sum(x["amount"] for x in lines) - amt) > 0.009:
++        raise HTTPException(400, f"Split amounts ({sum(x['amount'] for x in lines):,.2f}) must add up to {amt:,.2f}")
++    ids = []
++    for x in lines:
++        lid, nl = resolve(x.get("ledger_id"), x.get("new_ledger"))
++        if not lid:
++            if not nl:
++                raise HTTPException(400, f"Choose a ledger for '{t['description'][:40]}'")
++            lid = (await _mk_ledger(ctx, nl.get("name"), nl.get("group"), ledgers))["id"]
++        if lid == bank:
++            raise HTTPException(400, "The other side cannot be the same bank ledger")
++        ids.append((lid, x["amount"]))
++    groups = {x["id"]: x["group"] for x in await _ledgers(bid)}
++    m = sug.get("match") or {}
++    ref = (t.get("utr") or t.get("cheque") or t.get("ref") or "")[:60]
++    if m.get("type") in ("erp_invoice", "erp_bill") and len(ids) == 1 and m.get("ledger_id") in (None, ids[0][0]):
++        from erp_sales import PaymentIn, add_payment
++        from erp_purchase import PayIn, pay_bill
++        try:
++            if m["type"] == "erp_invoice":
++                r = await add_payment(m["id"], PaymentIn(date=t["date"], amount=amt, ledger_id=bank, reference=ref), user=ctx)
++            else:
++                r = await pay_bill(m["id"], PayIn(date=t["date"], amount=amt, ledger_id=bank, reference=ref), user=ctx)
++            vid = (r.get("payments") or [{}])[-1].get("voucher_id") or r.get("voucher_id")
++            if vid:
++                await db.vouchers.update_one({"id": vid}, {"$set": {"bank_txn_id": t["id"], "source": "bank_statement"}})
++                return vid, "posted"
++        except HTTPException:
++            raise
++    all_cash = all(groups.get(lid) in CASH_BANK for lid, _ in ids)
++    vtype = "contra" if all_cash else ("receipt" if inflow else "payment")
++    ents = [Entry(ledger_id=bank, debit=amt if inflow else 0, credit=0 if inflow else amt)]
++    ents += [Entry(ledger_id=lid, debit=0 if inflow else a, credit=a if inflow else 0) for lid, a in ids]
++    from routes_vouchers import create_voucher
++    v = await create_voucher(VoucherIn(voucher_type=vtype, date=t["date"], reference_no=ref, entries=ents,
++                                       narration=f"{t['description'][:200]} [bank statement {st['bank_name']}]"), user=ctx)
++    await db.vouchers.update_one({"id": v["id"]}, {"$set": {"bank_txn_id": t["id"], "source": "bank_statement"}})
++    return v["id"], "posted"
++
++
++async def _approve(t, ctx, force=False):
++    if t["status"] != "pending":
++        raise HTTPException(400, "This entry is not pending")
++    if t.get("recon_voucher_id"):
++        raise HTTPException(400, "This entry is already matched to a book entry in reconciliation")
++    if t.get("duplicate_of") and not t.get("confirmed"):
++        raise HTTPException(400, "Possible duplicate of an earlier uploaded entry - edit/confirm it or reject it")
++    if not force and t["suggestion"]["confidence"] < AUTO_OK and not t.get("confirmed"):
++        raise HTTPException(400, "Low-confidence suggestion - review and choose the ledger before approving")
++    st = await db.bank_statements.find_one({"id": t["statement_id"]}, NO_ID)
++    vid, how = await _post(t, ctx, st)
++    v = await db.vouchers.find_one({"id": vid}, NO_ID)
++    await db.bank_txns.update_one({"id": t["id"]}, {"$set": {"status": "posted", "voucher_id": vid, "voucher_no": (v or {}).get("voucher_no", ""), "posted_at": now_iso(),
++                                                             "posted_by": ctx["name"], "post_mode": how},
++                                                    "$push": {"history": {"at": now_iso(), "by": ctx["name"], "action": how, "voucher_id": vid}}})
++    others = [e["ledger_id"] for e in (v or {}).get("entries", []) if e["ledger_id"] != st["bank_ledger_id"]]
++    led = others[0] if len(others) == 1 else t["suggestion"].get("ledger_id")
++    if how == "posted" and len(others) == 1:
++        await db.bank_txns.update_one({"id": t["id"]}, {"$set": {"suggestion.ledger_id": led, "suggestion.new_ledger": None}})
++    names = {x["id"]: x["name"] for x in await _ledgers(ctx["business_id"])}
++    amt_of = {e["ledger_id"]: e["debit"] + e["credit"] for e in (v or {}).get("entries", [])}
++    await db.bank_txns.update_one({"id": t["id"]}, {"$set": {"posted_ledgers": [{"ledger_id": x, "name": names.get(x, "?"), "amount": round(amt_of.get(x, 0), 2)} for x in others],
++                                                             "suggestion.reason": "Linked to an existing book entry" if how == "linked" else "Posted"}})
++    if led and not t.get("splits") and how == "posted" and useful_pattern(pattern_of(t["description"])):
++        await db.bank_mappings.update_one({"business_id": ctx["business_id"], "pattern": pattern_of(t["description"])},
++                                          {"$set": {"ledger_id": led, "updated_at": now_iso()}, "$inc": {"count": 1}}, upsert=True)
++    await audit("bank_txn", t["id"], how, ctx, after={"voucher_id": vid, "amount": t["credit"] or t["debit"], "description": t["description"]})
++    return vid
++
++
++@router.post("/clients/{bid}/bank/txns/{tid}/approve")
++async def approve(tid: str, link: bool = False, ctx=Depends(client_ctx)):
++    _w(ctx)
++    t = await _txn(tid, ctx)
++    if link:
++        if not t.get("book_match_voucher_id"):
++            raise HTTPException(400, "No matching entry in the books to link")
++        t["suggestion"]["link_existing"] = True
++        t["confirmed"] = True
++    await _approve(t, ctx, force=link)
++    return await _txn(tid, ctx)
++
++
++@router.post("/clients/{bid}/bank/approve")
++async def approve_many(body: IdsIn, ctx=Depends(client_ctx)):
++    _w(ctx)
++    done, skipped = [], []
++    for tid in body.ids[:1000]:
++        t = await db.bank_txns.find_one({"id": tid, "business_id": ctx["business_id"]}, NO_ID)
++        if not t:
++            continue
++        try:
++            await _approve(t, ctx)
++            done.append(tid)
++        except HTTPException as e:
++            skipped.append({"id": tid, "seq": t["seq"], "reason": e.detail})
++    return {"posted": len(done), "skipped": skipped}
++
++
++@router.post("/clients/{bid}/bank/txns/{tid}/reject")
++async def reject(tid: str, body: ReasonIn, ctx=Depends(client_ctx)):
++    _w(ctx)
++    t = await _txn(tid, ctx)
++    if t["status"] != "pending":
++        raise HTTPException(400, "Only pending entries can be rejected")
++    await db.bank_txns.update_one({"id": tid}, {"$set": {"status": "rejected", "reject_reason": body.reason},
++                                                "$push": {"history": {"at": now_iso(), "by": ctx["name"], "action": "reject", "reason": body.reason}}})
++    await audit("bank_txn", tid, "reject", ctx, note=body.reason)
++    return await _txn(tid, ctx)
++
++
++@router.post("/clients/{bid}/bank/txns/{tid}/reverse")
++async def reverse(tid: str, body: ReasonIn, ctx=Depends(client_ctx)):
++    _w(ctx)
++    t = await _txn(tid, ctx)
++    if t["status"] == "rejected":
++        await db.bank_txns.update_one({"id": tid}, {"$set": {"status": "pending"}, "$push": {"history": {"at": now_iso(), "by": ctx["name"], "action": "restore", "reason": body.reason}}})
++        return await _txn(tid, ctx)
++    if t["status"] != "posted":
++        raise HTTPException(400, "Only posted entries can be reversed")
++    v = await db.vouchers.find_one({"id": t["voucher_id"], "business_id": ctx["business_id"]}, NO_ID)
++    if t.get("post_mode") == "linked":
++        await db.vouchers.update_one({"id": t["voucher_id"]}, {"$unset": {"bank_txn_id": ""}})
++        await db.bank_txns.update_one({"id": tid}, {"$set": {"recon_voucher_id": None}})
++    elif v and v["status"] == "active":
++        if v.get("system_tag") or await db.erp_invoices.find_one({"business_id": ctx["business_id"], "payments.voucher_id": v["id"]}) \
++                or await db.erp_bills.find_one({"business_id": ctx["business_id"], "payments.voucher_id": v["id"]}):
++            raise HTTPException(400, f"Voucher {v['voucher_no']} is an invoice/bill payment. Reverse that payment from the invoice or bill screen.")
++        from routes_vouchers import CancelIn, cancel_voucher
++        await cancel_voucher(v["id"], CancelIn(reason=f"Bank statement entry reversed: {body.reason}"), user=ctx)
++    await db.bank_txns.update_one({"id": tid}, {"$set": {"status": "pending", "voucher_id": None, "voucher_no": "", "confirmed": False, "posted_ledgers": [], "post_mode": None,
++                                                         "suggestion.reason": "Reversed - review again"},
++                                                "$push": {"history": {"at": now_iso(), "by": ctx["name"], "action": "reverse", "reason": body.reason,
++                                                                      "voucher_id": t["voucher_id"], "voucher_no": t.get("voucher_no", "")}}})
++    mq = {"business_id": ctx["business_id"], "pattern": pattern_of(t["description"]), "ledger_id": t["suggestion"].get("ledger_id")}
++    if t.get("post_mode") == "posted" and not t.get("splits"):
++        await db.bank_mappings.delete_one({**mq, "count": {"$lte": 1}})
++        await db.bank_mappings.update_one(mq, {"$inc": {"count": -1}})
++    await audit("bank_txn", tid, "reverse", ctx, note=body.reason, before={"voucher_id": t["voucher_id"]})
++    return await _txn(tid, ctx)
++
++
++@router.post("/clients/{bid}/bank/txns/{tid}/docs")
++async def add_doc(tid: str, file: UploadFile = File(...), ctx=Depends(client_ctx)):
++    _w(ctx)
++    await _txn(tid, ctx)
++    data = await file.read()
++    if len(data) > 10 * 1024 * 1024:
++        raise HTTPException(400, "Document must be under 10 MB")
++    from routes_admin import APP_NAME, _storage
++    try:
++        res = _storage("PUT", f"{APP_NAME}/bank-docs/{ctx['business_id']}/{new_id()}-{(file.filename or 'doc')[-60:]}", data=data,
++                       headers={"Content-Type": file.content_type or "application/octet-stream"}).json()
++    except Exception as exc:
++        raise HTTPException(502, f"Document upload failed: {exc}")
++    doc = {"id": new_id(), "name": file.filename, "path": res["path"], "type": file.content_type, "by": ctx["name"], "at": now_iso()}
++    await db.bank_txns.update_one({"id": tid}, {"$push": {"docs": doc}})
++    return doc
++
++
++@router.get("/clients/{bid}/bank/mappings")
++async def mappings(ctx=Depends(client_ctx)):
++    led = {x["id"]: x["name"] for x in await _ledgers(ctx["business_id"])}
++    return [{**m, "ledger_name": led.get(m["ledger_id"], "?")} for m in await db.bank_mappings.find({"business_id": ctx["business_id"]}, NO_ID).sort("pattern", 1).to_list(5000)]
++
++
++@router.delete("/clients/{bid}/bank/mappings")
++async def delete_mapping(pattern: str, ctx=Depends(client_ctx)):
++    _w(ctx)
++    await db.bank_mappings.delete_one({"business_id": ctx["business_id"], "pattern": pattern})
++    return {"ok": True}
++
++
++async def _ledger_balance(bid, lid, upto):
++    from routes_ledgers import opening_signed
++    led = await db.ledgers.find_one({"id": lid, "business_id": bid}, NO_ID)
++    bal = opening_signed(led) if led else 0
++    async for v in db.vouchers.find({"business_id": bid, "status": "active", "entries.ledger_id": lid, "date": {"$lte": upto}}, {"_id": 0, "entries": 1}):
++        bal += sum(e["debit"] - e["credit"] for e in v["entries"] if e["ledger_id"] == lid)
++    return round(bal, 2)
++
++
++@router.get("/clients/{bid}/bank/reconcile/{sid}")
++async def reconcile(sid: str, ctx=Depends(client_ctx)):
++    bid = ctx["business_id"]
++    st = await db.bank_statements.find_one({"id": sid, "business_id": bid}, NO_ID)
++    if not st:
++        raise HTTPException(404, "Statement not found")
++    txns = await db.bank_txns.find({"statement_id": sid, "business_id": bid}, NO_ID).sort("seq", 1).to_list(20000)
++    lid = st["bank_ledger_id"]
++    book = await db.vouchers.find({"business_id": bid, "status": "active", "entries.ledger_id": lid, "date": {"$gte": st["period_from"], "$lte": st["period_to"]}},
++                                  NO_ID).sort("date", 1).to_list(20000)
++    by_id = {v["id"]: v for v in book}
++    used, matched, unmatched_stmt = set(), [], []
++    for t in txns:
++        vid = t.get("recon_voucher_id") or t.get("voucher_id")
++        if vid and vid in by_id:
++            used.add(vid)
++            matched.append({"txn": t, "voucher_no": by_id[vid]["voucher_no"], "voucher_id": vid, "manual": bool(t.get("recon_voucher_id"))})
++        else:
++            unmatched_stmt.append(t)
++    amt_of = lambda v: sum(e["debit"] - e["credit"] for e in v["entries"] if e["ledger_id"] == lid)
++    unmatched_book = [{"id": v["id"], "voucher_no": v["voucher_no"], "date": v["date"], "party": v.get("party_name", ""), "narration": v.get("narration", ""), "amount": round(amt_of(v), 2)}
++                      for v in book if v["id"] not in used]
++    seen, book_dups = {}, []
++    for v in book:
++        if not (v.get("reference_no") or "").strip():
++            continue
++        k = (v["date"], round(amt_of(v), 2), v["reference_no"].strip().lower())
++        if k in seen:
++            book_dups.append({"voucher_no": v["voucher_no"], "other": seen[k], "date": v["date"], "amount": k[1]})
++        seen[k] = v["voucher_no"]
++    closing_stmt = st["validation"].get("closing")
++    closing_book = await _ledger_balance(bid, lid, st["period_to"])
++    open_stmt = st["validation"].get("opening")
++    open_book = await _ledger_balance(bid, lid, (date.fromisoformat(st["period_from"]) - timedelta(days=1)).isoformat())
++    open_diff = round((open_stmt or 0) - open_book, 2) if open_stmt is not None else 0
++    diff = round((closing_stmt or 0) - closing_book, 2) if closing_stmt is not None else None
++    not_in_books = round(sum(t["credit"] - t["debit"] for t in unmatched_stmt), 2)
++    not_in_stmt = round(sum(x["amount"] for x in unmatched_book), 2)
++    return {"statement": clean(st), "matched": matched, "unmatched_statement": unmatched_stmt, "unmatched_books": unmatched_book,
++            "duplicates": [t for t in txns if t.get("duplicate_of")], "book_duplicates": book_dups,
++            "summary": {"closing_statement": closing_stmt, "closing_books": closing_book, "difference": diff, "missing_in_books": not_in_books,
++                        "missing_in_statement": not_in_stmt, "opening_statement": open_stmt, "opening_books": open_book, "opening_difference": open_diff,
++                        "unexplained": round((diff or 0) - open_diff - not_in_books + not_in_stmt, 2) if diff is not None else None,
++                        "matched": len(matched), "unmatched_statement": len(unmatched_stmt), "unmatched_books": len(unmatched_book),
++                        "reconciled": diff is not None and abs(diff) < 0.01 and not unmatched_stmt}}
++
++
++@router.post("/clients/{bid}/bank/reconcile/{sid}/match")
++async def manual_match(sid: str, body: MatchIn, ctx=Depends(client_ctx)):
++    _w(ctx)
++    t = await _txn(body.txn_id, ctx)
++    if t["statement_id"] != sid:
++        raise HTTPException(400, "Entry is not part of this statement")
++    if body.voucher_id:
++        v = await db.vouchers.find_one({"id": body.voucher_id, "business_id": ctx["business_id"], "status": "active"}, NO_ID)
++        if not v:
++            raise HTTPException(404, "Voucher not found")
++        st = await db.bank_statements.find_one({"id": sid}, NO_ID)
++        if not any(e["ledger_id"] == st["bank_ledger_id"] for e in v["entries"]):
++            raise HTTPException(400, "That voucher does not use this bank ledger")
++        if t["status"] == "posted":
++            raise HTTPException(400, "This entry is already posted")
++        amt = sum((e["debit"] - e["credit"]) for e in v["entries"] if e["ledger_id"] == st["bank_ledger_id"])
++        if abs(amt - (t["credit"] - t["debit"])) > 0.01:
++            raise HTTPException(400, f"Amounts differ: statement {t['credit'] - t['debit']:,.2f} vs book {amt:,.2f}")
++        if (v.get("bank_txn_id") and v["bank_txn_id"] != t["id"]) or await db.bank_txns.find_one({"recon_voucher_id": v["id"], "id": {"$ne": t["id"]}}):
++            raise HTTPException(400, f"{v['voucher_no']} is already matched to another statement entry")
++        await db.vouchers.update_one({"id": v["id"]}, {"$set": {"bank_txn_id": t["id"]}})
++        names = {x["id"]: x["name"] for x in await _ledgers(ctx["business_id"])}
++        pl = [{"ledger_id": e["ledger_id"], "name": names.get(e["ledger_id"], "?"), "amount": round(e["debit"] + e["credit"], 2)} for e in v["entries"] if e["ledger_id"] != st["bank_ledger_id"]]
++        await db.bank_txns.update_one({"id": t["id"]}, {"$set": {"status": "posted", "post_mode": "linked", "voucher_id": v["id"], "voucher_no": v["voucher_no"],
++                                                                 "posted_ledgers": pl, "suggestion.reason": "Linked to an existing book entry"}})
++    elif t.get("recon_voucher_id"):
++        await db.vouchers.update_one({"id": t["recon_voucher_id"]}, {"$unset": {"bank_txn_id": ""}})
++        await db.bank_txns.update_one({"id": t["id"]}, {"$set": {"status": "pending", "post_mode": None, "voucher_id": None, "voucher_no": "", "posted_ledgers": [],
++                                                                 "suggestion.reason": "Unmatched - review again"}})
++    await db.bank_txns.update_one({"id": t["id"]}, {"$set": {"recon_voucher_id": body.voucher_id},
++                                                    "$push": {"history": {"at": now_iso(), "by": ctx["name"], "action": "recon_match" if body.voucher_id else "recon_unmatch",
++                                                                          "voucher_id": body.voucher_id}}})
++    await audit("bank_txn", t["id"], "recon_match" if body.voucher_id else "recon_unmatch", ctx, after={"voucher_id": body.voucher_id})
++    return {"ok": True}
++
++
++@router.get("/clients/{bid}/bank/txns/{tid}/docs/{did}")
++async def get_doc(tid: str, did: str, ctx=Depends(client_ctx)):
++    from fastapi.responses import Response
++    from routes_admin import _storage
++    t = await _txn(tid, ctx)
++    d = next((x for x in t.get("docs", []) if x["id"] == did), None)
++    if not d:
++        raise HTTPException(404, "Document not found")
++    r = _storage("GET", d["path"])
++    return Response(r.content, media_type=d.get("type") or "application/octet-stream", headers={"Content-Disposition": f'inline; filename="{d["name"]}"'})
+diff --git a/backend/billing.py b/backend/billing.py
+index 059b067..f03f875 100644
+--- a/backend/billing.py
++++ b/backend/billing.py
+@@ -140,7 +140,7 @@ async def verify_payment(body: VerifyIn, user=Depends(ADMIN)):
+     await audit("subscription", user["business_id"], "payment", user, note=f"{pay['plan']} plan paid, valid till {sub['subscription_ends'][:10]}")
+     b = await get_business(user["business_id"])
+     inv = await create_invoice(buyer={"name": user["name"], "business_name": b["name"], "email": user["email"], "gstin": b.get("gstin", "")},
+-                               item=f"Easy Books Online - {PLANS[pay['plan']]['name']}", base=PLANS[pay["plan"]]["price"],
++                               item=f"EASYTALLY BOOKS Online - {PLANS[pay['plan']]['name']}", base=PLANS[pay["plan"]]["price"],
+                                licence_key=lic["key"], payment_id=body.razorpay_payment_id, source="payment")
+     mail = await email_purchase(to=user["email"], name=user["name"], inv=inv, expires=sub["subscription_ends"])
+     return {"ok": True, **sub, "licence_key": lic["key"], "invoice_no": inv["number"], "email_status": mail["status"]}
+diff --git a/backend/ca.py b/backend/ca.py
+index 131fbfd..dba8d79 100644
+--- a/backend/ca.py
++++ b/backend/ca.py
+@@ -107,7 +107,7 @@ async def list_access(user=Depends(ADMIN)):
+ async def grant_access(body: AccessIn, user=Depends(ADMIN_WRITE)):
+     target = await db.users.find_one({"email": body.email.lower()}, NO_ID)
+     if not target:
+-        raise HTTPException(404, "No Easy Books account uses this email. Ask your CA to sign up first, then add them here.")
++        raise HTTPException(404, "No EASYTALLY BOOKS account uses this email. Ask your CA to sign up first, then add them here.")
+     if target["id"] == user["id"]:
+         raise HTTPException(400, "You cannot change your own access")
+     if target["business_id"] == user["business_id"]:
+diff --git a/backend/emailer.py b/backend/emailer.py
+index 02df405..9f189ef 100644
+--- a/backend/emailer.py
++++ b/backend/emailer.py
+@@ -175,21 +175,21 @@ async def email_purchase(*, to: str, name: str, inv: dict, expires: str, code: s
+     brand = escape(os.environ.get("EMAIL_FROM_NAME", ""))
+     p = 'style="font-size:14px;line-height:1.5;margin:0 0 12px"'
+     if offline and code:
+-        steps = (f'<p {p}>Your activation code for this computer (open Easy Books, go to Licence and paste it):</p>'
++        steps = (f'<p {p}>Your activation code for this computer (open EASYTALLY BOOKS, go to Licence and paste it):</p>'
+                  f'<p style="font-family:Consolas,monospace;font-size:11px;word-break:break-all;background:#f1f5f9;padding:10px;border-radius:6px">{escape(code)}</p>')
+     elif offline:
+         steps = (f'<p {p}><b>How to activate:</b> install the software, open <b>Licence</b>, enter this licence key and click <b>Activate online</b>. '
+                  f'The key locks to that one computer.</p>'
+                  + (f'<p {p}>No internet on that PC? <a href="{site}/activate">Get an activation code here</a> using the Machine ID shown on the Licence screen.</p>' if site.startswith("https://") else ""))
+     else:
+-        steps = f'<p {p}>Your subscription is active. Sign in to Easy Books to keep working.</p>'
++        steps = f'<p {p}>Your subscription is active. Sign in to EASYTALLY BOOKS to keep working.</p>'
+     html = (f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif;color:#0f172a">'
+             f'<p {p}>Hi {escape(name)}, thank you for your payment.</p>'
+             f'<p {p}>Licence key: <b style="font-family:Consolas,monospace;font-size:16px">{escape(inv["licence_key"])}</b><br>Valid till: <b>{escape(expires[:10])}</b></p>'
+             f'{steps}<p {p}>Keep this key safe. You need it for next year\'s renewal.</p>{_invoice_html(inv)}'
+             f'<p style="font-size:12px;color:#64748b;margin-top:20px">Sent by {brand}. All rights reserved to Hannusoft Private Limited. '
+             f'We never ask for your password or payment details by email.</p></td></tr></table>')
+-    subject = f"Your Easy Books licence key and GST invoice {inv['number']}"
++    subject = f"Your EASYTALLY BOOKS licence key and GST invoice {inv['number']}"
+     try:
+         eid = await send_email(to=to, subject=subject, html=html)
+         st = {"status": "sent", "email_id": eid, "to": to, "at": now_iso()}
+diff --git a/backend/erp_core.py b/backend/erp_core.py
+index 962647f..d52db94 100644
+--- a/backend/erp_core.py
++++ b/backend/erp_core.py
+@@ -47,7 +47,7 @@ def erp(action: str = "view"):
+         if not erp_active(b):
+             raise HTTPException(402, "The Projects / ERP module needs the ERP plan (₹15,000 + GST per year).")
+         if action != "view" and status_of(b)["status"] == "expired":
+-            raise HTTPException(402, "Your Easy Books plan has expired. Books are read-only until you renew from Subscription.")
++            raise HTTPException(402, "Your EASYTALLY BOOKS plan has expired. Books are read-only until you renew from Subscription.")
+         s = await erp_settings(user["business_id"])
+         if not can(user, s["permissions"], action):
+             raise HTTPException(403, f"Your role ({user['role'].replace('_', ' ')}) is not allowed to {action.replace('_', ' ')} ERP documents")
+diff --git a/backend/erp_purchase.py b/backend/erp_purchase.py
+index 51c63e5..3c99ce5 100644
+--- a/backend/erp_purchase.py
++++ b/backend/erp_purchase.py
+@@ -292,7 +292,7 @@ async def send_rfq(did: str, user=Depends(erp("edit"))):
+                 f'<p>Dear {escape(v["company_name"])},</p><p>Please send your best quotation for project <b>{escape(rfq["project_code"])} {escape(rfq["project_name"])}</b> '
+                 f'(RFQ {escape(rfq["number"])}) by {escape(rfq.get("due_date") or "the earliest")}, including rate, discount, GST, delivery time and payment terms.</p>'
+                 f'<table style="border-collapse:collapse">{rows}</table><p>{escape(rfq.get("terms", ""))}</p><p>Regards,<br>{co}</p>'
+-                f'<p style="font-size:12px;color:#64748b">Sent using Easy Books by Hannusoft. We never ask for your password or payment details by email.</p></td></tr></table>')
++                f'<p style="font-size:12px;color:#64748b">Sent using EASYTALLY BOOKS by Hannusoft. We never ask for your password or payment details by email.</p></td></tr></table>')
+         await send_email(to=v["email"], subject=f"Request for quotation {rfq['number']} from {s.get('company_name', '')}", html=html)
+         sent.append(v["email"])
+     if not sent:
+@@ -618,7 +618,7 @@ async def _ledger(bid: str, key: str, group: str) -> str:
+     led = await db.ledgers.find_one({"business_id": bid, "system_key": key, "active": True}, NO_ID) \
+         or await db.ledgers.find_one({"business_id": bid, "group": group, "active": True}, NO_ID)
+     if not led:
+-        raise HTTPException(400, f"No {group.replace('_', ' ')} ledger found in Easy Books. Create one first.")
++        raise HTTPException(400, f"No {group.replace('_', ' ')} ledger found in EASYTALLY BOOKS. Create one first.")
+     return led["id"]
+ 
+ 
+diff --git a/backend/erp_sales.py b/backend/erp_sales.py
+index 16f1c3f..35f0335 100644
+--- a/backend/erp_sales.py
++++ b/backend/erp_sales.py
+@@ -382,7 +382,7 @@ async def _sales_ledger(bid: str) -> str:
+     led = await db.ledgers.find_one({"business_id": bid, "system_key": "sales", "active": True}, NO_ID) \
+         or await db.ledgers.find_one({"business_id": bid, "group": "sales", "active": True}, NO_ID)
+     if not led:
+-        raise HTTPException(400, "No Sales ledger found in Easy Books. Create one under Sales Accounts.")
++        raise HTTPException(400, "No Sales ledger found in EASYTALLY BOOKS. Create one under Sales Accounts.")
+     return led["id"]
+ 
+ 
+@@ -562,7 +562,7 @@ async def email_invoice(iid: str, user=Depends(erp("edit"))):
+             f'<table style="border-collapse:collapse;width:100%">{rows}</table>'
+             f'<p>Invoice total: <b>₹{inv["totals"]["total"]:,.2f}</b><br>Net payable: <b>₹{inv["totals"]["net_payable"]:,.2f}</b><br>'
+             f'Balance due: <b>₹{inv["balance"]:,.2f}</b> by {escape(inv["due_date"])}</p>'
+-            f'<p>Regards,<br>{co}</p><p style="font-size:12px;color:#64748b">Sent from {co} using Easy Books by Hannusoft. '
++            f'<p>Regards,<br>{co}</p><p style="font-size:12px;color:#64748b">Sent from {co} using EASYTALLY BOOKS by Hannusoft. '
+             f'We never ask for your password or payment details by email.</p></td></tr></table>')
+     eid = await send_email(to=to, subject=f"Invoice {inv['number']} from {s.get('company_name', '')}", html=html)
+     await db.erp_invoices.update_one({"id": iid}, {"$push": {"emails": {"to": to, "id": eid, "at": now_iso()}}})
+diff --git a/backend/server.py b/backend/server.py
+index 59abf80..f1a2338 100644
+--- a/backend/server.py
++++ b/backend/server.py
+@@ -31,18 +31,19 @@ import eway
+ import fa_tax
+ import gstin
+ import ca
++import bank_stmt
+ 
+ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+ logger = logging.getLogger(__name__)
+ 
+-app = FastAPI(title="Easy Books Accounting")
+-for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router, billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router, erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router):
++app = FastAPI(title="EASYTALLY BOOKS Accounting")
++for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router, billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router, erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router, bank_stmt.router):
+     app.include_router(r)
+ 
+ 
+ @app.get("/api/")
+ async def root():
+-    return {"message": "Easy Books API"}
++    return {"message": "EASYTALLY BOOKS API"}
+ 
+ 
+ app.add_middleware(
+@@ -56,6 +57,9 @@ app.add_middleware(
+ 
+ @app.on_event("startup")
+ async def startup():
++    await db.bank_txns.create_index([("business_id", 1), ("hash", 1)])
++    await db.bank_txns.create_index([("statement_id", 1), ("seq", 1)])
++    await db.bank_mappings.create_index([("business_id", 1), ("pattern", 1)], unique=True)
+     try:
+         await db.users.create_index("email", unique=True)
+         await db.users.create_index("id", unique=True)
+diff --git a/backend/shop.py b/backend/shop.py
+index 6945491..eac7c96 100644
+--- a/backend/shop.py
++++ b/backend/shop.py
+@@ -2,17 +2,17 @@ import os
+ import re
+ import secrets
+ from datetime import date, datetime, timedelta
+-from typing import Literal
++from typing import Literal, Optional
+ 
+ from fastapi import APIRouter, Depends, HTTPException
+ from pydantic import BaseModel, EmailStr, Field, field_validator
+ 
+-from auth import ADMIN, SUPER, create_token, hash_password
++from auth import ADMIN, SUPER, create_token, hash_password, verify_password
+ from billing import _rzp, new_key
+ from business import OFFLINE_PLANS, create_business
+ from db import db, NO_ID, new_id, now_iso, audit, clean
+ from emailer import create_invoice, email_purchase
+-from licensing import OFFLINE, check_pc, offline_status, save_code, sign_code, trial_state, verify_code
++from licensing import OFFLINE, check_pc, offline_status, read_state, save_code, sign_code, trial_state, verify_code
+ 
+ router = APIRouter(prefix="/api")
+ OfflinePlan = Literal["offline_first", "offline_renewal", "offline_multi_first", "offline_multi_renewal"]
+@@ -257,11 +257,74 @@ async def offline_app_status():
+     return {"offline": OFFLINE, "has_users": users > 0, **(offline_status() if OFFLINE else {})}
+ 
+ 
++LOCK_ID = "startup_password"
++
++
++class UnlockIn(BaseModel):
++    password: str = ""
++
++
++class LockSetIn(BaseModel):
++    current_password: str = ""
++    new_password: str = ""
++
++
++class LockResetIn(BaseModel):
++    licence_key: str = ""
++    recovery_code: str = Field(min_length=4, max_length=40)
++    new_password: str = ""
++
++
++def _recovery() -> str:
++    a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
++    return "-".join("".join(secrets.choice(a) for _ in range(4)) for _ in range(4))
++
++
++def _norm(code: str) -> str:
++    return re.sub(r"[^A-Z0-9]", "", code.upper())
++
++
++async def _lock() -> Optional[dict]:
++    return await db.offline_lock.find_one({"id": LOCK_ID}, NO_ID)
++
++
++async def _guard(lock: dict):
++    if lock.get("wait_until", "") > datetime.now().isoformat():
++        raise HTTPException(429, "Too many wrong tries. Wait one minute and try again.")
++
++
++async def _failed(lock: dict, msg: str):
++    n = lock.get("fails", 0) + 1
++    upd = {"fails": 0, "wait_until": (datetime.now() + timedelta(minutes=1)).isoformat()} if n >= 5 else {"fails": n}
++    await db.offline_lock.update_one({"id": LOCK_ID}, {"$set": upd})
++    raise HTTPException(403, msg)
++
++
++def _check_new(pw: str):
++    if len(pw) < 4:
++        raise HTTPException(400, "Password must be at least 4 characters")
++
++
++async def _set_lock(pw: str) -> str:
++    code = _recovery()
++    await db.offline_lock.update_one({"id": LOCK_ID}, {"$set": {"id": LOCK_ID, "password_hash": hash_password(pw), "recovery_hash": hash_password(_norm(code)),
++                                                              "set_at": now_iso(), "fails": 0, "wait_until": ""}}, upsert=True)
++    return code
++
++
+ @router.post("/offline/session")
+-async def offline_session():
+-    """Offline app has no login: open the books as the local owner (server listens on 127.0.0.1 only)."""
++async def offline_session(body: Optional[UnlockIn] = None):
++    """Offline app opens straight to the books unless the owner switched on a start-up password (127.0.0.1 only)."""
+     if not OFFLINE:
+         raise HTTPException(404, "Not found")
++    lock = await _lock()
++    if lock:
++        await _guard(lock)
++        if not body or not body.password:
++            raise HTTPException(403, "PASSWORD_REQUIRED")
++        if not verify_password(body.password, lock["password_hash"]):
++            await _failed(lock, "Wrong password. Try again, or use Forgot password.")
++        await db.offline_lock.update_one({"id": LOCK_ID}, {"$set": {"fails": 0}})
+     user = await db.users.find_one({"active": True, "role": "admin"}, NO_ID, sort=[("created_at", 1)])
+     if user:
+         trial_state(has_data=True)
+@@ -276,6 +339,69 @@ async def offline_session():
+     return {"token": create_token(user), "user": user}
+ 
+ 
++@router.get("/offline/password")
++async def offline_lock_status():
++    if not OFFLINE:
++        raise HTTPException(404, "Not found")
++    lock = await _lock()
++    return {"enabled": bool(lock), "set_at": lock.get("set_at") if lock else None, "needs_licence_key": bool(read_state().get("code"))}
++
++
++@router.post("/offline/password")
++async def offline_lock_set(body: LockSetIn, user=Depends(ADMIN)):
++    if not OFFLINE:
++        raise HTTPException(404, "Not found")
++    lock = await _lock()
++    if lock:
++        await _guard(lock)
++        if not verify_password(body.current_password, lock["password_hash"]):
++            await _failed(lock, "Current password is wrong")
++    _check_new(body.new_password)
++    code = await _set_lock(body.new_password)
++    await audit("offline_lock", LOCK_ID, "change" if lock else "enable", user, note="Start-up password " + ("changed" if lock else "switched on"))
++    return {"enabled": True, "recovery_code": code}
++
++
++@router.post("/offline/password/off")
++async def offline_lock_off(body: LockSetIn, user=Depends(ADMIN)):
++    if not OFFLINE:
++        raise HTTPException(404, "Not found")
++    lock = await _lock()
++    if not lock:
++        return {"enabled": False}
++    await _guard(lock)
++    if not verify_password(body.current_password, lock["password_hash"]):
++        await _failed(lock, "Current password is wrong")
++    await db.offline_lock.delete_one({"id": LOCK_ID})
++    await audit("offline_lock", LOCK_ID, "disable", user, note="Start-up password switched off")
++    return {"enabled": False}
++
++
++@router.post("/offline/password/reset")
++async def offline_lock_reset(body: LockResetIn):
++    """Forgot start-up password: licence key + one-time recovery code, no internet needed."""
++    if not OFFLINE:
++        raise HTTPException(404, "Not found")
++    lock = await _lock()
++    if not lock:
++        raise HTTPException(400, "No start-up password is set on this computer")
++    await _guard(lock)
++    st = read_state()
++    if st.get("code"):
++        try:
++            k = verify_code(st["code"]).get("k", "")
++        except ValueError:
++            k = ""
++        if k and body.licence_key.strip().upper() != k.upper():
++            await _failed(lock, "Licence key or recovery code is wrong")
++    if not verify_password(_norm(body.recovery_code), lock["recovery_hash"]):
++        await _failed(lock, "Licence key or recovery code is wrong")
++    _check_new(body.new_password)
++    code = await _set_lock(body.new_password)
++    await audit("offline_lock", LOCK_ID, "reset", {"name": "Owner", "email": "offline"}, note="Start-up password reset with recovery code")
++    return {"enabled": True, "recovery_code": code}
++
++
+ @router.post("/offline/licence")
+ async def offline_activate(body: CodeIn, user=Depends(ADMIN)):
+     if not OFFLINE:
+diff --git a/frontend/public/index.html b/frontend/public/index.html
+index e2d93f5..e181263 100644
+--- a/frontend/public/index.html
++++ b/frontend/public/index.html
+@@ -8,7 +8,7 @@
+         <link rel="preconnect" href="https://fonts.googleapis.com" />
+         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
+-        <title>Emergent | Fullstack App</title>
++        <title>EASYTALLY BOOKS</title>
+         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
+         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
+     </head>
+diff --git a/frontend/src/App.js b/frontend/src/App.js
+index bfd523f..a613739 100644
+--- a/frontend/src/App.js
++++ b/frontend/src/App.js
+@@ -40,14 +40,17 @@ import FinalAccounts from "@/pages/FinalAccounts";
+ import EwayBill from "@/pages/EwayBill";
+ import YearEnd from "@/pages/YearEnd";
+ import CaClients from "@/pages/CaClients";
++import ClientProfile from "@/pages/ca/ClientProfile";
+ import ErpReports from "@/pages/erp/ErpReports";
+ import { OFFLINE } from "@/lib/offline";
++import { OfflineUnlock } from "@/components/OfflineLock";
+ 
+ const Protected = ({ children, write }) => {
+-  const { user, fy, canWrite, biz } = useApp();
++  const { user, fy, canWrite, biz, locked } = useApp();
+   const loc = useLocation();
+   if (user === null || (user && !fy)) return <div className="min-h-screen flex items-center justify-center text-slate-500">Loading...</div>;
+-  if (!user) return OFFLINE ? <div className="min-h-screen flex items-center justify-center text-slate-500" data-testid="offline-start-error">Easy Books could not start. Close and open it again.</div> : <Navigate to="/welcome" replace />;
++  if (!user && OFFLINE && locked) return <OfflineUnlock />;
++  if (!user) return OFFLINE ? <div className="min-h-screen flex items-center justify-center text-slate-500" data-testid="offline-start-error">EASYTALLY BOOKS could not start. Close and open it again.</div> : <Navigate to="/welcome" replace />;
+   if (OFFLINE && biz?.status === "expired" && loc.pathname !== "/licence") return <Navigate to="/licence" replace />;
+   if (write && !canWrite) return <Navigate to={user.role === "viewer" ? "/" : OFFLINE ? "/licence" : "/subscription"} replace />;
+   return children;
+@@ -82,6 +85,7 @@ function App() {
+             <Route path="eway-bill" element={<EwayBill />} />
+             <Route path="year-end" element={<YearEnd />} />
+             <Route path="ca" element={<CaClients />} />
++            <Route path="ca/clients/:bid" element={<ClientProfile />} />
+             <Route path="subscription" element={<Subscription />} />
+             <Route path="platform" element={<Platform />} />
+             <Route path="licence" element={<OfflineLicence />} />
+diff --git a/frontend/src/components/KeyResult.jsx b/frontend/src/components/KeyResult.jsx
+index 5f04bd1..8997a3a 100644
+--- a/frontend/src/components/KeyResult.jsx
++++ b/frontend/src/components/KeyResult.jsx
+@@ -23,7 +23,7 @@ const CodeBox = ({ r, copy }) => {
+       </div>
+       <div className="flex flex-wrap gap-2">
+         <Button onClick={() => copy(r.code)} data-testid="copy-activation-code"><Copy className="h-4 w-4 mr-1" /> Copy activation code</Button>
+-        <Button variant="outline" onClick={() => downloadText(`EasyBooks-${r.key}.lic`, r.code)} data-testid="download-licence-file"><Download className="h-4 w-4 mr-1" /> Download licence file</Button>
++        <Button variant="outline" onClick={() => downloadText(`EASYTALLY-BOOKS-${r.key}.lic`, r.code)} data-testid="download-licence-file"><Download className="h-4 w-4 mr-1" /> Download licence file</Button>
+       </div>
+     </>
+   );
+@@ -43,7 +43,7 @@ export const KeyResult = ({ r }) => {
+       {r.code ? <CodeBox r={r} copy={copy} /> : (
+         <div className="rounded-md bg-white border p-4 text-sm space-y-1" data-testid="result-activate-steps">
+           <div className="font-semibold flex items-center gap-2"><MonitorCheck className="h-4 w-4" /> {r.max_pcs > 1 ? `Works on up to ${r.max_pcs} computers` : "Works on one computer"}</div>
+-          <p>On {r.max_pcs > 1 ? "each" : "the"} PC, open Easy Books → <b>Licence</b>, enter this key and click <b>Activate online</b>. {r.max_pcs > 1 ? `Each activation uses one of the ${r.max_pcs} computers (${r.pcs_used || 0} used).` : "The key then locks to that PC."}</p>
++          <p>On {r.max_pcs > 1 ? "each" : "the"} PC, open EASYTALLY BOOKS → <b>Licence</b>, enter this key and click <b>Activate online</b>. {r.max_pcs > 1 ? `Each activation uses one of the ${r.max_pcs} computers (${r.pcs_used || 0} used).` : "The key then locks to that PC."}</p>
+           <p className="text-slate-500">No internet on that PC? Use the <a href="/activate" className="text-primary underline">activation page</a> with the Machine ID shown on the Licence screen.</p>
+         </div>
+       )}
+diff --git a/frontend/src/components/Layout.jsx b/frontend/src/components/Layout.jsx
+index e3a62bd..8202e9c 100644
+--- a/frontend/src/components/Layout.jsx
++++ b/frontend/src/components/Layout.jsx
+@@ -1,6 +1,6 @@
+-import { useState } from "react";
++import { useEffect, useState } from "react";
+ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+-import { LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users } from "lucide-react";
++import { LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ChevronDown, ChevronUp } from "lucide-react";
+ import { BusinessSwitcher } from "@/components/BusinessSwitcher";
+ import { Link } from "react-router-dom";
+ import { useApp } from "@/context/AppContext";
+@@ -32,37 +32,57 @@ const NAV = [
+   { to: "/platform", label: "Platform Admin", icon: Building2, id: "platform", superadmin: true, online: true },
+ ];
+ 
++const GROUPS = [
++  { id: "daily", label: "Daily work", ids: ["dashboard", "new-voucher", "vouchers"] },
++  { id: "masters", label: "Masters & projects", ids: ["ledgers", "stock", "reminders", "erp"] },
++  { id: "reports", label: "Reports & year end", ids: ["reports", "year-end", "final-accounts", "gst", "eway"] },
++  { id: "admin", label: "Business & settings", ids: ["ca", "audit", "settings", "subscription", "licence", "platform"] },
++];
++const isOn = (n, pathname) => (n.match ? n.match(pathname) : n.to === "/" ? pathname === "/" : pathname.startsWith(n.to));
++
++const NavGroup = ({ g, items, pathname, closed, toggle, onNav }) => {
++  const open = !closed.includes(g.id);
++  const Arrow = open ? ChevronUp : ChevronDown;
++  return (
++    <div className="pt-2" data-testid={`sidebar-group-${g.id}`}>
++      <button onClick={() => toggle(g.id)} aria-expanded={open} data-testid={`sidebar-group-toggle-${g.id}`}
++        className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition-colors">
++        {g.label}<Arrow className="h-4 w-4" /></button>
++      <div className={`grid transition-[grid-template-rows] duration-200 ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
++        <div className="overflow-hidden space-y-0.5">
++          {items.map((n) => { const on = isOn(n, pathname); return (
++            <NavLink key={n.id} to={n.to} end={n.to === "/"} onClick={onNav} data-testid={`sidebar-nav-${n.id}`} tabIndex={open ? 0 : -1}
++              className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14.5px] font-medium transition-colors ${on ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
++              {on && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-emerald-400" />}<n.icon className="h-[18px] w-[18px]" /> {n.label}</NavLink>); })}
++        </div>
++      </div>
++    </div>
++  );
++};
++
+ const SideNav = ({ onNav }) => {
+   const { canWrite, settings, user, isAdmin } = useApp();
+   const { pathname } = useLocation();
+   const show = (n) => (!n.write || canWrite) && (!n.admin || isAdmin) && (!n.superadmin || user?.is_superadmin) && (!n.staff || user?.role !== "viewer")
+     && (!n.online || !OFFLINE) && (!n.offline || OFFLINE);
++  const items = NAV.filter(show);
++  const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem("eb_nav_closed") || "[]"); } catch { return []; } });
++  const toggle = (id) => setClosed((c) => { const nx = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]; localStorage.setItem("eb_nav_closed", JSON.stringify(nx)); return nx; });
++  useEffect(() => {
++    const g = GROUPS.find((x) => items.some((n) => x.ids.includes(n.id) && isOn(n, pathname)));
++    if (g) setClosed((c) => { if (!c.includes(g.id)) return c; const nx = c.filter((x) => x !== g.id); localStorage.setItem("eb_nav_closed", JSON.stringify(nx)); return nx; });
++  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+   return (
+     <div className="flex h-full flex-col">
+       <div className="px-5 py-6 flex items-center gap-3">
+         <div className="h-10 w-10 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-5 w-5 text-white" /></div>
+         <div className="min-w-0">
+-          <div className="font-heading font-extrabold text-white text-lg leading-tight">Easy Books</div>
++          <div className="font-heading font-extrabold text-white text-lg leading-tight">EASYTALLY BOOKS</div>
+           <div className="text-xs text-slate-400 truncate" data-testid="sidebar-company-name">{settings?.company_name}</div>
+         </div>
+       </div>
+-      <nav className="flex-1 px-3 space-y-1">
+-        {NAV.filter(show).map((n) => (
+-          <NavLink
+-            key={n.id}
+-            to={n.to}
+-            end={n.to === "/"}
+-            onClick={onNav}
+-            data-testid={`sidebar-nav-${n.id}`}
+-            className={({ isActive }) =>
+-              `flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium transition-colors ${
+-                (n.match ? n.match(pathname) : isActive) ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"
+-              }`
+-            }
+-          >
+-            <n.icon className="h-5 w-5" /> {n.label}
+-          </NavLink>
+-        ))}
++      <nav className="flex-1 px-3 pb-4 overflow-y-auto">
++        {GROUPS.map((g) => { const list = items.filter((n) => g.ids.includes(n.id)); return list.length ? <NavGroup key={g.id} g={g} items={list} pathname={pathname} closed={closed} toggle={toggle} onNav={onNav} /> : null; })}
+       </nav>
+       <div className="px-5 py-4 text-[11px] text-slate-500 leading-relaxed space-y-4">
+         <div>Shortcuts: Alt+S Sales · Alt+P Purchase · Alt+R Receipt · Alt+Y Payment · Alt+C Contra · Alt+J Journal</div>
+diff --git a/frontend/src/components/OfflineLock.jsx b/frontend/src/components/OfflineLock.jsx
+new file mode 100644
+index 0000000..ae527e1
+--- /dev/null
++++ b/frontend/src/components/OfflineLock.jsx
+@@ -0,0 +1,129 @@
++import { useEffect, useState } from "react";
++import { toast } from "sonner";
++import { BookMarked, Copy, Loader2, Lock, LockOpen } from "lucide-react";
++import { api, errMsg } from "@/lib/api";
++import { useApp } from "@/context/AppContext";
++import { Button } from "@/components/ui/button";
++import { Input } from "@/components/ui/input";
++import { Label } from "@/components/ui/label";
++
++const Field = ({ id, label, ...p }) => (
++  <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label><Input id={id} className="h-11" data-testid={id} {...p} /></div>
++);
++
++const Err = ({ msg }) => msg ? <div className="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" data-testid="lock-error">{msg}</div> : null;
++
++export const RecoveryCode = ({ code, onDone }) => (
++  <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-5 space-y-3" data-testid="recovery-code-box">
++    <div className="font-semibold text-amber-900">Write down your recovery code now</div>
++    <div className="font-mono text-2xl font-bold tracking-widest text-slate-900" data-testid="recovery-code-value">{code}</div>
++    <p className="text-sm text-amber-900">If you forget the password, you need this code (and your licence key, if activated) to set a new one. It is shown only once and works without internet.</p>
++    <div className="flex gap-2">
++      <Button variant="outline" onClick={() => navigator.clipboard?.writeText(code).then(() => toast.success("Copied"))} data-testid="recovery-code-copy"><Copy className="h-4 w-4 mr-1" /> Copy</Button>
++      <Button onClick={onDone} data-testid="recovery-code-done">I have saved it</Button>
++    </div>
++  </div>
++);
++
++const ForgotOffline = ({ back }) => {
++  const [f, setF] = useState({ licence_key: "", recovery_code: "", new_password: "", confirm: "" });
++  const [needKey, setNeedKey] = useState(true);
++  const [code, setCode] = useState("");
++  const [err, setErr] = useState("");
++  const [busy, setBusy] = useState(false);
++  useEffect(() => { api.get("/offline/password").then((r) => setNeedKey(r.data.needs_licence_key)).catch(() => {}); }, []);
++  const set = (k) => (e) => setF({ ...f, [k]: k === "licence_key" || k === "recovery_code" ? e.target.value.toUpperCase() : e.target.value });
++  const submit = async (e) => {
++    e.preventDefault(); setErr("");
++    if (f.new_password !== f.confirm) return setErr("The two passwords do not match");
++    setBusy(true);
++    try { setCode((await api.post("/offline/password/reset", f)).data.recovery_code); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
++  };
++  if (code) return <div className="space-y-4"><p className="text-sm text-emerald-700 font-medium" data-testid="offline-reset-done">Password changed. Your old recovery code no longer works.</p><RecoveryCode code={code} onDone={back} /></div>;
++  return (
++    <form onSubmit={submit} className="space-y-4" data-testid="offline-forgot-form">
++      <p className="text-sm text-slate-500">Set a new password with {needKey ? "your licence key and " : ""}the recovery code you saved when the password was switched on. No internet needed.</p>
++      {needKey && <Field id="offline-forgot-key" label="Licence key" placeholder="EB-XXXX-XXXX-XXXX-XXXX" className="h-11 font-mono" value={f.licence_key} onChange={set("licence_key")} required />}
++      <Field id="offline-forgot-code" label="Recovery code" placeholder="XXXX-XXXX-XXXX-XXXX" className="h-11 font-mono" value={f.recovery_code} onChange={set("recovery_code")} required />
++      <Field id="offline-forgot-new" label="New password" type="password" value={f.new_password} onChange={set("new_password")} required />
++      <Field id="offline-forgot-confirm" label="Confirm new password" type="password" value={f.confirm} onChange={set("confirm")} required />
++      <Err msg={err} />
++      <div className="flex gap-2"><Button type="submit" disabled={busy} data-testid="offline-forgot-submit">{busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Set new password</Button>
++        <Button type="button" variant="ghost" onClick={back} data-testid="offline-forgot-back">Back</Button></div>
++    </form>
++  );
++};
++
++export const OfflineUnlock = () => {
++  const { unlock } = useApp();
++  const [pw, setPw] = useState("");
++  const [err, setErr] = useState("");
++  const [busy, setBusy] = useState(false);
++  const [forgot, setForgot] = useState(false);
++  const submit = async (e) => {
++    e.preventDefault(); setBusy(true); setErr("");
++    try { await unlock(pw); } catch (x) { setErr(errMsg(x)); setPw(""); } finally { setBusy(false); }
++  };
++  return (
++    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
++      <div className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-sm" data-testid="offline-unlock-page">
++        <div className="flex items-center gap-2 mb-6"><div className="h-9 w-9 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-5 w-5 text-white" /></div>
++          <span className="font-heading text-lg font-extrabold">EASYTALLY BOOKS</span></div>
++        <h1 className="font-heading text-2xl font-bold flex items-center gap-2"><Lock className="h-5 w-5" /> {forgot ? "Forgot password" : "Enter password"}</h1>
++        <div className="mt-6">{forgot ? <ForgotOffline back={() => setForgot(false)} /> :
++          <form onSubmit={submit} className="space-y-4">
++            <Field id="offline-unlock-password" label="Password" type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} required />
++            <Err msg={err} />
++            <Button type="submit" disabled={busy} className="w-full h-11" data-testid="offline-unlock-submit">{busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Open books</Button>
++            <button type="button" className="text-sm text-primary font-medium hover:underline" onClick={() => setForgot(true)} data-testid="offline-forgot-link">Forgot password?</button>
++          </form>}</div>
++      </div>
++    </div>
++  );
++};
++
++export const OfflinePasswordCard = () => {
++  const [st, setSt] = useState(null);
++  const [mode, setMode] = useState("");
++  const [f, setF] = useState({ current_password: "", new_password: "", confirm: "" });
++  const [code, setCode] = useState("");
++  const [busy, setBusy] = useState(false);
++  const [err, setErr] = useState("");
++  const load = () => api.get("/offline/password").then((r) => setSt(r.data)).catch(() => {});
++  useEffect(() => { load(); }, []);
++  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
++  const close = () => { setMode(""); setErr(""); setF({ current_password: "", new_password: "", confirm: "" }); };
++  const submit = async (e) => {
++    e.preventDefault(); setErr("");
++    if (mode !== "off" && f.new_password !== f.confirm) return setErr("The two passwords do not match");
++    setBusy(true);
++    try {
++      if (mode === "off") { await api.post("/offline/password/off", f); toast.success("Start-up password switched off"); }
++      else setCode((await api.post("/offline/password", f)).data.recovery_code);
++      close(); load();
++    } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
++  };
++  if (!st) return null;
++  return (
++    <div className="rounded-xl border bg-white p-6 space-y-4" data-testid="offline-password-card">
++      <div className="flex flex-wrap items-center gap-3">
++        {st.enabled ? <Lock className="h-5 w-5 text-emerald-700" /> : <LockOpen className="h-5 w-5 text-slate-400" />}
++        <div className="flex-1"><div className="font-semibold">Start-up password</div>
++          <div className="text-sm text-slate-500" data-testid="offline-password-status">{st.enabled ? "On: EASYTALLY BOOKS asks for this password each time it opens." : "Off: EASYTALLY BOOKS opens straight to your books."}</div></div>
++        {!mode && !code && (st.enabled ? <div className="flex gap-2">
++          <Button variant="outline" onClick={() => setMode("change")} data-testid="offline-password-change">Change</Button>
++          <Button variant="outline" onClick={() => setMode("off")} data-testid="offline-password-off">Switch off</Button></div>
++          : <Button onClick={() => setMode("on")} data-testid="offline-password-on">Switch on</Button>)}
++      </div>
++      {code && <RecoveryCode code={code} onDone={() => setCode("")} />}
++      {mode && <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2" data-testid="offline-password-form">
++        {st.enabled && <Field id="offline-pw-current" label="Current password" type="password" value={f.current_password} onChange={set("current_password")} required />}
++        {mode !== "off" && <><Field id="offline-pw-new" label="New password" type="password" value={f.new_password} onChange={set("new_password")} required />
++          <Field id="offline-pw-confirm" label="Confirm new password" type="password" value={f.confirm} onChange={set("confirm")} required /></>}
++        <div className="sm:col-span-2 space-y-3"><Err msg={err} />
++          <div className="flex gap-2"><Button type="submit" disabled={busy} data-testid="offline-pw-save">{busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}{mode === "off" ? "Switch off" : "Save password"}</Button>
++            <Button type="button" variant="ghost" onClick={close} data-testid="offline-pw-cancel">Cancel</Button></div></div>
++      </form>}
++    </div>
++  );
++};
+diff --git a/frontend/src/components/PublicShell.jsx b/frontend/src/components/PublicShell.jsx
+index 8bb0cca..2a83b6f 100644
+--- a/frontend/src/components/PublicShell.jsx
++++ b/frontend/src/components/PublicShell.jsx
+@@ -8,7 +8,7 @@ export const PublicShell = ({ children }) => (
+     <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur">
+       <div className="max-w-6xl mx-auto flex items-center gap-3 px-5 h-16">
+         <Link to="/welcome" className="flex items-center gap-3"><div className="h-9 w-9 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-5 w-5 text-white" /></div>
+-          <span className="font-heading text-xl font-extrabold">Easy Books</span></Link>
++          <span className="font-heading text-xl font-extrabold">EASYTALLY BOOKS</span></Link>
+         <nav className="ml-auto flex items-center gap-1">
+           <Link to="/download" className="hidden sm:inline px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-900" data-testid="nav-download">Download</Link>
+           <Link to="/buy" className="hidden sm:inline px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-900" data-testid="nav-buy">Buy</Link>
+diff --git a/frontend/src/components/SearchSelect.jsx b/frontend/src/components/SearchSelect.jsx
+new file mode 100644
+index 0000000..13b3e55
+--- /dev/null
++++ b/frontend/src/components/SearchSelect.jsx
+@@ -0,0 +1,35 @@
++import { useState } from "react";
++import { Check, ChevronsUpDown } from "lucide-react";
++import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
++import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
++
++export const SearchSelect = ({ options, value, onChange, placeholder = "Select", empty = "Nothing found.", testid, disabled, className = "h-10" }) => {
++  const [open, setOpen] = useState(false);
++  const sel = options.find((o) => o.value === value);
++  return (
++    <Popover open={open} onOpenChange={setOpen}>
++      <PopoverTrigger asChild>
++        <button type="button" disabled={disabled} data-testid={testid}
++          className={`flex w-full items-center justify-between rounded-md border border-input bg-white px-3 text-left text-sm hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 ${className}`}>
++          <span className={sel ? "text-slate-900 truncate" : "text-slate-400"}>{sel ? sel.label : placeholder}</span>
++          <ChevronsUpDown className="h-4 w-4 shrink-0 text-slate-400" />
++        </button>
++      </PopoverTrigger>
++      <PopoverContent className="p-0 w-[--radix-popover-trigger-width] min-w-[260px]" align="start">
++        <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
++          <CommandInput placeholder="Type to search..." data-testid={testid && `${testid}-search`} />
++          <CommandList>
++            <CommandEmpty>{empty}</CommandEmpty>
++            {options.map((o, i) => (
++              <CommandItem key={o.value || `none-${i}`} value={`${o.label} ${o.sub || ""} ${o.value}`} onSelect={() => { onChange(o.value); setOpen(false); }}
++                data-testid={testid && `${testid}-option-${o.value || "none"}`}>
++                <Check className={`h-4 w-4 mr-2 ${value === o.value ? "opacity-100" : "opacity-0"}`} />
++                <span className="truncate">{o.label}{o.sub && <span className="block text-[11px] text-slate-500">{o.sub}</span>}</span>
++              </CommandItem>
++            ))}
++          </CommandList>
++        </Command>
++      </PopoverContent>
++    </Popover>
++  );
++};
+diff --git a/frontend/src/components/ca/BankReconcile.jsx b/frontend/src/components/ca/BankReconcile.jsx
+new file mode 100644
+index 0000000..0b9c59a
+--- /dev/null
++++ b/frontend/src/components/ca/BankReconcile.jsx
+@@ -0,0 +1,57 @@
++import { useCallback, useEffect, useState } from "react";
++import { toast } from "sonner";
++import { Printer } from "lucide-react";
++import { api, errMsg } from "@/lib/api";
++import { dmy, inr } from "@/lib/format";
++import { Button } from "@/components/ui/button";
++import { StatementPicker } from "@/components/ca/BankUpload";
++
++const Card = ({ l, v, t, tone = "" }) => <div className="rounded-xl border bg-white p-4"><div className="text-xs uppercase text-slate-500">{l}</div><div className={`mt-1 num text-xl font-semibold ${tone}`} data-testid={t}>{v}</div></div>;
++const Sec = ({ title, children, t }) => <section className="rounded-xl border bg-white" data-testid={t}><h3 className="border-b px-4 py-3 font-semibold">{title}</h3><div className="overflow-x-auto">{children}</div></section>;
++const signed = (x) => (x.credit ? x.credit : -x.debit);
++
++export const BankReconcile = ({ bid, ro, sid, setSid }) => {
++  const [d, setD] = useState(null);
++  const [pick, setPick] = useState({});
++  const base = `/ca/clients/${bid}/bank/reconcile/${sid}`;
++  const load = useCallback(() => sid && api.get(base).then((r) => setD(r.data)).catch((e) => toast.error(errMsg(e))), [base, sid]);
++  useEffect(() => { setD(null); load(); }, [load]);
++  const match = async (txn_id, voucher_id) => { try { await api.post(`${base}/match`, { txn_id, voucher_id }); load(); } catch (e) { toast.error(errMsg(e)); } };
++  const s = d?.summary;
++  return (
++    <div className="space-y-4" data-testid="bank-reconcile">
++      <div className="flex items-center gap-2 print:hidden"><StatementPicker bid={bid} sid={sid} setSid={setSid} />{d && <Button variant="outline" className="ml-auto" onClick={() => window.print()} data-testid="recon-print"><Printer className="h-4 w-4 mr-1" />Print report</Button>}</div>
++      {d && <>
++        <div className="hidden print:block"><h1 className="text-xl font-bold">Bank Reconciliation - {d.statement.bank_name} ({d.statement.bank_ledger_name})</h1><p>{dmy(d.statement.period_from)} to {dmy(d.statement.period_to)}</p></div>
++        <div className={`rounded-xl border p-4 font-semibold ${s.reconciled ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-200"}`} data-testid="recon-status">
++          {s.reconciled ? "Reconciled - statement and books agree." : "Not reconciled yet - see the differences below."}</div>
++        <div className="grid gap-3 grid-cols-2 lg:grid-cols-7">
++          <Card l="Closing as per statement" v={s.closing_statement != null ? inr(s.closing_statement) : "-"} t="recon-closing-stmt" />
++          <Card l="Closing as per books" v={inr(s.closing_books)} t="recon-closing-books" />
++          <Card l="Difference" v={s.difference != null ? inr(s.difference) : "-"} t="recon-difference" tone={Math.abs(s.difference || 0) > 0.009 ? "text-red-600" : "text-emerald-700"} />
++          <Card l="Opening difference" v={inr(s.opening_difference)} t="recon-opening-diff" tone={Math.abs(s.opening_difference) > 0.009 ? "text-amber-700" : ""} />
++          <Card l="In statement, not in books" v={`${s.unmatched_statement} · ${inr(s.missing_in_books)}`} t="recon-missing-books" />
++          <Card l="In books, not in statement" v={`${s.unmatched_books} · ${inr(s.missing_in_statement)}`} t="recon-missing-stmt" />
++          <Card l="Unexplained" v={s.unexplained != null ? inr(s.unexplained) : "-"} t="recon-unexplained" tone={Math.abs(s.unexplained || 0) > 0.009 ? "text-red-600" : ""} />
++        </div>
++        <Sec title={`Missing in books (${d.unmatched_statement.length})`} t="recon-unmatched-stmt"><table className="w-full text-sm"><tbody>
++          {d.unmatched_statement.map((t) => <tr key={t.id} className="border-t" data-testid={`recon-stmt-${t.seq}`}><td className="p-2 font-mono text-xs">{dmy(t.date)}</td><td className="p-2">{t.description}</td>
++            <td className="p-2 text-right num">{inr(signed(t))}</td><td className="p-2 text-xs capitalize">{t.status}</td>
++            <td className="p-2 print:hidden">{!ro && d.unmatched_books.length > 0 && <div className="flex gap-1"><select className="h-8 rounded border px-1 text-xs" value={pick[t.id] || ""} onChange={(e) => setPick({ ...pick, [t.id]: e.target.value })} data-testid={`recon-pick-${t.seq}`}>
++              <option value="">Match with a book entry...</option>{d.unmatched_books.map((v) => <option key={v.id} value={v.id}>{v.voucher_no} · {dmy(v.date)} · {inr(v.amount)}</option>)}</select>
++              <Button size="sm" variant="outline" className="h-8" disabled={!pick[t.id]} onClick={() => match(t.id, pick[t.id])} data-testid={`recon-match-${t.seq}`}>Match</Button></div>}</td></tr>)}
++          {!d.unmatched_statement.length && <tr><td className="p-4 text-slate-500">Every statement entry is in the books.</td></tr>}</tbody></table></Sec>
++        <Sec title={`Missing in statement (${d.unmatched_books.length})`} t="recon-unmatched-books"><table className="w-full text-sm"><tbody>
++          {d.unmatched_books.map((v) => <tr key={v.id} className="border-t"><td className="p-2 font-mono text-xs">{dmy(v.date)}</td><td className="p-2 font-mono text-xs">{v.voucher_no}</td><td className="p-2">{v.party || v.narration}</td><td className="p-2 text-right num">{inr(v.amount)}</td></tr>)}
++          {!d.unmatched_books.length && <tr><td className="p-4 text-slate-500">No book entries missing from the statement.</td></tr>}</tbody></table></Sec>
++        <Sec title={`Matched (${d.matched.length})`} t="recon-matched"><table className="w-full text-sm"><tbody>
++          {d.matched.map((m) => <tr key={m.txn.id} className="border-t"><td className="p-2 font-mono text-xs">{dmy(m.txn.date)}</td><td className="p-2">{m.txn.description}</td><td className="p-2 text-right num">{inr(signed(m.txn))}</td>
++            <td className="p-2 font-mono text-xs">{m.voucher_no}{m.manual && " (manual)"}</td>
++            <td className="p-2 print:hidden">{!ro && m.manual && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => match(m.txn.id, null)}>Unmatch</Button>}</td></tr>)}</tbody></table></Sec>
++        {(d.duplicates.length > 0 || d.book_duplicates.length > 0) && <Sec title="Possible duplicates" t="recon-duplicates"><ul className="p-4 text-sm space-y-1">
++          {d.duplicates.map((t) => <li key={t.id}>Statement #{t.seq} {dmy(t.date)} {t.description} {inr(signed(t))} - also in an earlier upload</li>)}
++          {d.book_duplicates.map((b) => <li key={b.voucher_no}>Books: {b.voucher_no} and {b.other} on {dmy(b.date)} for {inr(b.amount)}</li>)}</ul></Sec>}
++      </>}
++    </div>
++  );
++};
+diff --git a/frontend/src/components/ca/BankReview.jsx b/frontend/src/components/ca/BankReview.jsx
+new file mode 100644
+index 0000000..7cf6d05
+--- /dev/null
++++ b/frontend/src/components/ca/BankReview.jsx
+@@ -0,0 +1,124 @@
++import { useCallback, useEffect, useMemo, useState } from "react";
++import { toast } from "sonner";
++import { Check, Eye, Link2, Pencil, RotateCcw, X } from "lucide-react";
++import { api, errMsg } from "@/lib/api";
++import { dmy, inr } from "@/lib/format";
++import { Button } from "@/components/ui/button";
++import { SearchSelect } from "@/components/SearchSelect";
++import { StatementPicker } from "@/components/ca/BankUpload";
++import { TxnDialog } from "@/components/ca/TxnDialog";
++
++const amt = (n) => (n ? Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "");
++const Conf = ({ c }) => <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${c >= 0.9 ? "bg-emerald-100 text-emerald-800" : c >= 0.75 ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800"}`}>{Math.round(c * 100)}%</span>;
++const STAT = { pending: "bg-slate-100", posted: "bg-emerald-100 text-emerald-800", rejected: "bg-red-100 text-red-700" };
++const FILTERS = [["all", "All"], ["pending", "Pending"], ["low", "Needs a ledger"], ["dup", "Possible duplicates"], ["posted", "Posted"], ["rejected", "Rejected"]];
++
++export const useLedgers = (bid) => {
++  const [l, setL] = useState([]);
++  const load = useCallback(() => api.get(`/ca/clients/${bid}/bank/ledgers`).then((r) => setL(r.data)), [bid]);
++  useEffect(() => { load(); }, [load]);
++  return [l, load];
++};
++export const ledgerOptions = (ledgers) => ledgers.map((x) => ({ value: x.id, label: x.name, sub: x.group_name }));
++
++const Summary = ({ st }) => {
++  const v = st.validation;
++  return (
++    <div className="rounded-xl border bg-white p-4 text-sm grid gap-3 md:grid-cols-5" data-testid="statement-summary">
++      <div><div className="text-xs text-slate-500">Bank / layout</div><b>{st.bank_name}</b><div className="text-xs">{st.layout} · {st.method.toUpperCase()}</div></div>
++      <div><div className="text-xs text-slate-500">Opening</div><b className="num" data-testid="stmt-opening">{v.opening != null ? inr(v.opening) : "-"}</b></div>
++      <div><div className="text-xs text-slate-500">Deposits / withdrawals</div><b className="num">{inr(v.total_credit)}</b> / <b className="num">{inr(v.total_debit)}</b></div>
++      <div><div className="text-xs text-slate-500">Closing</div><b className="num" data-testid="stmt-closing">{v.closing != null ? inr(v.closing) : "-"}</b></div>
++      <div data-testid="stmt-validation">{v.ok ? <span className="font-semibold text-emerald-700">All balances check out</span> : <details><summary className="cursor-pointer font-semibold text-amber-700">{v.issues.length} balance issue(s)</summary>
++        <ul className="mt-1 list-disc pl-4 text-xs text-slate-600">{v.issues.map((i) => <li key={i}>{i}</li>)}</ul></details>}</div>
++    </div>
++  );
++};
++
++const Row = ({ t, sel, toggle, ledgers, ro, act, setLedger, edit }) => {
++  const s = t.suggestion;
++  const opts = ledgerOptions(ledgers);
++  const pending = t.status === "pending";
++  return (
++    <tr className={`border-t align-top ${t.duplicate_of ? "bg-red-50/50" : ""}`} data-testid={`txn-row-${t.seq}`}>
++      <td className="p-2">{pending && !ro && <input type="checkbox" checked={sel} onChange={() => toggle(t.id)} data-testid={`txn-select-${t.seq}`} />}</td>
++      <td className="p-2 font-mono text-xs whitespace-nowrap">{dmy(t.date)}</td>
++      <td className="p-2 max-w-[320px]"><div className="break-words">{t.description}</div>
++        <div className="text-[11px] text-slate-500">{[t.utr && `UTR ${t.utr}`, t.cheque && `Chq ${t.cheque}`, s.reason].filter(Boolean).join(" · ")}</div>
++        {t.duplicate_of && <div className="text-[11px] font-semibold text-red-600" data-testid={`txn-dup-${t.seq}`}>Possible duplicate of an earlier upload</div>}
++        {t.book_match_no && pending && <div className="text-[11px] font-semibold text-sky-700">Already in books? {t.book_match_no}</div>}
++        {t.splits?.length > 0 && <div className="text-[11px] text-violet-700">Split into {t.splits.length} lines</div>}</td>
++      <td className="p-2 text-right num text-red-700">{amt(t.debit)}</td><td className="p-2 text-right num text-emerald-700">{amt(t.credit)}</td>
++      <td className="p-2 text-right num text-slate-500 text-xs">{t.balance != null ? amt(t.balance) : ""}</td>
++      <td className="p-2 min-w-[220px]">{pending && !ro && !t.splits?.length ? <SearchSelect className="h-9" testid={`txn-ledger-${t.seq}`} value={s.ledger_id || ""} onChange={(v) => setLedger(t, v)}
++        placeholder={s.new_ledger ? `New: ${s.new_ledger.name}` : "Choose ledger"} options={opts} /> :
++        <span className="text-sm" data-testid={`txn-posted-ledgers-${t.seq}`}>{t.posted_ledgers?.length ? t.posted_ledgers.map((x) => x.name).join(", ") : t.splits?.length ? `Split: ${t.splits.map((x) => ledgers.find((l) => l.id === x.ledger_id)?.name || x.new_ledger?.name).join(", ")}` : ledgers.find((x) => x.id === s.ledger_id)?.name || (s.new_ledger ? `New: ${s.new_ledger.name}` : "-")}</span>}
++        {s.new_ledger && !s.ledger_id && pending && <div className="text-[11px] text-amber-700 mt-0.5">New ledger "{s.new_ledger.name}" will be created on approval</div>}
++        {s.match && <div className="text-[11px] text-emerald-700 mt-0.5">Settles {s.match.number}</div>}</td>
++      <td className="p-2">{pending ? <Conf c={s.confidence} /> : <span className="text-xs text-slate-400">-</span>}</td>
++      <td className="p-2"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${STAT[t.status]}`} data-testid={`txn-status-${t.seq}`}>{t.status}</span>
++        {t.voucher_no && <div className="text-[11px] font-mono text-slate-500">{t.voucher_no}</div>}</td>
++      <td className="p-2 whitespace-nowrap">{ro ? <Button size="icon" variant="outline" className="h-8 w-8" title="View details" onClick={() => edit(t)} data-testid={`txn-view-${t.seq}`}><Eye className="h-4 w-4" /></Button> : <div className="flex gap-1">
++        {pending && <Button size="icon" className="h-8 w-8" title="Approve & post" onClick={() => act(t, "approve")} data-testid={`txn-approve-${t.seq}`}><Check className="h-4 w-4" /></Button>}
++        {pending && t.book_match_voucher_id && <Button size="icon" variant="outline" className="h-8 w-8" title={`Link to ${t.book_match_no} (no new entry)`} onClick={() => act(t, "link")} data-testid={`txn-link-${t.seq}`}><Link2 className="h-4 w-4" /></Button>}
++        <Button size="icon" variant="outline" className="h-8 w-8" title="Edit / split / notes / history" onClick={() => edit(t)} data-testid={`txn-edit-${t.seq}`}><Pencil className="h-4 w-4" /></Button>
++        {pending && <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600" title="Reject" onClick={() => act(t, "reject")} data-testid={`txn-reject-${t.seq}`}><X className="h-4 w-4" /></Button>}
++        {t.status !== "pending" && <Button size="icon" variant="ghost" className="h-8 w-8" title={t.status === "posted" ? "Reverse posting" : "Restore to pending"} onClick={() => act(t, "reverse")} data-testid={`txn-reverse-${t.seq}`}><RotateCcw className="h-4 w-4" /></Button>}
++      </div>}</td>
++    </tr>
++  );
++};
++
++export const BankReview = ({ bid, ro, sid, setSid, onChange }) => {
++  const [st, setSt] = useState(null);
++  const [ledgers, loadLedgers] = useLedgers(bid);
++  const [sel, setSel] = useState([]);
++  const [flt, setFlt] = useState("all");
++  const [editing, setEditing] = useState(null);
++  const base = `/ca/clients/${bid}/bank`;
++  const load = useCallback(() => sid && api.get(`${base}/statements/${sid}`).then((r) => setSt(r.data)).catch((e) => toast.error(errMsg(e))), [base, sid]);
++  useEffect(() => { setSt(null); setSel([]); load(); }, [load]);
++  const after = () => { load(); loadLedgers(); onChange(); };
++  const act = async (t, kind) => {
++    try {
++      if (kind === "approve" || kind === "link") await api.post(`${base}/txns/${t.id}/approve${kind === "link" ? "?link=true" : ""}`);
++      else { const reason = window.prompt(kind === "reject" ? "Why reject this entry?" : "Reason for reversing (kept in the audit trail)"); if (!reason) return; await api.post(`${base}/txns/${t.id}/${kind}`, { reason }); }
++      after();
++    } catch (e) { toast.error(errMsg(e)); }
++  };
++  const setLedger = async (t, v) => { try { await api.put(`${base}/txns/${t.id}`, { ledger_id: v, reason: "Ledger chosen" }); load(); } catch (e) { toast.error(errMsg(e)); } };
++  const bulk = async () => {
++    try {
++      const { data } = await api.post(`${base}/approve`, { ids: sel });
++      toast.success(`${data.posted} posted${data.skipped.length ? `, ${data.skipped.length} need review` : ""}`);
++      if (data.skipped.length) toast.message(data.skipped.slice(0, 4).map((s) => `#${s.seq}: ${s.reason}`).join("\n"));
++      setSel([]); after();
++    } catch (e) { toast.error(errMsg(e)); }
++  };
++  const rows = useMemo(() => (st?.txns || []).filter((t) => flt === "all" || (flt === "low" ? t.status === "pending" && t.suggestion.confidence < 0.75 && !t.confirmed : flt === "dup" ? t.duplicate_of : t.status === flt)), [st, flt]);
++  const pend = rows.filter((t) => t.status === "pending").map((t) => t.id);
++  return (
++    <div className="space-y-4" data-testid="bank-review">
++      <StatementPicker bid={bid} sid={sid} setSid={setSid} />
++      {!sid && <p className="text-slate-500 text-sm">Upload a statement first.</p>}
++      {st && <>
++        <Summary st={st} />
++        <div className="flex flex-wrap items-center gap-2">
++          {FILTERS.map(([k, l]) => <button key={k} onClick={() => setFlt(k)} data-testid={`txn-filter-${k}`} className={`rounded-full border px-3 py-1 text-sm ${flt === k ? "bg-slate-900 text-white" : "bg-white"}`}>{l}</button>)}
++          {!ro && <Button className="ml-auto" disabled={!sel.length} onClick={bulk} data-testid="txn-approve-selected"><Check className="h-4 w-4 mr-1" />Approve selected ({sel.length})</Button>}
++        </div>
++        <p className="text-xs text-slate-500">Nothing is posted until you approve. Suggestions under 75% and possible duplicates must be checked (choose/confirm the ledger) before they can be approved.</p>
++        <div className="rounded-xl border bg-white overflow-x-auto">
++          <table className="w-full text-sm min-w-[1200px]" data-testid="txn-table"><thead className="bg-slate-50 text-left text-xs uppercase text-slate-500"><tr>
++            <th className="p-2">{!ro && <input type="checkbox" checked={pend.length > 0 && pend.every((i) => sel.includes(i))} onChange={(e) => setSel(e.target.checked ? pend : [])} data-testid="txn-select-all" />}</th>
++            <th className="p-2">Date</th><th className="p-2">Description</th><th className="p-2 text-right">Withdrawal</th><th className="p-2 text-right">Deposit</th><th className="p-2 text-right">Balance</th>
++            <th className="p-2">Ledger</th><th className="p-2">Confidence</th><th className="p-2">Status</th><th className="p-2" /></tr></thead>
++            <tbody>{rows.map((t) => <Row key={t.id} t={t} sel={sel.includes(t.id)} toggle={(id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))}
++              ledgers={ledgers} ro={ro} act={act} setLedger={setLedger} edit={setEditing} />)}
++              {!rows.length && <tr><td colSpan={10} className="p-6 text-center text-slate-500">No entries in this view.</td></tr>}</tbody></table>
++        </div>
++      </>}
++      <TxnDialog bid={bid} t={editing} ledgers={ledgers} ro={ro} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); after(); }} />
++    </div>
++  );
++};
+diff --git a/frontend/src/components/ca/BankUpload.jsx b/frontend/src/components/ca/BankUpload.jsx
+new file mode 100644
+index 0000000..3069b56
+--- /dev/null
++++ b/frontend/src/components/ca/BankUpload.jsx
+@@ -0,0 +1,81 @@
++import { useCallback, useEffect, useState } from "react";
++import { toast } from "sonner";
++import { Upload, Trash2 } from "lucide-react";
++import { api, errMsg } from "@/lib/api";
++import { dmy } from "@/lib/format";
++import { Button } from "@/components/ui/button";
++import { Label } from "@/components/ui/label";
++import { SearchSelect } from "@/components/SearchSelect";
++
++export const useStatements = (bid) => {
++  const [rows, setRows] = useState(null);
++  const load = useCallback(() => api.get(`/ca/clients/${bid}/bank/statements`).then((r) => setRows(r.data)).catch((e) => toast.error(errMsg(e))), [bid]);
++  useEffect(() => { load(); }, [load]);
++  return [rows, load];
++};
++
++export const StatementPicker = ({ bid, sid, setSid }) => {
++  const [rows] = useStatements(bid);
++  useEffect(() => { if (!sid && rows?.length) setSid(rows[0].id); }, [rows, sid, setSid]);
++  return <div className="max-w-xl"><SearchSelect testid="statement-picker" value={sid || ""} onChange={setSid} placeholder="Choose an uploaded statement"
++    options={(rows || []).map((r) => ({ value: r.id, label: `${r.bank_name} · ${dmy(r.period_from)} to ${dmy(r.period_to)}`, sub: `${r.file_name} · ${r.count} entries` }))} /></div>;
++};
++
++export const BankUpload = ({ bid, ro, bankLedgers, onPick, onChange }) => {
++  const [banks, setBanks] = useState([]);
++  const [bank, setBank] = useState("");
++  const [led, setLed] = useState("");
++  const [file, setFile] = useState(null);
++  const [busy, setBusy] = useState(false);
++  const [rows, load] = useStatements(bid);
++  useEffect(() => { api.get("/ca/banks").then((r) => setBanks(r.data)); }, []);
++  const upload = async () => {
++    const fd = new FormData();
++    fd.append("file", file); fd.append("bank_key", bank); fd.append("bank_ledger_id", led);
++    setBusy(true);
++    try {
++      const { data } = await api.post(`/ca/clients/${bid}/bank/statements`, fd, { timeout: 180000 });
++      toast.success(`${data.count} entries read (${data.layout}, ${data.method === "ocr" ? "OCR" : data.method})`);
++      setFile(null); load(); onChange(); onPick(data.id, "review");
++    } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
++  };
++  const del = async (r) => {
++    if (!window.confirm(`Delete statement ${r.file_name}? Pending entries will be removed.`)) return;
++    try { await api.delete(`/ca/clients/${bid}/bank/statements/${r.id}`); load(); onChange(); } catch (e) { toast.error(errMsg(e)); }
++  };
++  return (
++    <div className="space-y-6">
++      {!ro && <div className="rounded-2xl border bg-white p-5 space-y-4" data-testid="bank-upload-card">
++        <div><h2 className="font-heading text-lg font-bold">Upload a bank statement</h2><p className="text-sm text-slate-500">Select the bank first, so its statement layout is used. PDF, scanned PDF, Excel, CSV, JPG or PNG. Scans are read with free OCR.</p></div>
++        <div className="grid gap-4 md:grid-cols-3">
++          <div className="space-y-1.5"><Label>1. Bank</Label><SearchSelect testid="bank-picker" value={bank} onChange={setBank} placeholder="Select bank" options={banks.map((b) => ({ value: b.key, label: b.name }))} /></div>
++          <div className="space-y-1.5"><Label>2. Bank ledger in client books</Label><SearchSelect testid="bank-ledger-picker" value={led} onChange={setLed} placeholder="Create / find automatically"
++            options={[{ value: "", label: "Create / find automatically" }, ...bankLedgers.map((b) => ({ value: b.id, label: b.name }))]} /></div>
++          <div className="space-y-1.5"><Label>3. Statement file</Label>
++            <label className={`flex h-10 cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 text-sm ${bank ? "bg-white hover:border-emerald-500" : "bg-slate-50 text-slate-400 pointer-events-none"}`} data-testid="bank-file-label">
++              <Upload className="h-4 w-4" /><span className="truncate">{file ? file.name : bank ? "Choose file..." : "Select the bank first"}</span>
++              <input type="file" className="hidden" accept=".pdf,.xlsx,.xls,.csv,.jpg,.jpeg,.png" disabled={!bank} onChange={(e) => setFile(e.target.files[0] || null)} data-testid="bank-file-input" /></label></div>
++        </div>
++        <Button onClick={upload} disabled={!bank || !file || busy} data-testid="bank-upload-button"><Upload className="h-4 w-4 mr-1" />{busy ? "Reading statement..." : "Upload & read"}</Button>
++      </div>}
++      <div className="rounded-2xl border bg-white overflow-x-auto" data-testid="statements-table">
++        <table className="w-full text-sm min-w-[900px]"><thead className="bg-slate-50 text-left"><tr>{["Bank", "File", "Read as", "Period", "Entries", "Checks", "Pending / posted / rejected", ""].map((h) => <th key={h} className="p-3">{h}</th>)}</tr></thead>
++          <tbody>
++            {rows && !rows.length && <tr><td colSpan={8} className="p-6 text-center text-slate-500" data-testid="statements-empty">No statements uploaded for this client yet.</td></tr>}
++            {(rows || []).map((r) => <tr key={r.id} className="border-t" data-testid={`statement-row-${r.id}`}>
++              <td className="p-3 font-semibold">{r.bank_name}<div className="text-xs font-normal text-slate-500">{r.bank_ledger_name}{r.account_no && ` · ${r.account_no}`}</div></td>
++              <td className="p-3 max-w-[200px] truncate">{r.file_name}</td>
++              <td className="p-3 text-xs">{r.layout}<div className="uppercase text-slate-500">{r.method}</div></td>
++              <td className="p-3 font-mono text-xs">{dmy(r.period_from)} - {dmy(r.period_to)}</td><td className="p-3">{r.count}</td>
++              <td className="p-3">{r.validation.ok ? <span className="text-emerald-700 font-semibold">Balances OK</span> : <span className="text-amber-700 font-semibold">{r.validation.issues.length} issue(s)</span>}
++                {r.duplicates > 0 && <div className="text-xs text-red-600">{r.duplicates} possible duplicate(s)</div>}</td>
++              <td className="p-3 font-mono">{r.by_status.pending} / {r.by_status.posted} / {r.by_status.rejected}</td>
++              <td className="p-3 whitespace-nowrap space-x-1"><Button size="sm" onClick={() => onPick(r.id, "review")} data-testid={`statement-review-${r.id}`}>Review</Button>
++                <Button size="sm" variant="outline" onClick={() => onPick(r.id, "recon")} data-testid={`statement-recon-${r.id}`}>Reconcile</Button>
++                {!ro && <Button size="sm" variant="ghost" className="text-red-600" onClick={() => del(r)} data-testid={`statement-delete-${r.id}`}><Trash2 className="h-4 w-4" /></Button>}</td>
++            </tr>)}
++          </tbody></table>
++      </div>
++    </div>
++  );
++};
+diff --git a/frontend/src/components/ca/ClientLedgers.jsx b/frontend/src/components/ca/ClientLedgers.jsx
+new file mode 100644
+index 0000000..4831755
+--- /dev/null
++++ b/frontend/src/components/ca/ClientLedgers.jsx
+@@ -0,0 +1,33 @@
++import { useCallback, useEffect, useState } from "react";
++import { toast } from "sonner";
++import { Trash2 } from "lucide-react";
++import { api, errMsg } from "@/lib/api";
++import { Button } from "@/components/ui/button";
++import { useLedgers } from "@/components/ca/BankReview";
++
++export const ClientLedgers = ({ bid, ro }) => {
++  const [ledgers] = useLedgers(bid);
++  const [maps, setMaps] = useState(null);
++  const load = useCallback(() => api.get(`/ca/clients/${bid}/bank/mappings`).then((r) => setMaps(r.data)), [bid]);
++  useEffect(() => { load(); }, [load]);
++  const del = async (m) => { try { await api.delete(`/ca/clients/${bid}/bank/mappings`, { params: { pattern: m.pattern } }); load(); } catch (e) { toast.error(errMsg(e)); } };
++  const auto = ledgers.filter((l) => l.auto);
++  if (!maps) return <div className="text-slate-500 text-sm" data-testid="ledgers-loading">Loading ledgers...</div>;
++  return (
++    <div className="grid gap-4 lg:grid-cols-2">
++      <section className="rounded-xl border bg-white" data-testid="auto-ledgers">
++        <h3 className="border-b px-4 py-3 font-semibold">Ledgers created from bank statements ({auto.length})</h3>
++        <ul className="divide-y text-sm">{auto.map((l) => <li key={l.id} className="px-4 py-2 flex" data-testid={`auto-ledger-${l.id}`}><span className="font-medium">{l.name}</span><span className="ml-auto text-slate-500">{l.group_name}</span></li>)}
++          {!auto.length && <li className="px-4 py-4 text-slate-500">None yet. New parties are created only when you approve an entry.</li>}</ul>
++        <p className="px-4 py-2 text-xs text-slate-500 border-t">All {ledgers.length} client ledgers can be renamed or regrouped from the client's Ledgers page.</p>
++      </section>
++      <section className="rounded-xl border bg-white" data-testid="bank-rules">
++        <h3 className="border-b px-4 py-3 font-semibold">Remembered choices ({maps.length})</h3>
++        <ul className="divide-y text-sm">{maps.map((m) => <li key={m.pattern} className="px-4 py-2 flex items-center gap-2" data-testid={`bank-rule-${m.pattern}`}>
++          <span className="font-mono text-xs">{m.pattern}</span><span className="text-slate-400">→</span><span className="font-medium">{m.ledger_name}</span><span className="text-xs text-slate-400">used {m.count}x</span>
++          {!ro && <Button size="icon" variant="ghost" className="ml-auto h-7 w-7 text-red-600" onClick={() => del(m)} data-testid={`bank-rule-delete-${m.pattern}`}><Trash2 className="h-4 w-4" /></Button>}</li>)}
++          {!maps.length && <li className="px-4 py-4 text-slate-500">After you approve entries, the ledger you chose is remembered for similar descriptions.</li>}</ul>
++      </section>
++    </div>
++  );
++};
+diff --git a/frontend/src/components/ca/TxnDialog.jsx b/frontend/src/components/ca/TxnDialog.jsx
+new file mode 100644
+index 0000000..4ddb6d5
+--- /dev/null
++++ b/frontend/src/components/ca/TxnDialog.jsx
+@@ -0,0 +1,85 @@
++import { useEffect, useState } from "react";
++import { toast } from "sonner";
++import { Paperclip, Plus, Trash2 } from "lucide-react";
++import { api, errMsg } from "@/lib/api";
++import { Button } from "@/components/ui/button";
++import { Input } from "@/components/ui/input";
++import { Label } from "@/components/ui/label";
++import { Textarea } from "@/components/ui/textarea";
++import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
++import { DateInput } from "@/components/DateInput";
++import { SearchSelect } from "@/components/SearchSelect";
++
++const GROUPS = [["sundry_debtors", "Sundry Debtors (Customers)"], ["sundry_creditors", "Sundry Creditors (Suppliers)"], ["indirect_expense", "Indirect Expenses"], ["direct_expense", "Direct Expenses"],
++  ["indirect_income", "Indirect Income"], ["duties_taxes", "Duties & Taxes"], ["loans", "Loans"], ["capital", "Capital"], ["current_liabilities", "Current Liabilities"], ["current_assets", "Current Assets"], ["fixed_assets", "Fixed Assets"], ["cash", "Cash"], ["bank", "Bank"]];
++
++const LedgerPick = ({ line, set, ledgers, i }) => (
++  <div className="grid grid-cols-12 gap-2 items-center">
++    <div className="col-span-5">{line.new_ledger ? <Input className="h-9" value={line.new_ledger.name} onChange={(e) => set({ ...line, new_ledger: { ...line.new_ledger, name: e.target.value } })} data-testid={`split-newname-${i}`} />
++      : <SearchSelect className="h-9" testid={`split-ledger-${i}`} value={line.ledger_id || ""} onChange={(v) => set({ ...line, ledger_id: v })} placeholder="Choose ledger" options={ledgers.map((x) => ({ value: x.id, label: x.name, sub: x.group_name }))} />}</div>
++    <div className="col-span-3">{line.new_ledger ? <select className="h-9 w-full rounded-md border px-2 text-sm bg-white" value={line.new_ledger.group} onChange={(e) => set({ ...line, new_ledger: { ...line.new_ledger, group: e.target.value } })} data-testid={`split-newgroup-${i}`}>
++      {GROUPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
++      : <button type="button" className="text-xs text-primary underline" onClick={() => set({ ...line, ledger_id: null, new_ledger: { name: "", group: "sundry_creditors" } })} data-testid={`split-new-${i}`}>+ new ledger</button>}</div>
++    <div className="col-span-3"><Input className="h-9 num" type="number" value={line.amount} onChange={(e) => set({ ...line, amount: e.target.value })} data-testid={`split-amount-${i}`} /></div>
++    <div className="col-span-1">{set.remove && <Button size="icon" variant="ghost" className="h-8 w-8" onClick={set.remove}><Trash2 className="h-4 w-4" /></Button>}</div>
++  </div>
++);
++
++export const TxnDialog = ({ bid, t, ledgers, ro, onClose, onSaved }) => {
++  const [f, setF] = useState(null);
++  const [docs, setDocs] = useState([]);
++  useEffect(() => {
++    setDocs(t?.docs || []);
++    if (!t) return setF(null);
++    const s = t.suggestion;
++    setF({ date: t.date, description: t.description, debit: t.debit, credit: t.credit, notes: t.notes || "", reason: "",
++      lines: t.splits?.length ? t.splits : [{ ledger_id: s.ledger_id, new_ledger: s.ledger_id ? null : s.new_ledger, amount: t.credit || t.debit }] });
++  }, [t]);
++  if (!t || !f) return null;
++  const pending = t.status === "pending";
++  const total = Number(f.credit || 0) || Number(f.debit || 0);
++  const sum = f.lines.reduce((a, l) => a + Number(l.amount || 0), 0);
++  const setLine = (i) => Object.assign((v) => setF({ ...f, lines: f.lines.map((x, j) => (j === i ? v : x)) }), f.lines.length > 1 ? { remove: () => setF({ ...f, lines: f.lines.filter((_, j) => j !== i) }) } : {});
++  const save = async () => {
++    const one = f.lines.length === 1;
++    const body = { date: f.date, description: f.description, debit: Number(f.debit || 0), credit: Number(f.credit || 0), notes: f.notes, reason: f.reason || "Edited in review",
++      splits: one ? [] : f.lines.map((l) => ({ ...l, amount: Number(l.amount || 0) })) };
++    if (one) Object.assign(body, f.lines[0].new_ledger ? { new_ledger: f.lines[0].new_ledger, ledger_id: null } : { ledger_id: f.lines[0].ledger_id });
++    try { await api.put(`/ca/clients/${bid}/bank/txns/${t.id}`, body); toast.success("Saved - ready to approve"); onSaved(); } catch (e) { toast.error(errMsg(e)); }
++  };
++  const attach = async (file) => {
++    const fd = new FormData(); fd.append("file", file);
++    try { const { data } = await api.post(`/ca/clients/${bid}/bank/txns/${t.id}/docs`, fd); setDocs((d) => [...d, data]); toast.success("Document attached"); } catch (e) { toast.error(errMsg(e)); }
++  };
++  return (
++    <Dialog open onOpenChange={(o) => !o && onClose()}>
++      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" data-testid="txn-dialog">
++        <DialogHeader><DialogTitle>Entry #{t.seq} {pending ? "- review" : `- ${t.status}`}</DialogTitle></DialogHeader>
++        <div className="grid grid-cols-4 gap-3">
++          <div className="space-y-1"><Label className="text-xs">Date</Label><div className={!pending || ro ? "pointer-events-none opacity-60" : ""}><DateInput value={f.date} onChange={(v) => setF({ ...f, date: v })} testid="txn-date-input" /></div></div>
++          <div className="space-y-1 col-span-3"><Label className="text-xs">Description</Label><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} disabled={!pending || ro} data-testid="txn-desc-input" /></div>
++          <div className="space-y-1"><Label className="text-xs">Withdrawal</Label><Input type="number" value={f.debit || ""} onChange={(e) => setF({ ...f, debit: e.target.value, credit: e.target.value ? 0 : f.credit })} disabled={!pending || ro} data-testid="txn-debit-input" /></div>
++          <div className="space-y-1"><Label className="text-xs">Deposit</Label><Input type="number" value={f.credit || ""} onChange={(e) => setF({ ...f, credit: e.target.value, debit: e.target.value ? 0 : f.debit })} disabled={!pending || ro} data-testid="txn-credit-input" /></div>
++          <div className="col-span-2 text-xs text-slate-500 self-end pb-2">Original from statement: {t.original?.debit ? `withdrawal ${t.original.debit}` : `deposit ${t.original?.credit}`} on {t.original?.date}</div>
++        </div>
++        {pending && !ro && <div className="space-y-2 rounded-lg border p-3" data-testid="txn-splits">
++          <div className="flex items-center"><Label>Post to ledger(s)</Label><span className={`ml-auto text-xs ${Math.abs(sum - total) < 0.01 ? "text-emerald-700" : "text-red-600"}`} data-testid="split-total">{sum.toFixed(2)} of {total.toFixed(2)}</span></div>
++          {f.lines.map((l, i) => <LedgerPick key={i} i={i} line={l} set={setLine(i)} ledgers={ledgers} />)}
++          <Button size="sm" variant="outline" onClick={() => setF({ ...f, lines: [...f.lines, { ledger_id: null, new_ledger: null, amount: Math.max(0, total - sum).toFixed(2) }] })} data-testid="split-add"><Plus className="h-4 w-4 mr-1" />Split across another ledger</Button>
++        </div>}
++        {!pending && t.posted_ledgers?.length > 0 && <div className="rounded-lg border bg-slate-50 p-3 text-sm" data-testid="txn-posted-detail">
++          <div className="text-xs font-semibold uppercase text-slate-500 mb-1">{t.post_mode === "linked" ? "Linked to book entry" : "Posted to"} {t.voucher_no}</div>
++          {t.posted_ledgers.map((x) => <div key={x.ledger_id} className="flex"><span>{x.name}</span><span className="ml-auto num">{Number(x.amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>)}</div>}
++        <div className="space-y-1"><Label className="text-xs">Notes</Label><Textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} disabled={!pending || ro} data-testid="txn-notes-input" /></div>
++        {pending && !ro && <div className="space-y-1"><Label className="text-xs">Reason for change (audit trail)</Label><Input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} data-testid="txn-reason-input" /></div>}
++        <div className="flex flex-wrap items-center gap-2 text-sm">{docs.map((d) => <button key={d.id} type="button" className="rounded border px-2 py-0.5 text-xs hover:bg-slate-50" data-testid={`txn-doc-${d.id}`}
++            onClick={async () => { try { const r = await api.get(`/ca/clients/${bid}/bank/txns/${t.id}/docs/${d.id}`, { responseType: "blob" }); window.open(URL.createObjectURL(r.data), "_blank"); } catch (e) { toast.error(errMsg(e)); } }}>
++            <Paperclip className="inline h-3 w-3" /> {d.name}</button>)}
++          {!ro && <label className="cursor-pointer text-xs text-primary underline" data-testid="txn-doc-label">Attach document<input type="file" className="hidden" onChange={(e) => e.target.files[0] && attach(e.target.files[0])} data-testid="txn-doc-input" /></label>}</div>
++        {t.history?.length > 0 && <details className="text-xs" data-testid="txn-history"><summary className="cursor-pointer font-semibold">History ({t.history.length})</summary>
++          <ul className="mt-1 space-y-0.5">{t.history.map((h, i) => <li key={i}>{h.at?.slice(0, 16).replace("T", " ")} · {h.by} · {h.action}{h.reason ? ` - ${h.reason}` : ""}{h.voucher_no ? ` (${h.voucher_no})` : ""}</li>)}</ul></details>}
++        <DialogFooter><Button variant="outline" onClick={onClose}>Close</Button>{pending && !ro && <Button onClick={save} disabled={Math.abs(sum - total) > 0.009} data-testid="txn-save-button">Save</Button>}</DialogFooter>
++      </DialogContent>
++    </Dialog>
++  );
++};
+diff --git a/frontend/src/components/erp/InvoiceSide.jsx b/frontend/src/components/erp/InvoiceSide.jsx
+index 3373a88..53bcb74 100644
+--- a/frontend/src/components/erp/InvoiceSide.jsx
++++ b/frontend/src/components/erp/InvoiceSide.jsx
+@@ -72,7 +72,7 @@ export const InvoiceSide = ({ doc, reload }) => {
+         <div><div className="text-xs uppercase text-slate-500">Credit / debit notes</div><div className="font-mono">−{amt(doc.credit_total || 0)} / +{amt(doc.debit_total || 0)}</div></div>
+         <div><div className="text-xs uppercase text-slate-500">Balance</div><div className="font-mono font-bold text-red-700" data-testid="invoice-balance">₹{amt(doc.balance)}</div></div>
+       </div>
+-      <div className="text-xs text-slate-500">Posted in Easy Books as <b>{doc.voucher_no}</b> (sales voucher).</div>
++      <div className="text-xs text-slate-500">Posted in EASYTALLY BOOKS as <b>{doc.voucher_no}</b> (sales voucher).</div>
+       {perm("finalize") && <div className="flex flex-wrap gap-2">
+         <Button size="sm" disabled={doc.balance <= 0} onClick={() => setPay(true)} data-testid="invoice-add-payment">Record payment</Button>
+         <Button size="sm" variant="outline" disabled={doc.balance <= 0} onClick={() => setNote("credit")} data-testid="invoice-credit-note">Credit note</Button>
+diff --git a/frontend/src/context/AppContext.jsx b/frontend/src/context/AppContext.jsx
+index 7c04a47..ee0822d 100644
+--- a/frontend/src/context/AppContext.jsx
++++ b/frontend/src/context/AppContext.jsx
+@@ -11,6 +11,7 @@ export function AppProvider({ children }) {
+   const [fy, setFyState] = useState(null);
+   const [settings, setSettings] = useState(null);
+   const [biz, setBiz] = useState(null);
++  const [locked, setLocked] = useState(false);
+   const loadBiz = useCallback(() => api.get("/billing/status").then((r) => setBiz(r.data)), []);
+ 
+   const loadMeta = useCallback(async (me) => {
+@@ -21,25 +22,31 @@ export function AppProvider({ children }) {
+     setFyState(f.data.find((x) => x.id === want) || f.data.find((x) => x.is_active) || f.data[0] || null);
+   }, [loadBiz]);
+ 
++  const openOffline = useCallback(async (password) => {
++    const r = await api.post("/offline/session", password ? { password } : {});
++    let u = r.data.user, tok = r.data.token;
++    const want = sessionStorage.getItem("eb_biz") || localStorage.getItem("eb_biz");
++    if (want && want !== u.business_id) {
++      try { const s = (await api.post("/ca/switch", { business_id: want }, { headers: { Authorization: `Bearer ${tok}` } })).data; tok = s.token; u = s.user; } catch { sessionStorage.removeItem("eb_biz"); }
++    }
++    sessionStorage.setItem("eb_token", tok);
++    await loadMeta(u);
++    setLocked(false);
++    setUser(u);
++  }, [loadMeta]);
++
+   useEffect(() => {
+     if (OFFLINE) {
+-      const start = (n) => api.post("/offline/session").then(async (r) => {
+-        let u = r.data.user, tok = r.data.token;
+-        const want = sessionStorage.getItem("eb_biz") || localStorage.getItem("eb_biz");
+-        if (want && want !== u.business_id) {
+-          try { const s = (await api.post("/ca/switch", { business_id: want }, { headers: { Authorization: `Bearer ${tok}` } })).data; tok = s.token; u = s.user; } catch { sessionStorage.removeItem("eb_biz"); }
+-        }
+-        sessionStorage.setItem("eb_token", tok);
+-        await loadMeta(u);
+-        setUser(u);
+-      })
+-        .catch(() => (n < 10 ? setTimeout(() => start(n + 1), 1500) : setUser(false)));
++      const start = (n) => openOffline().catch((e) => {
++        if ([403, 429].includes(e?.response?.status)) { setLocked(true); setUser(false); return; }
++        if (n < 10) setTimeout(() => start(n + 1), 1500); else setUser(false);
++      });
+       start(0);
+       return;
+     }
+     if (!getToken()) return setUser(false);
+     api.get("/auth/me").then((r) => { setUser(r.data); return loadMeta(r.data); }).catch(() => { clearToken(); setUser(false); });
+-  }, [loadMeta]);
++  }, [loadMeta, openOffline]);
+ 
+   useEffect(() => {
+     const h = (e) => { if (e.key === "eb_token" && !e.newValue && !OFFLINE) { sessionStorage.removeItem("eb_token"); setUser(false); } };
+@@ -93,7 +100,7 @@ export function AppProvider({ children }) {
+   const isAdmin = user && user.role === "admin";
+ 
+   return (
+-    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, biz, loadBiz, expired, fys, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, canWrite, isAdmin }}>
++    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, biz, loadBiz, expired, fys, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, canWrite, isAdmin, locked, unlock: openOffline }}>
+       {children}
+     </AppCtx.Provider>
+   );
+diff --git a/frontend/src/lib/export.js b/frontend/src/lib/export.js
+index 018cdf8..45cc680 100644
+--- a/frontend/src/lib/export.js
++++ b/frontend/src/lib/export.js
+@@ -27,7 +27,7 @@ export function exportPdf(title, subtitle, sections, company) {
+   const wide = sections.some((s) => s.columns.length > 6);
+   const doc = new jsPDF({ orientation: wide ? "landscape" : "portrait", unit: "pt", format: "a4" });
+   doc.setFontSize(14);
+-  doc.text(company || "Easy Books", 40, 40);
++  doc.text(company || "EASYTALLY BOOKS", 40, 40);
+   doc.setFontSize(11);
+   doc.text(`${title}  |  ${subtitle}  (Amounts in Rs.)`, 40, 58);
+   let y = 72;
+diff --git a/frontend/src/pages/Activate.jsx b/frontend/src/pages/Activate.jsx
+index 8ce4ddf..df5cbd8 100644
+--- a/frontend/src/pages/Activate.jsx
++++ b/frontend/src/pages/Activate.jsx
+@@ -24,7 +24,7 @@ export default function Activate() {
+     <PublicShell>
+       <div className="max-w-2xl mx-auto px-5 py-14 space-y-8" data-testid="activate-page">
+         <div><h1 className="font-heading text-4xl font-extrabold tracking-tight flex items-center gap-3"><MonitorCheck className="h-9 w-9 text-primary" /> Activate offline licence</h1>
+-          <p className="text-slate-500 mt-3">For PCs without internet. Each licence key works on one computer only. Open Easy Books → Licence on that PC and copy its Machine ID.</p></div>
++          <p className="text-slate-500 mt-3">For PCs without internet. Each licence key works on one computer only. Open EASYTALLY BOOKS → Licence on that PC and copy its Machine ID.</p></div>
+         <form onSubmit={submit} className="rounded-xl border bg-white p-6 grid gap-4" data-testid="activate-form">
+           <div className="space-y-1"><Label>Licence key</Label><Input required className="h-11 font-mono uppercase" placeholder="EB-XXXX-XXXX-XXXX-XXXX" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value.toUpperCase() })} data-testid="activate-key-input" /></div>
+           <div className="space-y-1"><Label>Machine ID</Label><Input required pattern="[0-9A-Fa-f]{4}(-[0-9A-Fa-f]{4}){3}" title="Machine ID looks like 1A2B-3C4D-5E6F-7A8B (from the Licence screen)" className="h-11 font-mono uppercase" placeholder="XXXX-XXXX-XXXX-XXXX" value={f.machine_id} onChange={(e) => setF({ ...f, machine_id: e.target.value.toUpperCase() })} data-testid="activate-machine-input" /></div>
+diff --git a/frontend/src/pages/Buy.jsx b/frontend/src/pages/Buy.jsx
+index cf3db17..07bd186 100644
+--- a/frontend/src/pages/Buy.jsx
++++ b/frontend/src/pages/Buy.jsx
+@@ -26,7 +26,7 @@ const OfflineForm = ({ plan, enabled, onDone }) => {
+       if (!(await loadRazorpay())) throw new Error("Could not load Razorpay checkout");
+       const { data: o } = await axios.post(`${API}/shop/order`, { ...f, plan: plan.key });
+       new window.Razorpay({
+-        key: o.key_id, amount: o.amount, currency: "INR", order_id: o.order_id, name: "Easy Books by Hannusoft",
++        key: o.key_id, amount: o.amount, currency: "INR", order_id: o.order_id, name: "EASYTALLY BOOKS by Hannusoft",
+         description: plan.name, prefill: { name: f.name, email: f.email, contact: f.phone }, theme: { color: "#1E3A8A" },
+         handler: async (res) => { try { onDone((await axios.post(`${API}/shop/verify`, res)).data); } catch (er) { toast.error(errMsg(er)); } },
+         modal: { ondismiss: () => setBusy(false) },
+@@ -71,7 +71,7 @@ export default function Buy() {
+   return (
+     <PublicShell>
+       <div className="max-w-6xl mx-auto px-5 py-14 space-y-12" data-testid="buy-page">
+-        <div><h1 className="font-heading text-4xl sm:text-5xl font-extrabold tracking-tight">Buy Easy Books</h1>
++        <div><h1 className="font-heading text-4xl sm:text-5xl font-extrabold tracking-tight">Buy EASYTALLY BOOKS</h1>
+           <p className="text-slate-500 mt-3 text-lg">Pick online (browser and mobile) or the standalone offline Windows software. Your annual key appears right after payment and is emailed to you with a GST invoice.</p></div>
+         {!d.payments_enabled && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="buy-payments-disabled">Online payment is being set up. To buy a key today, contact Hannusoft. Keys can be issued manually.</div>}
+         {result && <KeyResult r={result} />}
+diff --git a/frontend/src/pages/CaClients.jsx b/frontend/src/pages/CaClients.jsx
+index c0e4657..6e10438 100644
+--- a/frontend/src/pages/CaClients.jsx
++++ b/frontend/src/pages/CaClients.jsx
+@@ -1,7 +1,7 @@
+ import { useCallback, useEffect, useState } from "react";
+-import { useNavigate } from "react-router-dom";
++import { Link, useNavigate } from "react-router-dom";
+ import { toast } from "sonner";
+-import { CheckCircle2, Circle, FileSpreadsheet, Calculator, LogIn, Plus, Trash2, UserPlus } from "lucide-react";
++import { Banknote, CheckCircle2, Circle, FileSpreadsheet, Calculator, LogIn, Plus, Trash2, UserPlus } from "lucide-react";
+ import { api, errMsg } from "@/lib/api";
+ import { useApp } from "@/context/AppContext";
+ import { STATES } from "@/lib/format";
+@@ -62,6 +62,7 @@ const ClientRow = ({ b, onOpen }) => (
+     <td className="py-3 pr-3"><Tick ok={b.tax_posted} testid={`ca-client-tax-${b.id}`} /></td>
+     <td className="py-3 pr-3 text-xs capitalize">{b.plan_status}</td>
+     <td className="py-3 text-right whitespace-nowrap space-x-1">
++      {!b.home && <Link to={`/ca/clients/${b.id}`}><Button size="sm" data-testid={`ca-profile-${b.id}`}><Banknote className="h-3.5 w-3.5 mr-1" />Client profile</Button></Link>}
+       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/")} data-testid={`ca-open-${b.id}`}><LogIn className="h-3.5 w-3.5 mr-1" />Open</Button>
+       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/year-end")} data-testid={`ca-yearend-${b.id}`}><Calculator className="h-3.5 w-3.5 mr-1" />Dep & Tax</Button>
+       <Button size="sm" onClick={() => onOpen(b, "/final-accounts")} data-testid={`ca-final-${b.id}`}><FileSpreadsheet className="h-3.5 w-3.5 mr-1" />Final accounts</Button>
+diff --git a/frontend/src/pages/Download.jsx b/frontend/src/pages/Download.jsx
+index ad1d703..0bbcb16 100644
+--- a/frontend/src/pages/Download.jsx
++++ b/frontend/src/pages/Download.jsx
+@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
+ import { dmy } from "@/lib/format";
+ import { PublicShell } from "@/components/PublicShell";
+ 
+-const STEPS = ["Download and install: it takes one click and opens Easy Books straight to your books, with no login.",
++const STEPS = ["Download and install: it takes one click and opens EASYTALLY BOOKS straight to your books, with no login.",
+   "If Windows says \"Windows protected your PC\", click More info → Run anyway. Use every feature free for 30 days.",
+   "Before the trial ends, buy a Single-PC or Multi-PC (up to 8 computers) key on the Buy page. It is emailed to you with a GST invoice.",
+   "Open Licence, enter your key and click Activate online. After that it works fully offline.",
+@@ -20,8 +20,8 @@ export default function DownloadPage() {
+       <div className="max-w-5xl mx-auto px-5 py-14 space-y-10" data-testid="download-page">
+         <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr] items-center">
+           <div>
+-            <h1 className="font-heading text-4xl sm:text-5xl font-extrabold tracking-tight">Easy Books for Windows</h1>
+-            <p className="mt-4 text-lg text-slate-600">Standalone offline accounting software like Tally, with no internet needed. All features of Easy Books, and your data stays on your PC.</p>
++            <h1 className="font-heading text-4xl sm:text-5xl font-extrabold tracking-tight">EASYTALLY BOOKS for Windows</h1>
++            <p className="mt-4 text-lg text-slate-600">Standalone offline accounting software like Tally, with no internet needed. All features of EASYTALLY BOOKS, and your data stays on your PC.</p>
+             <div className="mt-8 flex flex-wrap gap-3">
+               {d?.url ? <a href={d.url} download="EasyBooksSetup.exe"><Button className="h-12 px-8 text-base" data-testid="download-exe-button"><DlIcon className="h-5 w-5 mr-2" /> Download for Windows</Button></a>
+                 : <Button disabled className="h-12 px-8 text-base" data-testid="download-exe-button">Download coming soon</Button>}
+diff --git a/frontend/src/pages/Landing.jsx b/frontend/src/pages/Landing.jsx
+index 5abc1cc..d48bb9d 100644
+--- a/frontend/src/pages/Landing.jsx
++++ b/frontend/src/pages/Landing.jsx
+@@ -42,7 +42,7 @@ export default function Landing() {
+       <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur">
+         <div className="max-w-6xl mx-auto flex items-center gap-3 px-5 h-16">
+           <div className="h-9 w-9 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-5 w-5 text-white" /></div>
+-          <span className="font-heading text-xl font-extrabold">Easy Books</span>
++          <span className="font-heading text-xl font-extrabold">EASYTALLY BOOKS</span>
+           <nav className="ml-auto flex items-center gap-2">
+             <a href="#pricing" className="hidden sm:inline px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-900" data-testid="landing-nav-pricing">Pricing</a>
+             <Link to="/download" className="px-2 sm:px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-900" data-testid="landing-nav-download"><span className="sm:hidden">Offline</span><span className="hidden sm:inline">Windows offline</span></Link>
+diff --git a/frontend/src/pages/Login.jsx b/frontend/src/pages/Login.jsx
+index c6c6b63..c0e5818 100644
+--- a/frontend/src/pages/Login.jsx
++++ b/frontend/src/pages/Login.jsx
+@@ -15,7 +15,7 @@ const OfflineSetupLink = () => {
+   const [needed, setNeeded] = useState(false);
+   useEffect(() => { api.get("/offline/status").then((r) => setNeeded(!r.data.has_users)).catch(() => {}); }, []);
+   return needed ? <p className="mt-6 text-sm text-slate-600">First time on this computer? <Link to="/signup" className="text-primary font-semibold hover:underline" data-testid="offline-setup-link">Set up your business</Link></p>
+-    : <p className="mt-6 text-xs text-slate-500">Easy Books Offline for Windows</p>;
++    : <p className="mt-6 text-xs text-slate-500">EASYTALLY BOOKS Offline for Windows</p>;
+ };
+ 
+ export default function Login() {
+@@ -38,7 +38,7 @@ export default function Login() {
+       <div className="hidden lg:flex flex-col justify-between bg-[#0F172A] p-14 text-white">
+         <div className="flex items-center gap-3">
+           <div className="h-11 w-11 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-6 w-6" /></div>
+-          <span className="font-heading text-2xl font-extrabold">Easy Books</span>
++          <span className="font-heading text-2xl font-extrabold">EASYTALLY BOOKS</span>
+         </div>
+         <div className="fade-up">
+           <h1 className="font-heading text-5xl font-extrabold leading-[1.1] tracking-tight">Bookkeeping for Indian businesses, <span className="text-emerald-400">without the jargon.</span></h1>
+diff --git a/frontend/src/pages/OfflineLicence.jsx b/frontend/src/pages/OfflineLicence.jsx
+index 6511fcf..28a1eb5 100644
+--- a/frontend/src/pages/OfflineLicence.jsx
++++ b/frontend/src/pages/OfflineLicence.jsx
+@@ -8,6 +8,7 @@ import { dmy } from "@/lib/format";
+ import { Button } from "@/components/ui/button";
+ import { Input } from "@/components/ui/input";
+ import { Textarea } from "@/components/ui/textarea";
++import { OfflinePasswordCard } from "@/components/OfflineLock";
+ 
+ const SERVER = (process.env.REACT_APP_LICENCE_SERVER || "").replace(/\/$/, "");
+ const ONLINE_OK = SERVER.startsWith("https://") && !SERVER.includes("YOUR-EASYBOOKS-SITE");
+@@ -25,7 +26,7 @@ const Status = ({ biz }) => {
+         <div><div className="text-xs uppercase opacity-70">Type</div><div className="font-semibold" data-testid="offline-licence-tier">{lic.t === "multi" ? `Multi-PC (up to ${lic.c} computers)` : "Single-PC"}</div></div>
+       </div> : trial ? <div className="text-amber-900" data-testid="offline-trial-status">
+         <div className="font-heading text-xl font-bold">Free trial: {biz.days_left} day{biz.days_left === 1 ? "" : "s"} left</div>
+-        <div className="text-sm">All features are unlocked until {dmy(biz.ends_at)}. After that, Easy Books asks for a subscription key.</div>
++        <div className="text-sm">All features are unlocked until {dmy(biz.ends_at)}. After that, EASYTALLY BOOKS asks for a subscription key.</div>
+       </div> : <div className="text-red-800" data-testid="offline-paywall">
+         <div className="font-heading text-xl font-bold">Subscription key required</div>
+         <div className="text-sm">{biz?.reason || "Enter a subscription key to continue."} Your data is safe and will be there once you activate.</div>
+@@ -63,10 +64,11 @@ export default function OfflineLicence() {
+       <h1 className="font-heading text-3xl font-extrabold tracking-tight flex items-center gap-3"><KeyRound className="h-7 w-7" /> Licence</h1>
+       <Status biz={biz} />
+       <MachineId id={biz?.machine_id} />
++      {isAdmin && <OfflinePasswordCard />}
+       {!isAdmin ? <p className="text-sm text-slate-500">Ask your admin to activate or renew the licence.</p> : <>
+         <div className="rounded-xl border bg-white p-6 space-y-3" data-testid="offline-online-activate">
+           <div className="font-semibold flex items-center gap-2"><Globe className="h-4 w-4" /> Enter subscription key (needs internet once)</div>
+-          <p className="text-sm text-slate-500">Enter the licence key from your purchase email. After activation Easy Books works fully offline with no login. After a renewal, click again to load the new expiry date.</p>
++          <p className="text-sm text-slate-500">Enter the licence key from your purchase email. After activation EASYTALLY BOOKS works fully offline. After a renewal, click again to load the new expiry date.</p>
+           <div className="flex flex-wrap gap-2">
+             <Input className="h-11 font-mono uppercase flex-1 min-w-[240px]" placeholder="EB-XXXX-XXXX-XXXX-XXXX" value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} data-testid="offline-key-input" />
+             <Button className="h-11" onClick={online} disabled={!ONLINE_OK || !key.trim() || !biz?.machine_id || !!busy} data-testid="offline-activate-online-button">
+@@ -76,7 +78,7 @@ export default function OfflineLicence() {
+         </div>
+         <div className="rounded-xl border bg-white p-6 space-y-3">
+           <div className="font-semibold flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> No internet? Paste an activation code</div>
+-          <p className="text-sm text-slate-500">On any phone or PC, open the Easy Books website page <b>/activate</b>, enter your licence key and the Machine ID above, then paste the code (starts with EBOL1.) or open the .lic file here.</p>
++          <p className="text-sm text-slate-500">On any phone or PC, open the EASYTALLY BOOKS website page <b>/activate</b>, enter your licence key and the Machine ID above, then paste the code (starts with EBOL1.) or open the .lic file here.</p>
+           <Textarea rows={4} className="font-mono text-xs" placeholder="EBOL1...." value={code} onChange={(e) => setCode(e.target.value)} data-testid="offline-code-input" />
+           <div className="flex flex-wrap gap-2 items-center">
+             <Button onClick={() => run("code", () => apply(code))} disabled={!code.trim() || !!busy} data-testid="offline-activate-button">Activate licence</Button>
+diff --git a/frontend/src/pages/Signup.jsx b/frontend/src/pages/Signup.jsx
+index 4709a6d..4956f13 100644
+--- a/frontend/src/pages/Signup.jsx
++++ b/frontend/src/pages/Signup.jsx
+@@ -34,7 +34,7 @@ export default function Signup() {
+       <div className="hidden lg:flex flex-col justify-center gap-8 bg-[#0F172A] p-14 text-white">
+         <div className="flex items-center gap-3">
+           <div className="h-11 w-11 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-6 w-6" /></div>
+-          <span className="font-heading text-2xl font-extrabold">Easy Books</span>
++          <span className="font-heading text-2xl font-extrabold">EASYTALLY BOOKS</span>
+         </div>
+         <h1 className="font-heading text-5xl font-extrabold leading-[1.1] tracking-tight">Start your <span className="text-emerald-400">30-day free trial</span></h1>
+         <ul className="space-y-3 text-slate-300">
+diff --git a/frontend/src/pages/Subscription.jsx b/frontend/src/pages/Subscription.jsx
+index b3cb048..de1e15f 100644
+--- a/frontend/src/pages/Subscription.jsx
++++ b/frontend/src/pages/Subscription.jsx
+@@ -47,7 +47,7 @@ export default function Subscription() {
+       if (!(await loadScript())) throw new Error("Could not load Razorpay checkout. Check your internet connection.");
+       const { data: o } = await api.post("/billing/order", { plan });
+       const rzp = new window.Razorpay({
+-        key: o.key_id, amount: o.amount, currency: "INR", order_id: o.order_id, name: "Easy Books",
++        key: o.key_id, amount: o.amount, currency: "INR", order_id: o.order_id, name: "EASYTALLY BOOKS",
+         description: `${o.plan.name} - 1 year`, prefill: { name: user.name, email: o.email },
+         theme: { color: "#1E3A8A" },
+         handler: async (res) => {
+diff --git a/frontend/src/pages/ca/ClientProfile.jsx b/frontend/src/pages/ca/ClientProfile.jsx
+new file mode 100644
+index 0000000..71d2099
+--- /dev/null
++++ b/frontend/src/pages/ca/ClientProfile.jsx
+@@ -0,0 +1,56 @@
++import { useCallback, useEffect, useState } from "react";
++import { Link, useNavigate, useParams } from "react-router-dom";
++import { toast } from "sonner";
++import { ArrowLeft, Banknote, BookOpen, FileSpreadsheet, LogIn, Scale } from "lucide-react";
++import { api, errMsg } from "@/lib/api";
++import { useApp } from "@/context/AppContext";
++import { Button } from "@/components/ui/button";
++import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
++import { BankUpload } from "@/components/ca/BankUpload";
++import { BankReview } from "@/components/ca/BankReview";
++import { BankReconcile } from "@/components/ca/BankReconcile";
++import { ClientLedgers } from "@/components/ca/ClientLedgers";
++
++const Fact = ({ l, v, t }) => <div className="rounded-lg border bg-white px-4 py-3"><div className="text-[11px] uppercase tracking-wide text-slate-500">{l}</div><div className="mt-1 font-semibold" data-testid={t}>{v === "" || v == null ? "-" : v}</div></div>;
++
++export default function ClientProfile() {
++  const { bid } = useParams();
++  const { switchBusiness } = useApp();
++  const nav = useNavigate();
++  const [p, setP] = useState(null);
++  const [tab, setTab] = useState("bank");
++  const [sid, setSid] = useState(null);
++  const load = useCallback(() => api.get(`/ca/clients/${bid}/profile`).then((r) => setP(r.data)).catch((e) => { toast.error(errMsg(e)); nav("/ca"); }), [bid, nav]);
++  useEffect(() => { load(); }, [load]);
++  const open = async (to) => { try { await switchBusiness(bid); nav(to); } catch (e) { toast.error(errMsg(e)); } };
++  const pick = (id, t) => { setSid(id); setTab(t); };
++  if (!p) return <div className="text-slate-500">Loading client...</div>;
++  const ro = p.role === "viewer";
++  return (
++    <div className="space-y-6" data-testid="ca-client-profile">
++      <div className="flex flex-wrap items-start gap-3">
++        <div className="mr-auto">
++          <Link to="/ca" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800" data-testid="client-profile-back"><ArrowLeft className="h-4 w-4" />CA Clients</Link>
++          <h1 className="font-heading text-3xl font-extrabold tracking-tight mt-1" data-testid="client-profile-name">{p.name}</h1>
++          <p className="text-slate-500 text-sm">Client profile · bank statements, review, ledgers and reconciliation</p>
++        </div>
++        <Button variant="outline" onClick={() => open("/")} data-testid="client-open-books"><LogIn className="h-4 w-4 mr-1" />Open books</Button>
++        <Button variant="outline" onClick={() => open("/final-accounts")} data-testid="client-open-final"><FileSpreadsheet className="h-4 w-4 mr-1" />Final accounts</Button>
++      </div>
++      <div className="grid gap-3 grid-cols-2 md:grid-cols-6">
++        <Fact l="Type" v={p.business_type} t="client-type" /><Fact l="GSTIN" v={p.gstin} t="client-gstin" /><Fact l="Financial year" v={p.fy} t="client-fy" />
++        <Fact l="Vouchers" v={p.vouchers} t="client-vouchers" /><Fact l="Statements" v={p.statements} t="client-statements" /><Fact l="Waiting for review" v={p.pending_review} t="client-pending" />
++      </div>
++      <Tabs value={tab} onValueChange={setTab}>
++        <TabsList className="h-auto bg-slate-100 p-1 flex-wrap">
++          {[["bank", "Bank Statement Upload", Banknote], ["review", "Review & post", BookOpen], ["ledgers", "Ledgers & rules", BookOpen], ["recon", "Reconciliation", Scale]].map(([v, l, I]) =>
++            <TabsTrigger key={v} value={v} className="px-4 py-2" data-testid={`client-tab-${v}`}><I className="h-4 w-4 mr-1.5" />{l}</TabsTrigger>)}
++        </TabsList>
++        <TabsContent value="bank" className="mt-5"><BankUpload bid={bid} ro={ro} bankLedgers={p.bank_ledgers} onPick={pick} onChange={load} /></TabsContent>
++        <TabsContent value="review" className="mt-5"><BankReview bid={bid} ro={ro} sid={sid} setSid={setSid} onChange={load} /></TabsContent>
++        <TabsContent value="ledgers" className="mt-5"><ClientLedgers bid={bid} ro={ro} /></TabsContent>
++        <TabsContent value="recon" className="mt-5"><BankReconcile bid={bid} ro={ro} sid={sid} setSid={setSid} /></TabsContent>
++      </Tabs>
++    </div>
++  );
++}
+diff --git a/frontend/src/pages/erp/BillEditor.jsx b/frontend/src/pages/erp/BillEditor.jsx
+index 0e06639..d52ab37 100644
+--- a/frontend/src/pages/erp/BillEditor.jsx
++++ b/frontend/src/pages/erp/BillEditor.jsx
+@@ -103,7 +103,7 @@ export default function BillEditor() {
+       </fieldset>
+       <div className={`flex flex-wrap gap-2 ${working ? "pointer-events-none opacity-60" : ""}`}>
+         {editable && perm(isNew ? "create" : "edit") && <Button onClick={save} data-testid="bill-save-button">Save draft</Button>}
+-        {st === "draft" && perm("finalize") && <Button className="bg-emerald-700 hover:bg-emerald-800" onClick={async () => window.confirm("Post this bill to Easy Books as a purchase entry?") && (await run(() => api.post(`/erp/bills/${id}/post`), "Bill posted to accounts")) && load()} data-testid="bill-post-button">Post to accounts</Button>}
++        {st === "draft" && perm("finalize") && <Button className="bg-emerald-700 hover:bg-emerald-800" onClick={async () => window.confirm("Post this bill to EASYTALLY BOOKS as a purchase entry?") && (await run(() => api.post(`/erp/bills/${id}/post`), "Bill posted to accounts")) && load()} data-testid="bill-post-button">Post to accounts</Button>}
+         {st === "posted" && doc.balance > 0 && perm("finalize") && <Button onClick={() => setPay(true)} data-testid="bill-pay-button">Record payment</Button>}
+         {doc && st !== "cancelled" && perm("cancel") && <Button variant="outline" className="text-red-600" onClick={() => setCancel(true)} data-testid="bill-cancel-button">Cancel</Button>}
+         {st === "draft" && perm("delete") && <Button variant="outline" className="text-red-600" onClick={async () => window.confirm("Delete draft?") && (await run(() => api.delete(`/erp/bills/${id}`), "Deleted")) && nav("/erp/purchases/bills")} data-testid="bill-delete-button">Delete</Button>}
+@@ -114,7 +114,7 @@ export default function BillEditor() {
+       </div>}
+       {pay && <PayOut title={`Pay ${doc.vendor_name} · balance ₹${amt(doc.balance)}`} balance={doc.balance} onClose={() => setPay(false)}
+         onSave={async (b) => { if (await run(() => api.post(`/erp/bills/${id}/payments`, b), "Payment posted")) { setPay(false); load(); } }} />}
+-      <ReasonDialog open={cancel} onClose={() => setCancel(false)} title={`Cancel ${doc?.number}`} note="The purchase entry in Easy Books is cancelled too."
++      <ReasonDialog open={cancel} onClose={() => setCancel(false)} title={`Cancel ${doc?.number}`} note="The purchase entry in EASYTALLY BOOKS is cancelled too."
+         onOk={async (reason) => { if (await run(() => api.post(`/erp/bills/${id}/cancel`, { reason }), "Cancelled")) { setCancel(false); load(); } }} />
+     </div>
+   );
+diff --git a/frontend/src/pages/erp/DocEditor.jsx b/frontend/src/pages/erp/DocEditor.jsx
+index 0ce2e91..d502430 100644
+--- a/frontend/src/pages/erp/DocEditor.jsx
++++ b/frontend/src/pages/erp/DocEditor.jsx
+@@ -129,7 +129,7 @@ export default function DocEditor({ kind }) {
+         </fieldset>
+         <div className="flex flex-wrap gap-2" data-testid={`${kind}-actions`}>
+           {editable && perm(st === "finalized" ? "edit_finalized" : id ? "edit" : "create") && <Button onClick={save} data-testid={`${kind}-save-button`}><Save className="h-4 w-4 mr-1" />{st === "finalized" ? "Save new version" : "Save draft"}</Button>}
+-          {inv && st === "draft" && perm("finalize") && <Button className="bg-emerald-700 hover:bg-emerald-800" onClick={() => window.confirm("Finalize this invoice? It gets a permanent number and is posted to your Easy Books sales ledger.") && act("finalize", {}, "Invoice finalized and posted to accounts")} data-testid="invoice-finalize-button"><FileCheck2 className="h-4 w-4 mr-1" /> Finalize & post</Button>}
++          {inv && st === "draft" && perm("finalize") && <Button className="bg-emerald-700 hover:bg-emerald-800" onClick={() => window.confirm("Finalize this invoice? It gets a permanent number and is posted to your EASYTALLY BOOKS sales ledger.") && act("finalize", {}, "Invoice finalized and posted to accounts")} data-testid="invoice-finalize-button"><FileCheck2 className="h-4 w-4 mr-1" /> Finalize & post</Button>}
+           {inv && st === "finalized" && !unlock && perm("edit_finalized") && <Button variant="outline" onClick={() => setUnlock(true)} data-testid="invoice-unlock-button">Edit finalized</Button>}
+           {!inv && st === "draft" && <Button variant="outline" onClick={() => act("status", { status: "sent" }, "Marked as sent")} data-testid="quotation-mark-sent">Mark sent</Button>}
+           {!inv && ["draft", "sent", "expired"].includes(st) && perm("approve") && <><Button variant="outline" onClick={() => act("status", { status: "accepted" }, "Accepted")} data-testid="quotation-accept">Accept</Button>
+@@ -150,7 +150,7 @@ export default function DocEditor({ kind }) {
+         {inv && doc?.versions?.length > 0 && <div className="rounded-xl border bg-white p-4 text-sm" data-testid="invoice-versions"><b>Version history</b>
+           {doc.versions.map((v) => <div key={v.version} className="border-t mt-2 pt-2">v{v.version} saved {dmyTime(v.saved_at)} by {v.by}: previous total ₹{amt(v.snapshot.totals?.net_payable)}</div>)}</div>}
+         <ReasonDialog open={cancelOpen} onClose={() => setCancelOpen(false)} title={`Cancel ${preview.number || "document"}`}
+-          note={inv ? "The invoice number is never reused. The sales entry in Easy Books is cancelled too." : "The quotation stays on record as cancelled."}
++          note={inv ? "The invoice number is never reused. The sales entry in EASYTALLY BOOKS is cancelled too." : "The quotation stays on record as cancelled."}
+           onOk={(reason) => act("cancel", { reason }, "Cancelled", () => { setCancelOpen(false); load(); })} />
+       </div>
+       <div className="space-y-3">
+diff --git a/frontend/src/pages/erp/ErpShell.jsx b/frontend/src/pages/erp/ErpShell.jsx
+index 13bf497..32a4119 100644
+--- a/frontend/src/pages/erp/ErpShell.jsx
++++ b/frontend/src/pages/erp/ErpShell.jsx
+@@ -17,7 +17,7 @@ const Locked = ({ st }) => (
+   <div className="max-w-xl rounded-2xl border bg-white p-8 space-y-4" data-testid="erp-locked">
+     <div className="h-12 w-12 rounded-xl bg-amber-100 flex items-center justify-center"><Lock className="h-6 w-6 text-amber-700" /></div>
+     <h2 className="font-heading text-2xl font-bold">Unlock Projects / ERP</h2>
+-    <p className="text-slate-600">Project-wise quotations, advanced invoices with retention and running bills, client and vendor masters, project dashboards and documents. Every approved invoice and payment posts straight into your Easy Books ledgers.</p>
++    <p className="text-slate-600">Project-wise quotations, advanced invoices with retention and running bills, client and vendor masters, project dashboards and documents. Every approved invoice and payment posts straight into your EASYTALLY BOOKS ledgers.</p>
+     <div className="text-3xl font-extrabold font-heading" data-testid="erp-plan-price">₹{amt(st.plan.price).replace(".00", "")} <span className="text-base font-medium text-slate-500">+ GST / year (₹{amt(st.plan.total)})</span></div>
+     <p className="text-sm text-slate-500">Online payment is being set up. To activate now, contact Hannusoft; the platform admin can switch on the ERP plan for your business.</p>
+   </div>
+diff --git a/frontend/src/pages/erp/Expenses.jsx b/frontend/src/pages/erp/Expenses.jsx
+index 20b1621..c7e78b2 100644
+--- a/frontend/src/pages/erp/Expenses.jsx
++++ b/frontend/src/pages/erp/Expenses.jsx
+@@ -112,7 +112,7 @@ export default function Expenses() {
+       </div>
+       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>{edit?.id ? `Edit ${edit.number}` : "New project expense"}</DialogTitle></DialogHeader>
+         {edit && <ExpenseForm init={{ ...edit, vendor_id: edit.vendor_id || "" }} cats={cats} onClose={() => setEdit(null)} onSaved={load} />}</DialogContent></Dialog>
+-      <ReasonDialog open={!!cancel} onClose={() => setCancel(null)} title={`Cancel ${cancel?.number}`} note="If posted, the payment entry in Easy Books is cancelled too."
++      <ReasonDialog open={!!cancel} onClose={() => setCancel(null)} title={`Cancel ${cancel?.number}`} note="If posted, the payment entry in EASYTALLY BOOKS is cancelled too."
+         onOk={async (reason) => { try { await api.post(`/erp/expenses/${cancel.id}/cancel`, { reason }); setCancel(null); load(); } catch (e) { toast.error(errMsg(e)); } }} />
+     </div>
+   );
+diff --git a/offline/GITHUB-STEPS.md b/offline/GITHUB-STEPS.md
+index c6ec2c3..c02d402 100644
+--- a/offline/GITHUB-STEPS.md
++++ b/offline/GITHUB-STEPS.md
+@@ -19,7 +19,7 @@ You don't need a Windows PC or any software. GitHub builds the installer for you
+    `https://github.com/YOUR-USER/YOUR-REPO/releases/latest/download/EasyBooksSetup.exe`
+ 
+ ## Put it on your Download page
+-1. Sign in to Easy Books as the platform admin, then open **Platform**, then **Offline licences**.
++1. Sign in to EASYTALLY BOOKS as the platform admin, then open **Platform**, then **Offline licences**.
+ 2. Under **Offline .exe download link**, type your GitHub `user/repo` (for example `ravi/easybooks`) and click **Use latest GitHub release**. Then click **Save**.
+ 3. The `/download` page now has a one-click **Download for Windows** button. You never need to change it again: it always gives the newest build.
+ 
+@@ -28,7 +28,7 @@ You don't need a Windows PC or any software. GitHub builds the installer for you
+ ## What customers see
+ 1. Click **Download for Windows** and open **EasyBooksSetup.exe**.
+ 2. Windows may show "Windows protected your PC" because the installer isn't digitally signed yet. Click **More info**, then **Run anyway**.
+-3. The installer asks no questions. It installs, adds a **desktop shortcut** and opens Easy Books automatically.
++3. The installer asks no questions. It installs, adds a **desktop shortcut** and opens EASYTALLY BOOKS automatically.
+ 
+ ## Changing your website address later (one place)
+ When you have a website, open `offline/build-settings.txt` and change this line:
+diff --git a/offline/LICENSING-DESIGN.md b/offline/LICENSING-DESIGN.md
+index d7e6e1d..c659412 100644
+--- a/offline/LICENSING-DESIGN.md
++++ b/offline/LICENSING-DESIGN.md
+@@ -1,4 +1,4 @@
+-# Easy Books Offline: licensing and authentication design
++# EASYTALLY BOOKS Offline: licensing and authentication design
+ 
+ This is for the standalone Windows app. It runs fully offline, with no login, a 30-day trial, and Single-PC or Multi-PC subscription keys.
+ 
+@@ -7,7 +7,7 @@ This is for the standalone Windows app. It runs fully offline, with no login, a
+ ```
+           WEBSITE (online, Hannusoft)                       CUSTOMER PC (offline)
+  ┌───────────────────────────────────────┐        ┌──────────────────────────────────────┐
+- │ /buy → Razorpay → /api/shop/verify    │        │ Electron window (Easy Books.exe)     │
++ │ /buy → Razorpay → /api/shop/verify    │        │ Electron window (EASYTALLY BOOKS.exe)     │
+  │   └ issue licence key EB-XXXX-...     │        │  └ local API 127.0.0.1:8765          │
+  │   └ email key + GST invoice           │        │      ├ trial_state()  (2 signed      │
+  │                                       │        │      │   tokens + forward-only clock)│
+@@ -43,7 +43,7 @@ Related collections:
+ ### Customer PC (trial and licence state, no server)
+ | Where | What |
+ |---|---|
+-| `%APPDATA%\Easy Books\data\licence.json` | `{ "trial": <token>, "code": <activation code>, "last_seen": date }` |
++| `%APPDATA%\EASYTALLY BOOKS\data\licence.json` | `{ "trial": <token>, "code": <activation code>, "last_seen": date }` |
+ | `HKCU\Software\Hannusoft\EasyBooks\cfg` (registry; kept after uninstall) | `<token>` (shadow copy) |
+ 
+ The trial token is `base64(JSON{i: install date, s: last seen date, m: HWID}).HMAC-SHA256`. The HMAC key is derived from the HWID and the built-in public key, so a token copied from another PC or edited by hand is rejected.
+diff --git a/offline/README-PACKAGING.md b/offline/README-PACKAGING.md
+index 8831db1..efac9ae 100644
+--- a/offline/README-PACKAGING.md
++++ b/offline/README-PACKAGING.md
+@@ -1,11 +1,11 @@
+-# Easy Books Offline for Windows: packaging guide
++# EASYTALLY BOOKS Offline for Windows: packaging guide
+ 
+-The offline version is a standalone product. It uses the same Easy Books code but runs entirely on one Windows PC:
++The offline version is a standalone product. It uses the same EASYTALLY BOOKS code but runs entirely on one Windows PC:
+ 
+ ```
+-Easy Books.exe (Electron window)
+- ├── mongodb\mongod.exe            local database (data in %APPDATA%\Easy Books\data)
+- ├── server\easybooks-server.exe   the Easy Books API + UI on http://127.0.0.1:8765
++EASYTALLY BOOKS.exe (Electron window)
++ ├── mongodb\mongod.exe            local database (data in %APPDATA%\EASYTALLY BOOKS\data)
++ ├── server\easybooks-server.exe   the EASYTALLY BOOKS API + UI on http://127.0.0.1:8765
+  └── frontend\                     the React UI built in offline mode
+ ```
+ 
+@@ -37,7 +37,7 @@ The app checks the code offline with the public key in `desktop/main.js`, and re
+ ## Easiest: automatic build on GitHub (no Windows PC needed)
+ See **`offline/GITHUB-STEPS.md`**. Every **Save to GitHub** runs `.github/workflows/build-windows.yml` on a Windows machine at GitHub. It builds the UI, the server, adds MongoDB, makes the one-click installer and publishes `EasyBooksSetup.exe` to GitHub Releases. The version is 1.0.<build number>.
+ 
+-The installer is one-click: no questions, per-user install, desktop + Start menu shortcut, and it opens Easy Books when done.
++The installer is one-click: no questions, per-user install, desktop + Start menu shortcut, and it opens EASYTALLY BOOKS when done.
+ 
+ ## Before you build: set your website address (one place)
+ Edit `offline/build-settings.txt` → `WEBSITE_URL=`. Both the GitHub build and `build_frontend.bat` read it. While it is `https://YOUR-EASYBOOKS-SITE`, the "Activate online" button is disabled and customers use the paste-code option (`/activate` page).
+@@ -65,7 +65,7 @@ Steps (Command Prompt, in the project folder):
+    ```
+    The installer is created at `offline\desktop\dist\EasyBooksSetup.exe`.
+ 6. **Test it**:
+-   - Install it on a PC. Easy Books should open straight to the books (no login) with a 30-day trial banner. Rename the business in Settings.
++   - Install it on a PC. EASYTALLY BOOKS should open straight to the books (no login) with a 30-day trial banner. Rename the business in Settings.
+    - Open Licence, enter a licence key and click Activate online. Get a key from Platform Admin → "Issue offline licence" on the website.
+ 7. **Publish it**:
+    - Upload the .exe to GitHub Releases, Google Drive (set it to "Anyone with the link") or any file host.
+@@ -73,7 +73,7 @@ Steps (Command Prompt, in the project folder):
+    - It now appears on `/download`.
+ 
+ ## Updating
+-Change `version` in `offline/desktop/package.json`, repeat steps 1, 2 and 5, then upload the new .exe and update the link. Customer data in `%APPDATA%\Easy Books\data` is kept when updating.
++Change `version` in `offline/desktop/package.json`, repeat steps 1, 2 and 5, then upload the new .exe and update the link. Customer data in `%APPDATA%\EASYTALLY BOOKS\data` is kept when updating.
+ 
+ ## Important
+ - **Keep the signing key secret.** `LICENCE_SIGNING_KEY` lives only on the website server (backend/.env). Never put it in the offline app.
+@@ -81,7 +81,7 @@ Change `version` in `offline/desktop/package.json`, repeat steps 1, 2 and 5, the
+ - **Prices** are set in `backend/business.py` (`PLANS` and `OFFLINE_PLANS`).
+ - **Invoice seller details:** fill `SELLER_GSTIN` and `SELLER_ADDRESS` in `backend/.env`. While they are blank, invoices don't show them and always use CGST + SGST.
+ - **Backups:** customers should back up from Settings → Backup & Restore. The backup includes all Projects / ERP data and document numbering.
+-- **Projects / ERP in the offline app:** the full ERP (projects, quotations, invoices, purchases, expenses, reports) is included and unlocked with the offline licence or trial. Uploaded project documents and signature images are stored in `%APPDATA%\Easy Books\data\files`. RFQ emails need an internet connection and email settings on the PC. The ERP modules (`erp_core`, `erp_sales`, `erp_purchase`, `erp_reports`) are listed in the GitHub build and `build_server.bat`.
++- **Projects / ERP in the offline app:** the full ERP (projects, quotations, invoices, purchases, expenses, reports) is included and unlocked with the offline licence or trial. Uploaded project documents and signature images are stored in `%APPDATA%\EASYTALLY BOOKS\data\files`. RFQ emails need an internet connection and email settings on the PC. The ERP modules (`erp_core`, `erp_sales`, `erp_purchase`, `erp_reports`) are listed in the GitHub build and `build_server.bat`.
+ 
+ ## Lock files
+ The platform's Save to GitHub does not upload `yarn.lock` files. Copies are kept in `offline/locks/` (`frontend-yarn-lock.txt`, `desktop-yarn-lock.txt`), and the GitHub build restores them before installing. If you add or upgrade packages, refresh the copies:
+diff --git a/offline/build-settings.txt b/offline/build-settings.txt
+index ca412c2..1015c7a 100644
+--- a/offline/build-settings.txt
++++ b/offline/build-settings.txt
+@@ -1,6 +1,6 @@
+-# Easy Books offline build settings - the ONE place to change them. (Plain .txt on purpose: *.env files are not saved to GitHub.)
+-# WEBSITE_URL: your live Easy Books website, used by "Activate online" in the offline app.
++# EASYTALLY BOOKS offline build settings - the ONE place to change them. (Plain .txt on purpose: *.env files are not saved to GitHub.)
++# WEBSITE_URL: your live EASYTALLY BOOKS website, used by "Activate online" in the offline app.
+ # Leave as https://YOUR-EASYBOOKS-SITE until you have a website; customers then use the paste-code option.
+-WEBSITE_URL=https://YOUR-EASYBOOKS-SITE
++WEBSITE_URL=https://hannusoft.com
+ # MongoDB database engine bundled inside the installer (Windows x64 ZIP).
+ MONGODB_ZIP=https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-7.0.14.zip
+diff --git a/offline/desktop/main.js b/offline/desktop/main.js
+index be9e05d..a1bba3b 100644
+--- a/offline/desktop/main.js
++++ b/offline/desktop/main.js
+@@ -4,6 +4,8 @@ const crypto = require("crypto");
+ const fs = require("fs");
+ const http = require("http");
+ const path = require("path");
++// keep data folder of earlier "Easy Books" installs
++app.setPath("userData", path.join(app.getPath("appData"), "Easy Books"));
+ 
+ // Public key used to verify activation codes (matches LICENCE_PUBLIC_KEY on the website server).
+ const LICENCE_PUBLIC_KEY = "G8Jy7VEVHgl6Vp6oRf645qoqsqcoEf3XqWXiJG8-E_g";
+@@ -30,7 +32,7 @@ function waitFor(url, ms = 60000) {
+   const until = Date.now() + ms;
+   return new Promise((resolve, reject) => {
+     const tick = () => http.get(url, (r) => (r.statusCode < 500 ? resolve() : retry())).on("error", retry);
+-    const retry = () => (Date.now() > until ? reject(new Error("Easy Books server did not start")) : setTimeout(tick, 500));
++    const retry = () => (Date.now() > until ? reject(new Error("EASYTALLY BOOKS server did not start")) : setTimeout(tick, 500));
+     tick();
+   });
+ }
+@@ -46,14 +48,14 @@ async function boot() {
+     LICENCE_PUBLIC_KEY, EB_DATA_DIR: dataDir, FRONTEND_DIR: res("frontend"), EB_PORT: String(API_PORT), OFFLINE_MODE: "1",
+   });
+ 
+-  const win = new BrowserWindow({ width: 1400, height: 900, title: "Easy Books", autoHideMenuBar: true, show: false });
+-  win.loadURL(`data:text/html,<body style="font-family:Segoe UI;display:flex;align-items:center;justify-content:center;height:100vh">Starting Easy Books...</body>`);
++  const win = new BrowserWindow({ width: 1400, height: 900, title: "EASYTALLY BOOKS", autoHideMenuBar: true, show: false });
++  win.loadURL(`data:text/html,<body style="font-family:Segoe UI;display:flex;align-items:center;justify-content:center;height:100vh">Starting EASYTALLY BOOKS...</body>`);
+   win.show();
+   try {
+     await waitFor(`http://127.0.0.1:${API_PORT}/api/`);
+     win.loadURL(`http://127.0.0.1:${API_PORT}/`);
+   } catch (e) {
+-    dialog.showErrorBox("Easy Books", `${e.message}. Please restart your computer and try again.`);
++    dialog.showErrorBox("EASYTALLY BOOKS", `${e.message}. Please restart your computer and try again.`);
+     app.quit();
+   }
+   win.webContents.setWindowOpenHandler(({ url }) => {
+diff --git a/offline/desktop/package.json b/offline/desktop/package.json
+index 363539f..cfe386c 100644
+--- a/offline/desktop/package.json
++++ b/offline/desktop/package.json
+@@ -1,8 +1,8 @@
+ {
+   "name": "easybooks-offline",
+-  "productName": "Easy Books",
++  "productName": "EASYTALLY BOOKS",
+   "version": "1.0.0",
+-  "description": "Easy Books offline accounting for Windows - Hannusoft Private Limited",
++  "description": "EASYTALLY BOOKS offline accounting for Windows - Hannusoft Private Limited",
+   "author": "Hannusoft Private Limited",
+   "copyright": "© All rights reserved to Hannusoft Private Limited",
+   "main": "main.js",
+@@ -16,7 +16,7 @@
+   },
+   "build": {
+     "appId": "in.hannusoft.easybooks",
+-    "productName": "Easy Books",
++    "productName": "EASYTALLY BOOKS",
+     "win": { "target": "nsis", "icon": "icon.ico" },
+     "nsis": {
+       "oneClick": true,
+@@ -24,7 +24,7 @@
+       "runAfterFinish": true,
+       "createDesktopShortcut": "always",
+       "createStartMenuShortcut": true,
+-      "shortcutName": "Easy Books",
++      "shortcutName": "EASYTALLY BOOKS",
+       "deleteAppDataOnUninstall": false,
+       "artifactName": "EasyBooksSetup.exe"
+     },
+diff --git a/offline/server/build_server.bat b/offline/server/build_server.bat
+index 42b13b4..fefd56d 100644
+--- a/offline/server/build_server.bat
++++ b/offline/server/build_server.bat
+@@ -1,5 +1,5 @@
+ @echo off
+-REM Builds the Easy Books offline API server into server\dist\easybooks-server\
++REM Builds the EASYTALLY BOOKS offline API server into server\dist\easybooks-server\
+ cd /d %~dp0
+ python -m venv .venv
+ call .venv\Scripts\activate
+diff --git a/offline/server/offline_server.py b/offline/server/offline_server.py
+index cb87537..e5ce093 100644
+--- a/offline/server/offline_server.py
++++ b/offline/server/offline_server.py
+@@ -1,4 +1,4 @@
+-"""Entry point for the offline Windows build: runs the Easy Books API + web UI on 127.0.0.1."""
++"""Entry point for the offline Windows build: runs the EASYTALLY BOOKS API + web UI on 127.0.0.1."""
+ import os
+ import sys
+ from pathlib import Path
+diff --git a/offline/server/requirements-offline.txt b/offline/server/requirements-offline.txt
+index 206ccba..6329105 100644
+--- a/offline/server/requirements-offline.txt
++++ b/offline/server/requirements-offline.txt
+@@ -13,3 +13,12 @@ cryptography==50.0.2
+ httpx==0.28.1
+ razorpay==2.0.1
+ requests==2.34.2
++numpy
++pillow
++openpyxl==3.1.5
++xlrd==2.0.2
++pdfplumber
++pypdfium2==5.15.2
++onnxruntime
++rapidocr_onnxruntime==1.4.4
++opencv-python

@@ -31,8 +31,7 @@ def erp_active(b: dict) -> bool:
     if "erp" in (b.get("modules") or {}):
         return bool(b["modules"]["erp"])
     st = status_of(b)
-    if st["status"] == "trial" or (st["status"] == "active" and b.get("plan", "") in PLANS and PLANS[b["plan"]].get("industry")
-                                    and not b["plan"].startswith("wholesale_billing")):
+    if st["status"] == "trial" or (st["status"] == "active" and b.get("plan", "") in PLANS and PLANS[b["plan"]].get("industry")):
         return True
     return bool(b.get("erp_ends")) and b["erp_ends"] > now_iso()
 

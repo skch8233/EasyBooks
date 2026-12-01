@@ -118,7 +118,7 @@ class SignupIn(BaseModel):
     phone: str = ""
     state: str = ""
     gstin: str = ""
-    industry_type: Literal["retail", "college", "hospital", "wholesale", "services"]
+    industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction"]
     industry_mode: Literal["billing", "complete"] = "complete"
 
 

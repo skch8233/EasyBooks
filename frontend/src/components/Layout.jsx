@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp } from "lucide-react";
-import { navFor } from "@/lib/industry";
+import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { Link } from "react-router-dom";
 import { useApp } from "@/context/AppContext";
@@ -34,17 +34,17 @@ const NAV = [
   { to: "/super-admin", label: "Super Admin", icon: Building2, id: "platform", superadmin: true, online: true },
 ];
 
-const ICONS = { pos: ShoppingCart, students: GraduationCap, payroll: Wallet, patients: Stethoscope, pharmacy: Pill, recurring: Repeat, tds: Receipt, "sales-register": FileText };
+const ICONS = { pos: ShoppingCart, students: GraduationCap, payroll: Wallet, patients: Stethoscope, pharmacy: Pill, recurring: Repeat, tds: Receipt, "sales-register": FileText, "create-invoice": PlusCircle, invoices: ListOrdered, clients: BookUser };
 const navItems = (ind) => {
   if (OFFLINE || !ind) return NAV;
   const cfg = navFor(ind.industry_type, ind.industry_mode);
-  const list = NAV.filter((n) => !cfg.hide.has(n.id)).map((n) => (cfg.labels[n.id] ? { ...n, label: cfg.labels[n.id] } : n));
+  const list = NAV.filter((n) => !cfg.hide.has(n.id) && (!cfg.only || cfg.only.has(n.id))).map((n) => (cfg.labels[n.id] ? { ...n, label: cfg.labels[n.id] } : n));
   list.splice(1, 0, ...cfg.extra.map((e) => ({ ...e, icon: ICONS[e.id] })));
   return list;
 };
 
 const GROUPS = [
-  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "sales-register", "new-voucher", "vouchers"] },
+  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "stock", "reminders", "erp"] },
   { id: "reports", label: "Reports & year end", ids: ["reports", "year-end", "final-accounts", "gst", "eway"] },
   { id: "admin", label: "Business & settings", ids: ["ca", "audit", "settings", "subscription", "licence", "platform"] },
@@ -97,7 +97,7 @@ const SideNav = ({ onNav }) => {
         {GROUPS.map((g) => { const list = items.filter((n) => g.ids.includes(n.id)); return list.length ? <NavGroup key={g.id} g={g} items={list} pathname={pathname} closed={closed} toggle={toggle} onNav={onNav} /> : null; })}
       </nav>
       <div className="px-5 py-4 text-[11px] text-slate-500 leading-relaxed space-y-4">
-        <div className="hidden md:block">Shortcuts: Alt+S Sales · Alt+P Purchase · Alt+R Receipt · Alt+Y Payment · Alt+C Contra · Alt+J Journal</div>
+        {!isBillingOnly(industry) && <div className="hidden md:block">Shortcuts: Alt+S Sales · Alt+P Purchase · Alt+R Receipt · Alt+Y Payment · Alt+C Contra · Alt+J Journal</div>}
         <MadeBy dark />
       </div>
     </div>
@@ -188,8 +188,8 @@ const PlanBanner = () => {
 
 export default function Layout() {
   const [open, setOpen] = useState(false);
-  const { canWrite } = useApp();
-  useHotkeys(canWrite);
+  const { canWrite, industry } = useApp();
+  useHotkeys(canWrite && !isBillingOnly(industry));
   return (
     <div className="min-h-screen lg:pl-64">
       <aside className="no-print hidden lg:block fixed inset-y-0 left-0 w-64 bg-[#0F172A]"><SideNav /></aside>

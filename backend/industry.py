@@ -16,7 +16,7 @@ from db import db, NO_ID, new_id, now_iso, audit, clean
 from routes_vouchers import create_voucher
 
 router = APIRouter(prefix="/api")
-Ind = Literal["retail", "college", "hospital", "wholesale", "services"]
+Ind = Literal["retail", "college", "hospital", "wholesale", "services", "construction"]
 Mode = Literal["billing", "complete"]
 
 
@@ -560,4 +560,4 @@ async def sample_data(user=Depends(ADMIN_WRITE)):
 
 @router.get("/public/industries")
 async def industries():
-    return {"industries": {k: {**v, "plans": [p for p in PLANS.values() if p.get("industry") == k]} for k, v in INDUSTRIES.items()}, "modes": MODE_LABEL}
+    return {"industries": {k: {**v, "plans": [p for p in PLANS.values() if p.get("industry") == k and p.get("active", True) is not False]} for k, v in INDUSTRIES.items()}, "modes": MODE_LABEL}

@@ -171,7 +171,7 @@ async def register(voucher_type: str = "sales", from_date: Optional[str] = None,
     rows = []
     for v in vs:
         t = v.get("totals") or {}
-        rows.append({"voucher_id": v["id"], "date": v["date"], "voucher_no": v["voucher_no"], "party": v["party_name"],
+        rows.append({"voucher_id": v["id"], "date": v["date"], "voucher_no": v["voucher_no"], "invoice_no": v.get("reference_no") or v["voucher_no"], "party": v["party_name"],
                      "gstin": gst.get(v["party_ledger_id"], ""), "taxable": t.get("taxable", v["amount"]),
                      "cgst": t.get("cgst", 0), "sgst": t.get("sgst", 0), "igst": t.get("igst", 0), "total": t.get("total", v["amount"])})
     totals = {k: round(sum(r[k] for r in rows), 2) for k in ("taxable", "cgst", "sgst", "igst", "total")}

@@ -151,3 +151,11 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 
 ## Round 19 - Offline version link (Nov 2026) - DONE
 - Home page hero link "Offline version - visit www.hannusoft.in" and footer link (https://www.hannusoft.in, new tab); online only, offline build frozen
+
+## 2026-11-30 — Round 22 + Round 21 + Round 20 close-out
+- Round 22: Billing Only (Wholesale/Services, trial and paid ₹2,500) dashboard fixed (no stuck Loading); simple BillingHome; 7-item sidebar; voucher shortcuts/hotkeys and Record Payment/Expense hidden; route guard sends non-billing URLs to dashboard; Mark paid / Part paid on invoices; all 5 invoice formats.
+- Round 21 online: Forgot password (/forgot-password, /reset-password) via Emergent-managed Resend email; hashed single-use tokens, 60 min expiry, 3/hour, same reply for unknown emails; failed sends don't use up a slot; email 429 -> friendly 503.
+- Round 21 offline: optional start-up password (Licence page), unlock screen, Forgot = licence key (if activated) + one-time recovery code, no internet; 5 wrong tries -> 1 min wait. In offline/round15/offline-patch-r21.txt (v1.0.14 + side menu + rename + Round 20 bank upload/OCR + password). Workflow now uses r21 patch.
+- Round 20: 320px header brand fits; /public/industries hides inactive plans.
+- Tests: iteration_35 (round22 16/16, pwreset 4/4, regression ok except known test artifacts).
+- Backlog: Sales Register show INV numbers + hide project filter in Billing Only; hide Project column/contractor fields in Billing Only; DocEditor init overwrite race; dashboard when no FY; test_easybooks_api user-cap test artifact; optional server-side block of /api/vouchers for Billing Only.

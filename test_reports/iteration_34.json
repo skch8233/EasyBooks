@@ -1,0 +1,37 @@
+{
+  "summary": "Round 20 Mobile Header Fix + regression. Public header (PublicNav.jsx) measured on /welcome,/pricing,/solutions,/about,/demo at 320/360/375/390/414/768/1280 px (35 combos). In every case document scrollWidth == viewport (no horizontal scroll), nav-trial and nav-mobile-toggle sit fully inside the viewport, and the label is 'Free Trial' below 640px and 'Start Free Trial' from 640px up. 360-1280: 30/30 PASS. 320px: 5/5 FAIL on the 'brand fully visible' rule. The brand text is cut with an ellipsis ('EASYTALLY BO...', span scrollWidth > clientWidth) on all 5 pages; the trial button and toggle are fine. Mobile menu at 320/390: opens and closes, and pricing/about/demo/features/login/solution links all navigate correctly. nav-trial -> /signup at 320/390/1280. Round 19 links: landing-offline-version-link and footer-offline-version-link (on /welcome,/pricing,/about,/demo,/solutions) both href https://www.hannusoft.in, _blank, noopener noreferrer. Regression (-n 0, 21*/20*/19*/18*/17*/15*/10*/9*): 146/147. The one failure (15b test_public_industries_prices: college {15000,18500,20000}) is a test artifact from 19 test_create_custom_plan, explained below. Test fixed, backend restarted, 15b re-run 9/9 -> 147/147. UI smoke: admin login -> dashboard Create Invoice -> /erp/invoices/new OK. CA Clients -> Add client TEST_BankUI34_* -> Client profile -> upload sbi_statement.csv (SBI): '6 entries read', 'All balances check out'. Bulk approve: '4 posted, 2 need review'; the 2 rows at 45% confidence are held with a clear toast, and single approve on them is also blocked with a toast (correct guard). Choosing a ledger in the picker and then approving posts them. Reconciliation: 'Reconciled - statement and books agree', difference 0.00, matched 6. bank_cleanup.py run: 0 TEST_Bank/TEST_R21 businesses left.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/public/industries (industry.py:563)", "issue": "Lists every plan in in-memory PLANS, including ones with active=False, so a plan the superadmin deactivates still shows publicly. Filter p.get('active', True)."},
+      {"endpoint": "POST /api/super/plans", "issue": "There is no endpoint to delete or retire a custom plan, and PLANS is only refreshed by load_plan_overrides (which adds and never removes). Removing a plan_settings doc does not take effect until the backend restarts."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PublicHeader brand (PublicNav.jsx line 32)", "issue": "At 320px the 'EASYTALLY BOOKS' text is cut with an ellipsis ('EASYTALLY BO...') on all public pages, which fails the 'nothing cut off' requirement. It fits from 360px up. Measured: about 131px free for the text, about 142px needed at 15px font. Options: below 360px use text-[13px]/[14px] with tracking-tight, a h-7 w-7 logo, or gap-1 / px-2.5 on the trial button. Ellipsis kept as a fallback.", "selector": "[data-testid='nav-home'] span", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/welcome hero at 320px", "issues": ["The 'Offline version / visit www.hannusoft.in ->' link wraps into 3 loose columns (label, text, arrow spread across the row). Works, but looks uneven."]},
+      {"screen": "Bank review", "issues": ["A low-confidence row with a 'New: <party>' suggestion can't be confirmed as a new ledger from the inline picker, which only lists existing ledgers. The user has to pick an existing ledger or use the edit dialog. Consider a 'Confirm new ledger' option."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round15b_industry_extra.py", "/app/test_reports/pytest/iter34_regression.xml"],
+  "action_items": [
+    "Header 320px: make the brand text fit without truncation (smaller brand font/logo or tighter gaps below 360px)",
+    "public/industries: hide inactive plans",
+    "Optional: let the superadmin remove/retire custom plans, and drop them from in-memory PLANS when removed"
+  ],
+  "critical_code_review_comments": [
+    "tests/conftest.py pytest_sessionfinish -> bank_cleanup() deletes ALL TEST_Bank* businesses by prefix. During this run it deleted my UI-created TEST_BankUI34 client in the middle of the UI flow (pytest finished while the browser test was running). Any concurrent run or manual UI test is affected. Cleanup should go by ids the tests recorded, not by prefix.",
+    "test_round19_superadmin creates a custom plan that stays in backend memory after teardown (it only deletes the DB doc). Later tests see an extra plan until the backend restarts.",
+    "bank_cleanup also deletes users ^test_r21 globally (carried over from iter33)."
+  ],
+  "updated_files": ["/app/backend/tests/test_round15b_industry_extra.py (ignore plan keys starting test_ when checking default prices)"],
+  "success_rate": {"backend": "100% (147/147 after test-infra fix)", "frontend": "~86% of header viewport checks (30/35; 320px brand truncation); all other tested flows 100%"},
+  "seed_data_creation": "Created and removed TEST_BankUI34_* client businesses (2 total: one was deleted by the pytest sessionfinish prefix cleanup, the other by bank_cleanup.py). 0 left. Backend restarted once to clear the leftover in-memory custom test plan. Public prices confirmed back to defaults (retail multi 8500, college 15000/18500). plan_settings empty.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Header check script: measure document.documentElement.scrollWidth vs clientWidth, the nav-trial/nav-mobile-toggle bounding boxes, and '[data-testid=nav-home] span' scrollWidth > clientWidth (truncation) at 320..1280. Don't run UI bank tests while pytest is running: conftest sessionfinish deletes all TEST_Bank* businesses. Low-confidence (<75%) bank rows need a ledger chosen (txn-ledger-N picker) before approve. CA add-client state values look like '27-Maharashtra'. Run pytest env as in the briefing; after the 19 superadmin tests, restart the backend to clear the test custom plan from memory."
+}

@@ -11,12 +11,12 @@ const Tile = ({ label, value, sub, icon: I, testid }) => (
   </div>
 );
 
-export const DashboardInvoices = ({ inv, canWrite }) => {
+export const DashboardInvoices = ({ inv, canWrite, simple }) => {
   const nav = useNavigate();
   const erp = inv.source === "erp";
   const newInvoice = erp ? "/erp/invoices/new" : "/voucher/sales";
   const all = erp ? "/erp/invoices" : "/reports/sales-register";
-  const actions = [["Record Payment", HandCoins, "/voucher/receipt", "record-payment"], ["Record Expense", Receipt, erp ? "/erp/expenses" : "/voucher/payment", "record-expense"],
+  const actions = [...(simple ? [] : [["Record Payment", HandCoins, "/voucher/receipt", "record-payment"], ["Record Expense", Receipt, erp ? "/erp/expenses" : "/voucher/payment", "record-expense"]]),
     ["All Invoices", FileText, all, "all-invoices"], ["Pending Payments", Clock, erp ? "/erp/invoices?status=overdue" : "/reports/receivables", "pending-payments"]];
   return (
     <section className="rounded-2xl border bg-gradient-to-br from-emerald-50/70 to-white p-5 space-y-5" data-testid="dashboard-invoices">

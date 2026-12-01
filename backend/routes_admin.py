@@ -1,4 +1,5 @@
 import os
+from datetime import date
 import re
 from typing import List, Literal, Optional
 
@@ -166,6 +167,11 @@ async def get_logo(user=Depends(ANY)):
 @router.get("/financial-years")
 async def list_fy(user=Depends(ANY)):
     fys = await db.financial_years.find({"business_id": user["business_id"]}, NO_ID).sort("start_date", -1).to_list(100)
+    if not fys:
+        t = date.today()
+        fy = {**fy_doc(t.year if t.month >= 4 else t.year - 1, user["business_id"]), "is_active": True}
+        await db.financial_years.update_one({"business_id": user["business_id"], "start_date": fy["start_date"]}, {"$setOnInsert": fy}, upsert=True)
+        fys = await db.financial_years.find({"business_id": user["business_id"]}, NO_ID).to_list(100)
     return clean(fys)
 
 

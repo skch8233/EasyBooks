@@ -1,3 +1,5 @@
+import { useApp } from "@/context/AppContext";
+import { isBillingOnly } from "@/lib/industry";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { Lock, Briefcase } from "lucide-react";
@@ -24,22 +26,25 @@ const Locked = ({ st }) => (
 );
 
 export default function ErpShell() {
+  const { industry } = useApp();
   const [st, setSt] = useState(null);
   const load = useCallback(() => api.get("/erp/status").then((r) => setSt(r.data)), []);
   useEffect(() => { load(); }, [load]);
   if (!st) return <div className="text-slate-500">Loading...</div>;
   const perm = (a) => !!st.my_permissions?.[a];
+  const billing = isBillingOnly(industry);
+  const tabs = billing ? [["/erp/invoices", "Invoices", "invoices"], ["/erp/parties", "Client List", "parties"], ["/erp/settings", "Invoice Settings", "settings"]] : TABS;
   return (
     <ErpCtx.Provider value={{ st, perm, reload: load }}>
       <div className="space-y-6" data-testid="erp-shell">
         <div className="flex flex-wrap items-center gap-3">
           <Briefcase className="h-7 w-7 text-emerald-600" />
-          <h1 className="font-heading text-3xl font-extrabold tracking-tight">Projects / ERP</h1>
+          <h1 className="font-heading text-3xl font-extrabold tracking-tight">{billing ? "Invoices" : "Projects / ERP"}</h1>
           {st.industry && <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold" data-testid="erp-industry">{st.industry}</span>}
         </div>
         {!st.active ? <Locked st={st} /> : <>
           <div className="flex gap-1 overflow-x-auto border-b no-print">
-            {TABS.filter(([, , id]) => id !== "settings" || perm("settings")).map(([to, l, id]) => (
+            {tabs.filter(([, , id]) => id !== "settings" || perm("settings")).map(([to, l, id]) => (
               <NavLink key={id} to={to} end={to === "/erp"} data-testid={`erp-tab-${id}`}
                 className={({ isActive }) => `whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px ${isActive ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{l}</NavLink>
             ))}
