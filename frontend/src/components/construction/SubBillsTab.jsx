@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
+import { useApp } from "@/context/AppContext";
 import { amt, dmy, inr } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,7 +44,7 @@ export const SubBillsTab = ({ pid, canWrite }) => {
 };
 
 export const TdsTab = () => {
-  const { fy } = useApp_();
+  const { fy } = useApp();
   const [d, setD] = useState(null);
   useEffect(() => { if (fy) api.get("/con/tds-summary", { params: { from_date: fy.start_date, to_date: fy.end_date } }).then((r) => setD(r.data)).catch(() => setD(null)); }, [fy]);
   if (!d) return <div className="text-slate-500">Loading...</div>;

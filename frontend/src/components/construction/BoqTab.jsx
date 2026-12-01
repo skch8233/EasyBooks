@@ -44,7 +44,7 @@ export const BoqTab = ({ pid, canWrite }) => {
       </Card>}
       <Card className="overflow-x-auto">
         <table className="w-full text-sm min-w-[900px]" data-testid="boq-table"><thead><tr className="text-left"><Th>No</Th><Th>Description</Th><Th>Unit</Th><Th r>BOQ qty</Th><Th r>Rate</Th><Th r>Amount</Th><Th r>Measured</Th><Th r>Billed</Th><Th r>Balance</Th><Th>Progress</Th><Th /></tr></thead>
-          <tbody>{(boq?.items || []).length === 0 && <tr><td colSpan={11} className="py-8 text-center text-slate-500">No BOQ items yet. Add them from the work order.</td></tr>}
+          <tbody>{(boq?.items || []).length === 0 && <tr><td colSpan={11} className="py-8 text-center text-slate-500">{boq ? "No BOQ items yet. Add them from the work order." : "Loading..."}</td></tr>}
             {(boq?.items || []).map((r) => <tr key={r.id} className="border-t" data-testid={`boq-row-${r.id}`}>
               <Td className="font-mono">{r.code}</Td><Td>{r.description}</Td><Td>{r.unit}</Td><Td r>{r.qty}</Td><Td r>{amt(r.rate)}</Td><Td r>{amt(r.amount)}</Td>
               <Td r><span className={r.excess ? "text-red-600 font-semibold" : ""}>{r.measured_qty}</span></Td><Td r>{r.billed_qty}</Td><Td r>{r.balance_qty}</Td>

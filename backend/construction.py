@@ -88,8 +88,11 @@ async def edit_boq(iid: str, body: BoqIn, user=Depends(WRITE)):
     b = await db.con_boq.find_one({"id": iid, "business_id": bid}, NO_ID)
     if not b:
         raise HTTPException(404, "BOQ item not found")
-    if b["rate"] != body.rate and await db.con_measurements.find_one({"boq_id": iid, "ra_status": "certified"}):
-        raise HTTPException(400, "The rate can't change after an RA bill is certified for this item. Add a new BOQ item (extra item) instead.")
+    billed = sum(m["qty"] for m in await db.con_measurements.find({"boq_id": iid, "ra_status": "certified"}, NO_ID).to_list(20000))
+    if billed and (b["rate"] != body.rate or b["gst_rate"] != body.gst_rate or b.get("hsn", "") != body.hsn):
+        raise HTTPException(400, "Rate, GST and HSN can't change after an RA bill is certified for this item. Add a new BOQ item (extra item) instead.")
+    if body.qty + 1e-9 < billed:
+        raise HTTPException(400, f"BOQ quantity can't be less than the {q3(billed)} {b['unit']} already billed")
     upd = {k: v for k, v in body.model_dump().items() if k != "project_id"}
     upd["code"] = upd["code"].strip() or b["code"]
     await db.con_boq.update_one({"id": iid}, {"$set": upd})
@@ -247,6 +250,7 @@ async def certify_ra(rid: str, user=Depends(WRITE)):
         raise HTTPException(400, "This RA bill is already certified or cancelled")
     if not await db.con_ra_bills.find_one_and_update({"id": rid, "status": "draft"}, {"$set": {"status": "certifying"}}):
         raise HTTPException(409, "This bill is being certified already")
+    ids = []
     try:
         p = await _project(bid, r["project_id"])
         client = await _client_ledger(bid, p)
@@ -257,7 +261,8 @@ async def certify_ra(rid: str, user=Depends(WRITE)):
                                             narration=f"RA bill {r['ra_no']} · {p['code']} {p['name']}"[:250],
                                             items=[Item(description=f"{l['code']} {l['description']}"[:200], hsn=l["hsn"], unit=l["unit"], qty=l["this_qty"], rate=l["rate"],
                                                         gst_rate=l["gst_rate"] if r["gst_type"] != "none" else 0) for l in r["lines"] if l["this_qty"] > 0]), user)
-        ids, t = [v1["id"]], r["totals"]
+        ids.append(v1["id"])
+        t = r["totals"]
         dr = []
         if t["tds"]:
             dr.append(Entry(ledger_id=await sys_ledger(bid, "tds_receivable", "TDS Receivable (194C)", "current_assets"), debit=t["tds"]))
@@ -271,6 +276,8 @@ async def certify_ra(rid: str, user=Depends(WRITE)):
                                                 entries=dr + [Entry(ledger_id=client, credit=t["deductions"])]), user)
             ids.append(v2["id"])
     except Exception:
+        for vid in ids:
+            await cancel_voucher(vid, CancelIn(reason="RA bill certification failed - rolled back"), user)
         await db.con_ra_bills.update_one({"id": rid}, {"$set": {"status": "draft"}})
         raise
     await db.con_ra_bills.update_one({"id": rid}, {"$set": {"status": "certified", "number": number, "voucher_ids": ids, "certified_by": user["name"], "certified_at": now_iso()}})
@@ -288,8 +295,8 @@ async def cancel_ra(rid: str, body: ReasonIn, user=Depends(WRITE)):
     r = await get_ra(rid, user)
     if r["status"] != "certified":
         raise HTTPException(400, "Only certified RA bills can be cancelled")
-    if await db.con_ra_bills.find_one({"business_id": user["business_id"], "project_id": r["project_id"], "status": "certified", "ra_no": {"$gt": r["ra_no"]}}):
-        raise HTTPException(400, "Cancel the later RA bills of this project first, so previous quantities stay correct")
+    if await db.con_ra_bills.find_one({"business_id": user["business_id"], "project_id": r["project_id"], "status": {"$in": ["certified", "draft", "certifying"]}, "ra_no": {"$gt": r["ra_no"]}}):
+        raise HTTPException(400, "Cancel (or delete the draft of) the later RA bills of this project first, so previous quantities stay correct")
     for vid in r["voucher_ids"]:
         await cancel_voucher(vid, CancelIn(reason=f"RA bill cancelled: {body.reason}"), user)
     await db.con_ra_bills.update_one({"id": rid}, {"$set": {"status": "cancelled", "cancel_reason": body.reason}})

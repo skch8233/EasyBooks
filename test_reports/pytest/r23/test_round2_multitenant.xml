@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="16" time="12.854" timestamp="2026-12-01T00:58:38.108204+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round2_multitenant.TestSignup" name="test_signup_trial_seeded" time="0.761" /><testcase classname="tests.test_round2_multitenant.TestSignup" name="test_duplicate_email" time="0.262" /><testcase classname="tests.test_round2_multitenant.TestSignup" name="test_signup_validation" time="0.275" /><testcase classname="tests.test_round2_multitenant.TestIsolation" name="test_cross_tenant" time="2.564" /><testcase classname="tests.test_round2_multitenant.TestUserLimit" name="test_trial_limit_2" time="0.847" /><testcase classname="tests.test_round2_multitenant.TestExpired" name="test_expired_read_only" time="0.626"><failure message="TypeError: string indices must be integers, not 'str'">self = &lt;test_round2_multitenant.TestExpired object at 0xfebb7ba5e890&gt;
+
+    def test_expired_read_only(self):
+        E = sess(*EXPIRED)
+        st = E.get(f"{API}/billing/status").json()
+        assert st["status"] == "expired"
+&gt;       L = lmap(E)
+            ^^^^^^^
+
+tests/test_round2_multitenant.py:150: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_round2_multitenant.py:60: in lmap
+    return {l["name"]: l for l in s.get(f"{API}/ledgers").json()}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+.0 = &lt;dict_keyiterator object at 0xfebb7ba63510&gt;
+
+&gt;   return {l["name"]: l for l in s.get(f"{API}/ledgers").json()}
+            ^^^^^^^^^
+E   TypeError: string indices must be integers, not 'str'
+
+tests/test_round2_multitenant.py:60: TypeError</failure></testcase><testcase classname="tests.test_round2_multitenant.TestBilling" name="test_plans" time="0.078"><failure message="KeyError: 'basic'">self = &lt;test_round2_multitenant.TestBilling object at 0xfebb7ba5f0d0&gt;
+A = &lt;requests.sessions.Session object at 0xfebb7d61a350&gt;
+
+    def test_plans(self, A):
+        d = A.get(f"{API}/billing/plans").json()
+        p = {x["key"]: x for x in d["plans"]}
+&gt;       assert p["basic"]["total"] == 7670 and p["pro"]["total"] == 11800
+               ^^^^^^^^^^
+E       KeyError: 'basic'
+
+tests/test_round2_multitenant.py:166: KeyError</failure></testcase><testcase classname="tests.test_round2_multitenant.TestPlatformLicence" name="test_non_super_403" time="0.241" /><testcase classname="tests.test_round2_multitenant.TestPlatformLicence" name="test_extend_and_licence_flow" time="2.995" /><testcase classname="tests.test_round2_multitenant.TestPlatformLicence" name="test_extend_validation" time="0.168" /><testcase classname="tests.test_round2_multitenant.TestGST" name="test_gupta_oct_2026" time="0.613" /><testcase classname="tests.test_round2_multitenant.TestGST" name="test_bad_month" time="0.176" /><testcase classname="tests.test_round2_multitenant.TestGST" name="test_gstr_computation_new_business" time="1.474" /><testcase classname="tests.test_round2_multitenant.TestBranding" name="test_settings_upi_and_logo" time="1.241" /><testcase classname="tests.test_round2_multitenant.TestBranding" name="test_logo_isolated" time="0.087" /><testcase classname="tests.test_round2_multitenant.TestRegressionNewBiz" name="test_tb_bs" time="0.349" /></testsuite></testsuites>

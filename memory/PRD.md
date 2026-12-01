@@ -159,3 +159,10 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Round 20: 320px header brand fits; /public/industries hides inactive plans.
 - Tests: iteration_35 (round22 16/16, pwreset 4/4, regression ok except known test artifacts).
 - Backlog: Sales Register show INV numbers + hide project filter in Billing Only; hide Project column/contractor fields in Billing Only; DocEditor init overwrite race; dashboard when no FY; test_easybooks_api user-cap test artifact; optional server-side block of /api/vouchers for Billing Only.
+
+## 2026-12-01 — Billing Only polish + Round 23 Construction & Contractors (online only)
+- Billing Only: Sales Register shows INV numbers, no project filter; invoice list hides Project column; editor hides Retention/Advance/Other deductions; new-invoice form no longer resets on a second load; FY auto-created when missing + no-fy-message; user-limit test uses fresh business.
+- Round 23: industry `construction` (complete only, ₹10,000 + GST; 3–8 users ₹13,500). backend/construction.py (/api/con): BOQ, measurement book (Nos×L×B×D), RA bills (prev/this/cumulative, TDS 194C, labour cess, retention; certify posts sales + deduction journal, rollback on failure; cancel latest only), sub-contractor bills with TDS payable, TDS & cess summary, workers, daily attendance, wages payment (Site Labour Wages). Pages /con/billing and /con/labour; Solutions/pricing/signup entries; printable RA bill.
+- Windows-safe rename: components/con -> components/construction (CON reserved name).
+- Tests: test_round23_construction.py (5), test_round23b_construction_extra.py (10); iteration_36.
+- Backlog: atomic RA draft/ra_no + attendance unique index & worker check; future-dated measurement block; BOQ delete 404; super-admin plan vs industry check; leaked test business in test_industry_and_plan; stale round2/3/4/5/8 tests; FY 500 error message; wages default month start; BOQ add button label; invoice editor date inputs.

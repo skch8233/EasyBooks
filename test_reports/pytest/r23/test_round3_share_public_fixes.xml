@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="14" time="9.126" timestamp="2026-12-01T00:58:51.749628+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round3_share_public_fixes.TestPublicPlans" name="test_public_plans_no_auth" time="0.132"><failure message="KeyError: 'basic'">self = &lt;test_round3_share_public_fixes.TestPublicPlans object at 0xffb7f76c5950&gt;
+
+    def test_public_plans_no_auth(self):
+        r = requests.get(f"{API}/public/plans")
+        assert r.status_code == 200
+        d = r.json()
+        p = {x["key"]: x for x in d["plans"]}
+&gt;       assert p["basic"]["price"] == 6500 and p["basic"]["total"] == 7670
+               ^^^^^^^^^^
+E       KeyError: 'basic'
+
+tests/test_round3_share_public_fixes.py:74: KeyError</failure></testcase><testcase classname="tests.test_round3_share_public_fixes.TestShare" name="test_share_sales" time="0.998" /><testcase classname="tests.test_round3_share_public_fixes.TestShare" name="test_share_non_sales_400" time="0.452" /><testcase classname="tests.test_round3_share_public_fixes.TestShare" name="test_share_cross_tenant_404" time="0.794" /><testcase classname="tests.test_round3_share_public_fixes.TestShare" name="test_public_invoice" time="0.227"><failure message="AssertionError: assert {'address', '... 'email', ...} &lt;= {'address', '... 'email', ...}&#10;  &#10;  Extra items in the left set:&#10;  'pan'">self = &lt;test_round3_share_public_fixes.TestShare object at 0xffb7f7127f50&gt;
+A = &lt;requests.sessions.Session object at 0xffb7f7139810&gt;
+sales_A = {'project_id': None, 'project_code': '', 'project_name': '', 'invoice_format': 'goods', ...}
+
+    def test_public_invoice(self, A, sales_A):
+        tok = A.post(f"{API}/vouchers/{sales_A['id']}/share").json()["token"]
+        r = requests.get(f"{API}/public/invoice/{tok}")
+        assert r.status_code == 200, r.text
+        d = r.json()
+        v = d["voucher"]
+        assert v["voucher_no"] == sales_A["voucher_no"] and v["totals"]["total"] == 1050
+        assert "entries" not in v and "business_id" not in v and "share_token" not in v and "id" not in v
+        assert d["settings"]["company_name"] == "TEST_r3a Traders"
+&gt;       assert set(d["settings"]) &lt;= {"company_name", "address", "state", "gstin", "phone", "email", "upi_id", "bank_name", "bank_account", "bank_ifsc", "invoice_terms", "has_logo"}
+E       AssertionError: assert {'address', '... 'email', ...} &lt;= {'address', '... 'email', ...}
+E         
+E         Extra items in the left set:
+E         'pan'
+
+tests/test_round3_share_public_fixes.py:111: AssertionError</failure></testcase><testcase classname="tests.test_round3_share_public_fixes.TestShare" name="test_public_invalid_token" time="0.261" /><testcase classname="tests.test_round3_share_public_fixes.TestShare" name="test_gupta_existing_token" time="0.754" /><testcase classname="tests.test_round3_share_public_fixes.TestRestore" name="test_foreign_restore_400_and_intact" time="0.853" /><testcase classname="tests.test_round3_share_public_fixes.TestRestore" name="test_own_restore_200" time="0.499" /><testcase classname="tests.test_round3_share_public_fixes.TestExpiredWrites" name="test_admin_writes_402" time="0.827"><failure message="AssertionError: assert 423 == 402&#10; +  where 423 = &lt;Response [423]&gt;.status_code&#10; +    where &lt;Response [423]&gt; = post('https://bharat-books-10--8pob58tc.preview.emergentagent.com/api/settings/logo', files={'file': ('l.png', b'\x89PNG', 'image/png')})&#10; +      where post = &lt;requests.sessions.Session object at 0xffb7f700d150&gt;.post">self = &lt;test_round3_share_public_fixes.TestExpiredWrites object at 0xffb7f712e550&gt;
+
+    def test_admin_writes_402(self):
+        E = sess(*EXPIRED)
+        s = E.get(f"{API}/settings").json()
+        assert E.put(f"{API}/settings", json={"company_name": s["company_name"]}).status_code == 402
+&gt;       assert E.post(f"{API}/settings/logo", files={"file": ("l.png", b"\x89PNG", "image/png")}).status_code == 402
+E       AssertionError: assert 423 == 402
+E        +  where 423 = &lt;Response [423]&gt;.status_code
+E        +    where &lt;Response [423]&gt; = post('https://bharat-books-10--8pob58tc.preview.emergentagent.com/api/settings/logo', files={'file': ('l.png', b'\x89PNG', 'image/png')})
+E        +      where post = &lt;requests.sessions.Session object at 0xffb7f700d150&gt;.post
+
+tests/test_round3_share_public_fixes.py:163: AssertionError</failure></testcase><testcase classname="tests.test_round3_share_public_fixes.TestSignupGSTIN" name="test_invalid_gstin_400" time="0.147" /><testcase classname="tests.test_round3_share_public_fixes.TestLicence" name="test_parallel_activation_and_revoke_audit" time="1.754" /><testcase classname="tests.test_round3_share_public_fixes.TestGSTR1Counts" name="test_unique_counts" time="0.927" /><testcase classname="tests.test_round3_share_public_fixes.TestSettingsPartial" name="test_company_only_keeps_upi_bank" time="0.400" /></testsuite></testsuites>

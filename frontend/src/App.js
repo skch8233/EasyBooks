@@ -53,6 +53,8 @@ import Patients from "@/pages/industry/Patients";
 import Pharmacy from "@/pages/industry/Pharmacy";
 import Recurring from "@/pages/industry/Recurring";
 import Tds from "@/pages/industry/Tds";
+import ConBilling from "@/pages/industry/ConBilling";
+import ConLabour from "@/pages/industry/ConLabour";
 import ErpReports from "@/pages/erp/ErpReports";
 import { OFFLINE } from "@/lib/offline";
 import { isBillingOnly } from "@/lib/industry";
@@ -115,6 +117,8 @@ function App() {
             <Route path="pharmacy" element={<Pharmacy />} />
             <Route path="recurring" element={<Recurring />} />
             <Route path="tds" element={<Tds />} />
+            <Route path="con/billing" element={<ConBilling />} />
+            <Route path="con/labour" element={<ConLabour />} />
             <Route path="subscription" element={<Subscription />} />
             <Route path="platform" element={<Navigate to="/super-admin" replace />} />
             <Route path="super-admin" element={<SuperAdmin />} />

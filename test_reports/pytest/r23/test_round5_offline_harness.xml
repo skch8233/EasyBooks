@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="8" skipped="0" tests="11" time="2.875" timestamp="2026-12-01T00:59:11.288069+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_01_status_fresh" time="1.851" /><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_02_signup_once" time="0.002"><failure message="AssertionError: {&quot;detail&quot;:[{&quot;type&quot;:&quot;missing&quot;,&quot;loc&quot;:[&quot;body&quot;,&quot;industry_type&quot;],&quot;msg&quot;:&quot;Field required&quot;,&quot;input&quot;:{&quot;business_name&quot;:&quot;TEST_Off&quot;,&quot;name&quot;:&quot;TEST Owner&quot;,&quot;email&quot;:&quot;owner@example.com&quot;,&quot;password&quot;:&quot;secret1&quot;,&quot;phone&quot;:&quot;&quot;,&quot;state&quot;:&quot;&quot;,&quot;gstin&quot;:&quot;&quot;},&quot;url&quot;:&quot;https://errors.pydantic.dev/2.14/v/missing&quot;}]}&#10;assert 422 == 200&#10; +  where 422 = &lt;Response [422]&gt;.status_code">self = &lt;test_round5_offline_harness.TestOfflineHarness object at 0xff7b78913310&gt;
+srv = None
+
+    def test_02_signup_once(self, srv):
+        body = {"business_name": "TEST_Off", "name": "TEST Owner", "email": "owner@example.com", "password": "secret1", "phone": "", "state": "", "gstin": ""}
+        r = requests.post(f"{URL}/api/auth/signup", json=body)
+&gt;       assert r.status_code == 200, r.text
+E       AssertionError: {"detail":[{"type":"missing","loc":["body","industry_type"],"msg":"Field required","input":{"business_name":"TEST_Off","name":"TEST Owner","email":"owner@example.com","password":"secret1","phone":"","state":"","gstin":""},"url":"https://errors.pydantic.dev/2.14/v/missing"}]}
+E       assert 422 == 200
+E        +  where 422 = &lt;Response [422]&gt;.status_code
+
+tests/test_round5_offline_harness.py:89: AssertionError</failure></testcase><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_03_write_ok_in_trial" time="0.000"><failure message="KeyError: 'h'">self = &lt;test_round5_offline_harness.TestOfflineHarness object at 0xff7b78326b50&gt;
+srv = None
+
+    def test_03_write_ok_in_trial(self, srv):
+&gt;       r = requests.post(f"{URL}/api/ledgers", headers=self.st["h"], json={"name": "TEST L0", "group": "sundry_debtors", "opening_balance": 0, "opening_type": "Dr"})
+                                                        ^^^^^^^^^^^^
+E       KeyError: 'h'
+
+tests/test_round5_offline_harness.py:96: KeyError</failure></testcase><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_03b_offline_session" time="0.232" /><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_04_invalid_codes" time="0.007"><failure message="KeyError: 'h'">self = &lt;test_round5_offline_harness.TestOfflineHarness object at 0xff7b78326090&gt;
+srv = None
+
+    def test_04_invalid_codes(self, srv):
+        code = _valid_code()
+        pre, body, sig = code.split(".")
+        bad = [
+            "garbage",
+            f"EBOL2.{body}.{sig}",
+            f"{pre}.{body[:-2]}{'AA' if body[-2:] != 'AA' else 'BB'}.{sig}",
+            f"{pre}.{body}.{sig[:-3]}{'xyz' if sig[-3:] != 'xyz' else 'abc'}",
+        ]
+        # forge payload with far expiry, reuse original sig
+        import base64, json
+        p = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+        p["e"] = "2099-12-31"
+        forged = base64.urlsafe_b64encode(json.dumps(p, separators=(",", ":")).encode()).decode().rstrip("=")
+        bad.append(f"{pre}.{forged}.{sig}")
+        for c in bad:
+&gt;           r = requests.post(f"{URL}/api/offline/licence", headers=self.st["h"], json={"code": c})
+                                                                    ^^^^^^^^^^^^
+E           KeyError: 'h'
+
+tests/test_round5_offline_harness.py:122: KeyError</failure></testcase><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_04b_pc_lock" time="0.004"><failure message="KeyError: 'h'">self = &lt;test_round5_offline_harness.TestOfflineHarness object at 0xff7b78327850&gt;
+srv = None
+
+    def test_04b_pc_lock(self, srv):
+        s = requests.get(f"{URL}/api/offline/status").json()
+        assert s["machine_id"] == _mid()
+        base = {"k": "EB-TR5B-TR5B-TR5B-TR5B", "n": "x", "b": "x", "p": "offline_first", "i": date.today().isoformat(),
+                "e": (date.today() + timedelta(days=365)).isoformat(), "d": 8}
+        other = _sign({**base, "m": "AAAA-BBBB-CCCC-DDDD"})
+&gt;       r = requests.post(f"{URL}/api/offline/licence", headers=self.st["h"], json={"code": other})
+                                                                ^^^^^^^^^^^^
+E       KeyError: 'h'
+
+tests/test_round5_offline_harness.py:133: KeyError</failure></testcase><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_05_expired_code" time="0.001"><failure message="KeyError: 'h'">self = &lt;test_round5_offline_harness.TestOfflineHarness object at 0xff7b78327dd0&gt;
+srv = None
+
+    def test_05_expired_code(self, srv):
+        past = (date.today() - timedelta(days=1)).isoformat()
+        c = _sign({"k": "EB-TEST-TEST-TEST-TEST", "n": "x", "b": "x", "p": "offline_first", "i": "2024-01-01", "e": past, "d": 8, "m": _mid()})
+&gt;       r = requests.post(f"{URL}/api/offline/licence", headers=self.st["h"], json={"code": c})
+                                                                ^^^^^^^^^^^^
+E       KeyError: 'h'
+
+tests/test_round5_offline_harness.py:143: KeyError</failure></testcase><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_06_valid_code" time="0.001"><failure message="KeyError: 'h'">self = &lt;test_round5_offline_harness.TestOfflineHarness object at 0xff7b78338490&gt;
+srv = None
+
+    def test_06_valid_code(self, srv):
+        code = _valid_code()
+&gt;       r = requests.post(f"{URL}/api/offline/licence", headers=self.st["h"], json={"code": code})
+                                                                ^^^^^^^^^^^^
+E       KeyError: 'h'
+
+tests/test_round5_offline_harness.py:148: KeyError</failure></testcase><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_07_write_works" time="0.000"><failure message="KeyError: 'h'">self = &lt;test_round5_offline_harness.TestOfflineHarness object at 0xff7b78338b50&gt;
+srv = None
+
+    def test_07_write_works(self, srv):
+&gt;       r = requests.post(f"{URL}/api/ledgers", headers=self.st["h"], json={"name": "TEST L", "group": "sundry_debtors", "opening_balance": 0, "opening_type": "Dr"})
+                                                        ^^^^^^^^^^^^
+E       KeyError: 'h'
+
+tests/test_round5_offline_harness.py:156: KeyError</failure></testcase><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_08_spa_fallback" time="0.015" /><testcase classname="tests.test_round5_offline_harness.TestOfflineHarness" name="test_09_trial_ended_blocks_writes" time="0.651"><failure message="KeyError: 'h'">self = &lt;test_round5_offline_harness.TestOfflineHarness object at 0xff7b78339890&gt;
+srv = None
+
+    def test_09_trial_ended_blocks_writes(self, srv):
+        import json, licensing
+        old = {k: os.environ.get(k) for k in ("EB_MACHINE_ID", "LICENCE_PUBLIC_KEY")}
+        os.environ["EB_MACHINE_ID"] = MACHINE_SEED
+        os.environ["LICENCE_PUBLIC_KEY"] = "G8Jy7VEVHgl6Vp6oRf645qoqsqcoEf3XqWXiJG8-E_g"
+        try:
+            d = (date.today() - timedelta(days=40)).isoformat()
+            tok = licensing._pack({"i": d, "s": date.today().isoformat(), "m": licensing.machine_id()})
+        finally:
+            for k, v in old.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        (DATA / "licence.json").write_text(json.dumps({"trial": tok, "last_seen": date.today().isoformat()}))
+        SHADOW.write_text(tok)
+        s = requests.get(f"{URL}/api/offline/status").json()
+        assert s["status"] == "expired" and "trial has ended" in s["reason"], s
+&gt;       r = requests.post(f"{URL}/api/ledgers", headers=self.st["h"], json={"name": "TEST L9", "group": "sundry_debtors", "opening_balance": 0, "opening_type": "Dr"})
+                                                        ^^^^^^^^^^^^
+E       KeyError: 'h'
+
+tests/test_round5_offline_harness.py:189: KeyError</failure></testcase></testsuite></testsuites>

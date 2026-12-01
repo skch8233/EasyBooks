@@ -1,0 +1,52 @@
+{
+  "summary": "Round 23 testing of the Construction & Contractors industry (online) and the 5 earlier fixes. BACKEND: test_round23_construction.py passes 5/5. I added test_round23b_construction_extra.py, which passes 10/10. It covers: a billing-mode signup falls back to complete; super admin config accepts construction; the super admin plan list has construction_complete at 10000 and construction_complete_multi at 13500; a billing plan for construction is refused. Roles: project_manager and data_entry can record measurements and attendance, but get 403 on BOQ add, RA create/certify, worker add and wage pay. Viewer gets 403 on writes and 200 on reads. A worker can't be marked on two sites on the same day. BOQ delete is refused when the item has measurements. Certify then cancel: client balance = net payable, trial balance is balanced, vouchers are reversed, measurements are freed and billed_value goes back to 0. Wage pay posts a payment voucher to 'Site Labour Wages' and attendance shows paid. GET /financial-years auto-creates exactly one active FY. Full regression: every file in /app/backend/tests was run one at a time with -n 0. 31 of 37 files pass. round19 overview_shape failed only because the industry count is now 6. I updated the test and it now passes. The 5 files still failing are stale tests or data/time artifacts, not Round 23 regressions (details under minor). FRONTEND: /pricing row pricing-row-construction-complete shows ₹10,000, + ₹1,800 GST and '3–8 users: ₹13,500'. /solutions/construction CRASHED with 'Cannot read properties of undefined (reading title)', because IndustryPreview had no 'construction' entry. I added it and the page now renders; the landing construction tab also shows its preview. The home page footer and nav list Construction & Contractors. /signup?industry=construction preselects construction and creates the workspace. The sidebar has BOQ & RA Bills, Site Labour and Projects & Contracts, plus full accounting. I tested these flows end to end in the UI on a TEST_ business: con-no-projects card with the link; BOQ add x3 and the totals; delete of an unmeasured item; measurements with Nos×L×B×D (preview 20) and direct qty, status Unbilled -> Billed, delete hidden after billing; RA bill with TDS 2 / cess 1 / retention 5 (gross 1,30,000, GST 23,400, net 1,43,000); Certify & post -> RA/PRJ-0001/01; the print window shows the RA bill with previous/this/up-to-date qty; cancel by reason prompt -> cancelled with the reversal toast; sub-contractor bill (GST 18,000, TDS 2,000, net 1,16,000) and the duplicate refused; TDS & Cess totals; workers add and toggle Active/Left (inactive worker hidden from attendance); All present, half day, OT and save; wages 1,250 (800+200 OT + 250) paid as PMT/2026-27/0001, attendance shows 'wages paid' and save is disabled. Project_manager UI: measurement form and attendance save are shown; BOQ form, RA form, certify, wages pay and worker form are hidden. The 5 fixes all pass on a fresh Billing Only business: the Sales Register shows 'Invoice No' INV/2026-27/0001, with no SAL and no project filter; the invoice list has no Project column; the editor hides Retention, Advance adjustment, Other deductions and Deduction note; PO and line typed right after the editor opened kept their values after 3.5 s (twice); with /api/financial-years forced to [] the app shows no-fy-message instead of loading forever.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/con/ra-bills/{id}/certify", "issue": "If the sales voucher (v1) is created but the deductions journal (v2) then fails, the except block only resets the status to draft. v1 stays active, so certifying again posts a duplicate sales voucher. Cancel v1 in the except path."},
+      {"endpoint": "POST /api/con/ra-bills", "issue": "The one-draft-per-project check is find-then-insert (not atomic), so two parallel requests can create two drafts with the same ra_no. ra_no = count+1 is also racy. Use a unique index on (business_id, project_id, status=draft) or a counter."},
+      {"endpoint": "POST /api/con/attendance", "issue": "worker_id is not checked against the business's con_workers (any string is accepted and stored). There is no unique index on (business_id, worker_id, date), so concurrent saves can duplicate rows."},
+      {"endpoint": "POST /api/con/measurements", "issue": "There is no future-date check (attendance has one). Measurements dated in the future are accepted."},
+      {"endpoint": "PUT /api/con/boq/{id}", "issue": "Only the rate is locked after certification. qty can be reduced below the billed qty, and gst_rate/hsn can be changed on certified items."},
+      {"endpoint": "DELETE /api/con/boq/{id}", "issue": "Returns ok:true for unknown ids (no 404)."},
+      {"endpoint": "PUT /api/super/orgs/{bid}/config", "issue": "The plan is not checked against industry_type (for example, construction_complete can be set on a retail org)."},
+      {"endpoint": "tests/test_round23_construction.py::test_industry_and_plan", "issue": "Creates a throwaway business 'x' (x<ts>@t.in) that is never cleaned up. It leaked on every run; I deleted the ones from these runs."},
+      {"endpoint": "regression (stale tests, not Round 23)", "issue": "round2_multitenant (2) and round3 test_public_plans_no_auth: legacy 'basic'/'pro' plans are no longer in /billing/plans. round3 TestExpiredWrites and round4 test_expired_402: expired@test.in is now past the 7-day grace, so it gets 423 locked instead of 402. round3 test_public_invoice: a 'pan' field was added to the public business. round8 test_fy_flow: the 8-user cap on admin's business (known artifact). round5_offline_harness (8): signup now requires industry_type (offline is out of scope). Update or retire these tests."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "IndustryPreview (Solutions page /solutions/construction)", "issue": "Runtime crash 'Cannot read properties of undefined (reading title)': there was no 'construction' entry in PREVIEWS. FIXED by testing agent (added a construction RA-bill preview). Please review the copy.", "selector": "[data-testid=solution-page-construction]", "priority": "HIGH (fixed)"}
+    ],
+    "integration_issues": [
+      {"flow": "Financial-years load error", "issue": "If GET /api/financial-years returns 500, the app drops to the public landing page (it effectively logs out) with no message. It doesn't hang, but there is no error message either. Consider showing no-fy-message or a retry option.", "affected_selectors": ["[data-testid=no-fy-message]"]}
+    ],
+    "design_issues": [
+      {"screen": "Site Labour > Wages", "issues": ["From/To both default to today. A week-start or month-start default would be more useful for wage runs."]},
+      {"screen": "Invoice editor (/erp/invoices/new)", "issues": ["Date and Due date use the native browser date input (mm/dd/yyyy) rather than the app's DateInput (dd-mm-yyyy) used in the construction screens. This is inconsistent."]},
+      {"screen": "BOQ form", "issues": ["The add button is icon-only ('+') with no label or aria-label."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round23_construction.py", "/app/backend/tests/test_round23b_construction_extra.py", "/app/tests/run_all_r23.sh", "/app/test_reports/pytest/r23/summary.txt", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Review the IndustryPreview 'construction' entry added by the testing agent; add a preview entry for every new industry in future",
+    "certify_ra: cancel v1 if the deductions journal fails (to avoid duplicate sales vouchers on retry)",
+    "Make the RA draft creation and ra_no atomic; add a unique index on con_attendance (business_id, worker_id, date); validate worker_id in save_att",
+    "Block future-dated measurements; lock BOQ qty (not below billed) and gst_rate after certification",
+    "test_round23_construction::test_industry_and_plan should delete the 'x' business it creates",
+    "Update the stale regression tests (round2, round3, round4, round5_offline_harness, round8) listed in backend minor issues",
+    "Add a Round 23 construction account section to /app/memory/test_credentials.md (it was referenced but missing)"
+  ],
+  "critical_code_review_comments": [
+    "construction.py certify_ra rollback is incomplete (v1 is left active if v2 fails)",
+    "Several check-then-write races (draft RA, attendance upsert) without unique indexes",
+    "On the frontend, the 'site' permission (canWrite || pm/data_entry) ignores the expired state; the backend still returns 402, so this is only cosmetic"
+  ],
+  "updated_files": ["/app/frontend/src/components/IndustryPreview.jsx", "/app/backend/tests/test_round19_superadmin.py (industries count 5->6)", "/app/backend/tests/test_round23b_construction_extra.py (new)", "/app/tests/run_all_r23.sh (new)", "/app/tests/ui_setup_round23.py (new)", "/app/tests/ui_setup_round23_bo.py (new)"],
+  "success_rate": {"backend": "Round 23 15/15 (100%); full regression 31/37 files green, and the 5 failing files are stale tests", "frontend": "~95% (1 crash found and fixed)"},
+  "test_credentials": "Used admin@easybooks.in/Admin@123 (super admin API) and r22wholesale1796081839@test.in/NewPass@1. No construction account in test_credentials.md (Round 23 section missing), so I created TEST_ businesses.",
+  "seed_data_creation": "I created TEST_R23UI Builders (construction), TEST_R23 BO (billing-only) and the TEST_R23B fixture business. All were deleted by business_id afterwards. I made no changes to existing accounts.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run all suites: bash /app/tests/run_all_r23.sh (writes /app/test_reports/pytest/r23/summary.txt). Construction UI testids: con-tab-{boq,measure,ra,sub,tds,attendance,wages,workers}, con-boq-value/con-measured-value/con-billed-value, ra-row-*, ra-certify-button, ra-cancel-button (uses window.prompt), ra-print-button (opens popup). Seed helper: python /app/tests/ui_setup_round23.py <email> (password Test@1234). Trial businesses allow 2 users; use PUT /api/super/orgs/{bid}/config max_users_override to add more."
+}

@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DateInput } from "@/components/DateInput";
 import { Card, Td, Th, Pick, todayIso } from "@/components/industry/common";
-import { useBoq } from "@/components/con/BoqTab";
-import { num } from "@/components/con/common";
+import { useBoq } from "@/components/construction/BoqTab";
+import { num } from "@/components/construction/common";
 
 const BLANK = { boq_id: "", location: "", nos: "", length: "", breadth: "", depth: "", qty: "" };
 

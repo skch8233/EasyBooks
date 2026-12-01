@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="18" time="7.359" timestamp="2026-12-01T00:59:26.392867+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round8_multipc_trial_fy.TestPlans" name="test_offline_plans" time="0.135" /><testcase classname="tests.test_round8_multipc_trial_fy.TestPlans" name="test_order_503" time="0.127" /><testcase classname="tests.test_round8_multipc_trial_fy.TestPlans" name="test_offline_session_404_online" time="0.141" /><testcase classname="tests.test_round8_multipc_trial_fy.TestMultiPc" name="test_01_issue_multi" time="0.921" /><testcase classname="tests.test_round8_multipc_trial_fy.TestMultiPc" name="test_02_eight_pcs_then_409" time="1.598" /><testcase classname="tests.test_round8_multipc_trial_fy.TestMultiPc" name="test_03_renewal_mismatch_400" time="0.151" /><testcase classname="tests.test_round8_multipc_trial_fy.TestMultiPc" name="test_04_renewal_multi" time="0.699" /><testcase classname="tests.test_round8_multipc_trial_fy.TestMultiPc" name="test_05_reset_one_pc" time="1.146" /><testcase classname="tests.test_round8_multipc_trial_fy.TestMultiPc" name="test_06_reset_all_empty_body" time="0.597" /><testcase classname="tests.test_round8_multipc_trial_fy.TestSinglePc" name="test_01_single_lock" time="0.839" /><testcase classname="tests.test_round8_multipc_trial_fy.TestSinglePc" name="test_02_legacy_row_normalized" time="0.439" /><testcase classname="tests.test_round8_multipc_trial_fy.TestFY" name="test_fy_flow" time="0.408"><failure message="AssertionError: {&quot;detail&quot;:&quot;Your plan allows 8 active users. Upgrade your plan to add more users.&quot;}&#10;assert 400 in (200, 201)&#10; +  where 400 = &lt;Response [400]&gt;.status_code">self = &lt;test_round8_multipc_trial_fy.TestFY object at 0xff3cb7672390&gt;
+sa = {'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkOWVkMDMwMy1lYmZmLTRkMWEtOTAyNi1iYTExZWU4YWM...6ImFkbWluQGVhc3lib29rcy5pbiIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjE3OTYxMjk5Njd9.xLzb-c3exQV8UpCeaz02_QW47QGoKV0_MLCwpP2FsNI'}
+ravi = {'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlMzk4YzIzNi0xZjQ5LTRiMjQtOTkwOS1mOWU1M2Q3NTB...WFpbCI6InJhdmlAZ3VwdGEuaW4iLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk2MTI5OTcwfQ.EboVo8lNDGDd2UgzqEgzok1Tl6juHjG7qu3TTFOHzIs'}
+
+    def test_fy_flow(self, sa, ravi):
+        fys = requests.get(f"{BASE_URL}/api/financial-years", headers=sa).json()
+        if len(fys) &lt; 2:
+            pytest.skip("need 2 FYs")
+        orig = next((f for f in fys if f["is_active"]), None)
+        other = next(f for f in fys if not orig or f["id"] != orig["id"])
+        vid = None
+        try:
+            # viewer in admin business
+            email = f"test_r8_viewer_{uuid.uuid4().hex[:6]}@example.com"
+            r = requests.post(f"{BASE_URL}/api/users", headers=sa, json={"name": "TEST_R8 Viewer", "email": email, "password": "secret1", "role": "viewer"})
+&gt;           assert r.status_code in (200, 201), r.text
+E           AssertionError: {"detail":"Your plan allows 8 active users. Upgrade your plan to add more users."}
+E           assert 400 in (200, 201)
+E            +  where 400 = &lt;Response [400]&gt;.status_code
+
+tests/test_round8_multipc_trial_fy.py:195: AssertionError</failure></testcase><testcase classname="tests.test_round8_multipc_trial_fy.TestTrialHarness" name="test_fresh_trial" time="0.002" /><testcase classname="tests.test_round8_multipc_trial_fy.TestTrialHarness" name="test_day31_expired" time="0.002" /><testcase classname="tests.test_round8_multipc_trial_fy.TestTrialHarness" name="test_clock_back" time="0.001" /><testcase classname="tests.test_round8_multipc_trial_fy.TestTrialHarness" name="test_restore_from_shadow_and_file" time="0.002" /><testcase classname="tests.test_round8_multipc_trial_fy.TestTrialHarness" name="test_both_tampered" time="0.001" /><testcase classname="tests.test_round8_multipc_trial_fy.TestTrialHarness" name="test_codes" time="0.003" /></testsuite></testsuites>
