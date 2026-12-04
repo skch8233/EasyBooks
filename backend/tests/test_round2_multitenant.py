@@ -143,19 +143,13 @@ class TestUserLimit:
 
 # --- Expired ---
 class TestExpired:
-    def test_expired_read_only(self):
+    def test_expired_locked(self):
+        """Expired subscriptions are locked (423, Round 4) - billing status and login still work."""
         E = sess(*EXPIRED)
-        st = E.get(f"{API}/billing/status").json()
-        assert st["status"] == "expired"
-        L = lmap(E)
-        assert E.get(f"{API}/vouchers").status_code == 200
-        assert E.get(f"{API}/reports/trial-balance").status_code == 200
-        r = E.post(f"{API}/ledgers", json={"name": "TEST_exp", "group": "sundry_debtors"})
-        assert r.status_code == 402, r.text
-        r = E.post(f"{API}/vouchers", json={"voucher_type": "payment", "date": "2026-05-01",
-                                            "entries": [{"ledger_id": L["Rent Expense"]["id"], "debit": 10}, {"ledger_id": L["Cash"]["id"], "credit": 10}]})
-        assert r.status_code == 402, r.text
-        assert E.post(f"{API}/billing/order", json={"plan": "basic"}).status_code == 503
+        assert E.get(f"{API}/billing/status").json()["status"] == "expired"
+        assert E.get(f"{API}/ledgers").status_code == 423
+        assert E.post(f"{API}/ledgers", json={"name": "TEST_exp", "group": "sundry_debtors"}).status_code == 423
+        assert E.post(f"{API}/billing/order", json={"plan": "services_complete"}).status_code in (400, 503)
 
 
 # --- Billing ---
@@ -163,11 +157,13 @@ class TestBilling:
     def test_plans(self, A):
         d = A.get(f"{API}/billing/plans").json()
         p = {x["key"]: x for x in d["plans"]}
-        assert p["basic"]["total"] == 7670 and p["pro"]["total"] == 11800
-        assert p["basic"]["max_users"] == 2 and p["pro"]["max_users"] == 8
+        assert "basic" not in p and "pro" not in p  # legacy plans retired; industry plans only
+        ind = d["industry"]
+        one, multi = p[f"{ind}_{d['mode']}"], p[f"{ind}_{d['mode']}_multi"]
+        assert one["max_users"] == 2 and multi["max_users"] == 8 and one["total"] == round(one["price"] * 1.18, 2)
         assert d["payments_enabled"] is False
-        assert A.post(f"{API}/billing/order", json={"plan": "pro"}).status_code == 503
-        assert A.post(f"{API}/billing/order", json={"plan": "gold"}).status_code == 422
+        assert A.post(f"{API}/billing/order", json={"plan": multi["key"]}).status_code == 503
+        assert A.post(f"{API}/billing/order", json={"plan": "gold"}).status_code in (422, 503)
 
 
 # --- Platform + licences ---

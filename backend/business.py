@@ -29,11 +29,12 @@ INDUSTRIES = {
     "wholesale": {"label": "Wholesalers & Distributors", "modes": ["billing", "complete"]},
     "services": {"label": "Service Agencies", "modes": ["billing", "complete"]},
     "construction": {"label": "Construction & Contractors", "modes": ["complete"]},
+    "manufacturing": {"label": "Manufacturing", "modes": ["complete"]},
 }
 MODE_LABEL = {"billing": "Invoice & Billing Only", "complete": "Complete Accounting & Billing"}
 BASE_PRICE = {"retail_complete": 5000, "college_complete": 15000, "hospital_complete": 15000, "wholesale_billing": 2500,
               "wholesale_complete": 5000, "services_billing": 2500, "services_complete": 5000,
-              "construction_complete": 10000}
+              "construction_complete": 10000, "manufacturing_complete": 15000}
 MULTI_USER_ADDON = 3500  # default for the 3-8 user tier; editable later in the Super Admin plan manager
 for k, price in BASE_PRICE.items():
     ind, mode = k.split("_")
@@ -42,6 +43,8 @@ for k, price in BASE_PRICE.items():
     PLANS[f"{k}_multi"] = {"key": f"{k}_multi", "industry": ind, "mode": mode, "tier": "multi", "name": f"{name} (3 to 8 users)",
                            "users_label": "3 to 8 users", "price": price + MULTI_USER_ADDON, "max_users": 8}
 PLANS["basic"]["legacy"] = PLANS["pro"]["legacy"] = True
+PLANS["mfg_addon"] = {"key": "mfg_addon", "industry": "manufacturing", "mode": "addon", "tier": "addon", "name": "Manufacturing add-on (for any business)",
+                      "users_label": "Adds Manufacturing to the current plan", "price": 15000, "max_users": 0}
 
 
 def industry_of(b: dict) -> tuple:

@@ -4,6 +4,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from accounting import Entry, Item, VoucherIn
 from auth import ANY, WRITE, require_roles
@@ -103,6 +104,8 @@ async def edit_boq(iid: str, body: BoqIn, user=Depends(WRITE)):
 @router.delete("/boq/{iid}")
 async def del_boq(iid: str, user=Depends(WRITE)):
     bid = user["business_id"]
+    if not await db.con_boq.find_one({"id": iid, "business_id": bid}):
+        raise HTTPException(404, "BOQ item not found")
     if await db.con_measurements.find_one({"business_id": bid, "boq_id": iid}):
         raise HTTPException(400, "This item has measurements. Delete them first.")
     await db.con_boq.delete_one({"id": iid, "business_id": bid})
@@ -137,6 +140,8 @@ async def add_meas(body: MeasureIn, user=Depends(SITE)):
     if not b:
         raise HTTPException(404, "BOQ item not found")
     dims = [body.nos, body.length, body.breadth, body.depth]
+    if body.date > _date.today().isoformat():
+        raise HTTPException(400, "Measurements can't be dated in the future")
     if body.qty is None and not any(dims):
         raise HTTPException(400, "Enter the measurements (Nos, L, B, D) or the quantity")
     qty = body.qty if body.qty is not None else 1.0
@@ -225,8 +230,11 @@ async def create_ra(body: RaIn, user=Depends(WRITE)):
            "totals": _ra_totals(lines, body.gst_type, body.tds_pct, body.cess_pct, body.retention_pct),
            "previous_billed": r2(sum(b["totals"]["gross"] for b in prev_bills)), "contract_value": p.get("contract_value", 0),
            "voucher_ids": [], "created_by": user["name"], "created_at": now_iso()}
-    await db.con_ra_bills.insert_one({**doc})
-    await db.con_measurements.update_many({"id": {"$in": [m["id"] for m in meas]}}, {"$set": {"ra_bill_id": doc["id"], "ra_status": "draft"}})
+    try:
+        await db.con_ra_bills.insert_one({**doc})
+    except DuplicateKeyError:
+        raise HTTPException(409, "An RA bill for this project was just created. Refresh to see it.")
+    await db.con_measurements.update_many({"id": {"$in": [m["id"] for m in meas]}, "ra_bill_id": None}, {"$set": {"ra_bill_id": doc["id"], "ra_status": "draft"}})
     await audit("con_ra_bill", doc["id"], "create", user, note=f"RA {n} draft {doc['totals']['gross']}")
     return clean(doc)
 
@@ -364,6 +372,9 @@ async def save_att(body: AttIn, user=Depends(SITE)):
     if body.date > _date.today().isoformat():
         raise HTTPException(400, "Attendance can't be marked for a future date")
     saved = skipped = 0
+    mine = {w["id"] for w in await db.con_workers.find({"business_id": bid, "id": {"$in": [r.worker_id for r in body.rows]}}, {"id": 1}).to_list(5000)}
+    if len(mine) != len({r.worker_id for r in body.rows}):
+        raise HTTPException(400, "One of the workers was not found. Refresh and try again.")
     for r in body.rows:
         cur = await db.con_attendance.find_one({"business_id": bid, "worker_id": r.worker_id, "date": body.date}, NO_ID)
         if cur and cur.get("wage_run_id"):
@@ -371,9 +382,12 @@ async def save_att(body: AttIn, user=Depends(SITE)):
             continue
         if cur and cur["project_id"] != body.project_id:
             raise HTTPException(400, "A worker is already marked on another site for this date")
-        await db.con_attendance.update_one({"business_id": bid, "worker_id": r.worker_id, "date": body.date},
-                                           {"$set": {"project_id": body.project_id, "status": r.status, "ot_hours": r.ot_hours, "marked_by": user["name"]},
-                                            "$setOnInsert": {"id": new_id(), "wage_run_id": None}}, upsert=True)
+        q = {"business_id": bid, "worker_id": r.worker_id, "date": body.date, "wage_run_id": None}
+        upd = {"$set": {"project_id": body.project_id, "status": r.status, "ot_hours": r.ot_hours, "marked_by": user["name"]}, "$setOnInsert": {"id": new_id()}}
+        try:
+            await db.con_attendance.update_one(q, upd, upsert=True)
+        except DuplicateKeyError:
+            await db.con_attendance.update_one(q, {"$set": upd["$set"]})
         saved += 1
     return {"saved": saved, "skipped_paid": skipped}
 

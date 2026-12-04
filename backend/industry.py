@@ -16,7 +16,7 @@ from db import db, NO_ID, new_id, now_iso, audit, clean
 from routes_vouchers import create_voucher
 
 router = APIRouter(prefix="/api")
-Ind = Literal["retail", "college", "hospital", "wholesale", "services", "construction"]
+Ind = Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing"]
 Mode = Literal["billing", "complete"]
 
 
@@ -59,7 +59,8 @@ class IndustryIn(BaseModel):
 def _profile(b: dict) -> dict:
     ind, mode = industry_of(b)
     return {"industry_type": ind, "industry_mode": mode, "label": INDUSTRIES[ind]["label"], "mode_label": MODE_LABEL[mode],
-            "modes": INDUSTRIES[ind]["modes"], "industries": {k: v["label"] for k, v in INDUSTRIES.items()}}
+            "modes": INDUSTRIES[ind]["modes"], "industries": {k: v["label"] for k, v in INDUSTRIES.items()},
+            "mfg": mode != "billing" and (ind == "manufacturing" or bool((b.get("modules") or {}).get("mfg")))}
 
 
 @router.get("/industry")

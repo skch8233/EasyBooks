@@ -87,11 +87,13 @@ PURPOSE = {
 async def stock_value(bid, on_date):
     if not on_date:
         return 0.0
+    from mfg import wip_value
     items = await db.stock_items.find({"business_id": bid, "active": True}, NO_ID).to_list(5000)
+    wip = await wip_value(bid, on_date)
     if not items:
-        return 0.0
+        return wip
     moves = await stock_mod._moves(bid, to_date=on_date)
-    return r2(sum(stock_mod._view(s, moves[s["id"]])["value"] for s in items))
+    return r2(sum(stock_mod._view(s, moves[s["id"]])["value"] for s in items) + wip)
 
 
 async def _inception_stock(bid):

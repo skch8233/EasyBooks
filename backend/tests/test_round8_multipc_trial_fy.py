@@ -181,36 +181,36 @@ class TestSinglePc:
 
 # Financial year working / company-default
 class TestFY:
-    def test_fy_flow(self, sa, ravi):
-        fys = requests.get(f"{BASE_URL}/api/financial-years", headers=sa).json()
-        if len(fys) < 2:
-            pytest.skip("need 2 FYs")
-        orig = next((f for f in fys if f["is_active"]), None)
-        other = next(f for f in fys if not orig or f["id"] != orig["id"])
-        vid = None
+    def test_fy_flow(self, ravi):
+        """Fresh business (the admin business is at its 8-user cap)."""
+        em = f"test_r8_fy_{uuid.uuid4().hex[:6]}@example.com"
+        r = requests.post(f"{BASE_URL}/api/auth/signup", json={"business_name": "TEST_R8 FY", "name": "O", "email": em, "password": "secret1", "industry_type": "services"})
+        assert r.status_code == 200, r.text
+        bid, sa = r.json()["user"]["business_id"], {"Authorization": f"Bearer {r.json()['token']}"}
+        email = f"test_r8_viewer_{uuid.uuid4().hex[:6]}@example.com"
         try:
-            # viewer in admin business
-            email = f"test_r8_viewer_{uuid.uuid4().hex[:6]}@example.com"
+            fys = requests.get(f"{BASE_URL}/api/financial-years", headers=sa).json()
+            yr = max(int(f["start_date"][:4]) for f in fys) + 1
+            assert requests.post(f"{BASE_URL}/api/financial-years", headers=sa, json={"start_year": yr}).status_code in (200, 201)
+            fys = requests.get(f"{BASE_URL}/api/financial-years", headers=sa).json()
+            orig = next(f for f in fys if f["is_active"])
+            other = next(f for f in fys if f["id"] != orig["id"])
             r = requests.post(f"{BASE_URL}/api/users", headers=sa, json={"name": "TEST_R8 Viewer", "email": email, "password": "secret1", "role": "viewer"})
             assert r.status_code in (200, 201), r.text
-            vid = r.json()["id"]
             vh = _login({"email": email, "password": "secret1"})
             r = requests.put(f"{BASE_URL}/api/financial-years/{other['id']}/working", headers=vh)
             assert r.status_code == 200 and r.json()["working_fy_id"] == other["id"]
             assert requests.get(f"{BASE_URL}/api/auth/me", headers=vh).json()["working_fy_id"] == other["id"]
-            r = requests.put(f"{BASE_URL}/api/financial-years/{other['id']}/company-default", headers=vh)
-            assert r.status_code == 200
-            act = [f["id"] for f in requests.get(f"{BASE_URL}/api/financial-years", headers=sa).json() if f["is_active"]]
-            assert act == [other["id"]]
-            assert DB.audit_logs.find_one({"entity_id": other["id"], "action": "company_default"}) or DB.audit_logs.find_one({"action": "company_default"})
-            # other business FY -> 404
+            assert requests.put(f"{BASE_URL}/api/financial-years/{other['id']}/company-default", headers=vh).status_code == 200
+            assert [f["id"] for f in requests.get(f"{BASE_URL}/api/financial-years", headers=sa).json() if f["is_active"]] == [other["id"]]
+            assert DB.audit_logs.find_one({"entity_id": other["id"], "action": "company_default"})
             assert requests.put(f"{BASE_URL}/api/financial-years/{other['id']}/working", headers=ravi).status_code == 404
             assert requests.put(f"{BASE_URL}/api/financial-years/{other['id']}/company-default", headers=ravi).status_code == 404
         finally:
-            if orig:
-                requests.put(f"{BASE_URL}/api/financial-years/{orig['id']}/company-default", headers=sa)
-            if vid:
-                DB.users.delete_one({"id": vid})
+            for c in DB.list_collection_names():
+                DB[c].delete_many({"business_id": bid})
+            DB.businesses.delete_one({"id": bid})
+            DB.users.delete_many({"email": {"$in": [em, email]}})
 
 
 # In-process offline trial harness (time travel via licensing.date)

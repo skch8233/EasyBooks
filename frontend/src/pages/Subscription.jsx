@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Check, Crown, KeyRound, Loader2, MonitorX, ShieldCheck } from "lucide-react";
+import { AddonCard } from "@/components/mfg/common";
 import { api, errMsg } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { amt, dmy } from "@/lib/format";
@@ -33,6 +34,7 @@ const PlanCard = ({ p, current, onPay, busy, enabled }) => (
 );
 
 export default function Subscription() {
+  const { industry } = useApp();
   const { biz, loadBiz, user } = useApp();
   const [plans, setPlans] = useState(null);
   const [lics, setLics] = useState([]);
@@ -71,6 +73,9 @@ export default function Subscription() {
       <SubscriptionStatus biz={biz} />
       {plans && !plans.payments_enabled && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" data-testid="payments-not-configured">Online payments are not configured yet. Contact support to activate your plan.</div>}
       <div className="grid gap-6 md:grid-cols-2">{plans?.plans.map((p) => <PlanCard key={p.key} p={p} current={biz?.status === "active" && biz?.plan === p.key} onPay={pay} busy={busy} enabled={plans.payments_enabled} />)}</div>
+      {industry && industry.industry_type !== "manufacturing" && industry.industry_mode !== "billing" && (industry.mfg
+        ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" data-testid="mfg-addon-active">Manufacturing add-on is switched on for this business.</div>
+        : <AddonCard />)}
 
       <div className="space-y-3">
         <h2 className="font-heading text-xl font-bold flex items-center gap-2"><KeyRound className="h-5 w-5" /> Offline licence keys</h2>

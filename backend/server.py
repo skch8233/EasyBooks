@@ -40,6 +40,9 @@ import superadmin
 import bank_stmt
 import pwreset
 import construction
+import mfg
+import analysis
+import ai_acct
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -48,7 +51,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router):
     app.include_router(r)
 
 
@@ -98,6 +101,11 @@ async def startup():
         await db.login_attempts.create_index("identifier")
         await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)
         await db.password_reset_tokens.create_index("token_hash")
+        await db.con_ra_bills.create_index([("business_id", 1), ("project_id", 1)], unique=True, name="one_draft_per_project",
+                                           partialFilterExpression={"status": "draft"})
+        await db.con_ra_bills.create_index([("business_id", 1), ("project_id", 1), ("ra_no", 1)], unique=True, name="ra_no_unique")
+        await db.stock_moves.create_index([("business_id", 1), ("item_id", 1), ("date", 1)])
+        await db.con_attendance.create_index([("business_id", 1), ("worker_id", 1), ("date", 1)], unique=True, name="one_mark_per_day")
         await db.ledgers.create_index("id", unique=True)
         await db.ledgers.create_index("name_lower")
         await db.vouchers.create_index("id", unique=True)

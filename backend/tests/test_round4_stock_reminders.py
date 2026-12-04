@@ -228,11 +228,13 @@ class TestReminders:
         assert v.get(f"{API}/reminders/overdue").status_code == 200
         assert v.post(f"{API}/stock-items", json={"name": "TEST_v"}).status_code == 403
 
-    def test_expired_402(self):
+    def test_expired_locked(self):
+        """Expired subscriptions are locked: data APIs get 423 'Subscription Expired' (auth.py); /auth/me still works."""
         E = login("expired@test.in", "secret1")
-        assert E.post(f"{API}/reminders/anything/send").status_code == 402
-        assert E.post(f"{API}/stock-items", json={"name": "TEST_e"}).status_code == 402
-        assert E.get(f"{API}/stock-items").status_code == 200
+        assert E.post(f"{API}/reminders/anything/send").status_code == 423
+        assert E.post(f"{API}/stock-items", json={"name": "TEST_e"}).status_code == 423
+        assert E.get(f"{API}/stock-items").status_code == 423
+        assert E.get(f"{API}/auth/me").status_code == 200
 
     def test_paid_in_full(self, A, ctx):
         c = TestReminders.st["c"]

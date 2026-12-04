@@ -8,3 +8,4 @@
 - ERP first customer: "Contractor" (user is talking to / selling to contractors)
 - Asked to add a 6th industry "construction and contractor" (Round 23)
 - Suggested: multi-company / multi-tenant support (pending, next round)
+- Typical CA client ~100 pages/year (for AI credit pricing)

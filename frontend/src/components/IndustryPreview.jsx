@@ -7,6 +7,7 @@ const PREVIEWS = {
   hospital: { title: "OPD Billing · Dr. Mehta", rows: [["UHID/0142 · Ramesh K.", "Consultation", "₹500.00"], ["UHID/0143 · Sita D.", "Lab: CBC, LFT", "₹1,250.00"], ["UHID/0144 · Arjun P.", "Pharmacy", "₹386.00"]], total: ["Today's collection", "₹38,940.00"], foot: "2 batches expire in 60 days" },
   wholesale: { title: "GST Tax Invoice · INV/2026-27/0418", rows: [["Sharma Traders (27AAP…1ZV)", "120 boxes", "₹1,44,000.00"], ["CGST 9% + SGST 9%", "", "₹25,920.00"], ["E-way bill JSON", "Ready", "✓"]], total: ["Invoice value", "₹1,69,920.00"], foot: "Sales register · GSTR-1 updated" },
   services: { title: "Retainer Billing · November", rows: [["Acme Pvt Ltd", "Monthly SEO", "₹45,000.00"], ["Zen Clinics", "Social media", "₹30,000.00"], ["TDS 194J deducted", "10%", "-₹7,500.00"]], total: ["Received net of TDS", "₹67,500.00"], foot: "3 recurring bills generated today" },
+  manufacturing: { title: "Production order · MO/0007", rows: [["Steel sheet · 420 Kg", "× ₹60", "₹25,200.00"], ["Labour + overheads", "10 units", "₹8,000.00"], ["Scrap recovered · 20 Kg", "× ₹20", "-₹400.00"]], total: ["Cost per almirah (9 good)", "₹3,866.67"], foot: "MRP: Steel sheet short by 260 Kg · 1 order overdue" },
   construction: { title: "RA Bill · RA/PRJ-001/02", rows: [["PCC M15 · 20 cum", "× ₹5,000", "₹1,00,000.00"], ["Brick masonry · 5 cum", "× ₹6,000", "₹30,000.00"], ["TDS 194C + labour cess", "2% + 1%", "-₹3,900.00"]], total: ["Net payable (incl. GST)", "₹1,49,500.00"], foot: "Site labour: 24 present today · wages ₹19,200" },
 };
 

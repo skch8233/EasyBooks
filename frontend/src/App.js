@@ -55,6 +55,14 @@ import Recurring from "@/pages/industry/Recurring";
 import Tds from "@/pages/industry/Tds";
 import ConBilling from "@/pages/industry/ConBilling";
 import ConLabour from "@/pages/industry/ConLabour";
+import MfgDashboard from "@/pages/mfg/MfgDashboard";
+import MfgBoms from "@/pages/mfg/MfgBoms";
+import MfgOrders from "@/pages/mfg/MfgOrders";
+import MfgOrderView from "@/pages/mfg/MfgOrderView";
+import MfgPlanning from "@/pages/mfg/MfgPlanning";
+import MfgJobwork from "@/pages/mfg/MfgJobwork";
+import MfgReports from "@/pages/mfg/MfgReports";
+import FinancialAnalysis from "@/pages/FinancialAnalysis";
 import ErpReports from "@/pages/erp/ErpReports";
 import { OFFLINE } from "@/lib/offline";
 import { isBillingOnly } from "@/lib/industry";
@@ -102,6 +110,7 @@ function App() {
             <Route path="stock" element={<Stock />} />
             <Route path="reminders" element={<Reminders />} />
             <Route path="reports" element={<Navigate to="/reports/trial-balance" replace />} />
+            <Route path="reports/analysis" element={<FinancialAnalysis />} />
             <Route path="reports/:report" element={<Reports />} />
             <Route path="audit" element={<AuditLog />} />
             <Route path="settings" element={<Settings />} />
@@ -119,6 +128,13 @@ function App() {
             <Route path="tds" element={<Tds />} />
             <Route path="con/billing" element={<ConBilling />} />
             <Route path="con/labour" element={<ConLabour />} />
+            <Route path="mfg" element={<MfgDashboard />} />
+            <Route path="mfg/boms" element={<MfgBoms />} />
+            <Route path="mfg/orders" element={<MfgOrders />} />
+            <Route path="mfg/orders/:id" element={<MfgOrderView />} />
+            <Route path="mfg/planning" element={<MfgPlanning />} />
+            <Route path="mfg/jobwork" element={<MfgJobwork />} />
+            <Route path="mfg/reports" element={<MfgReports />} />
             <Route path="subscription" element={<Subscription />} />
             <Route path="platform" element={<Navigate to="/super-admin" replace />} />
             <Route path="super-admin" element={<SuperAdmin />} />

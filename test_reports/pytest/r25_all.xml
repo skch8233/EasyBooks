@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="7" skipped="0" tests="28" time="221.650" timestamp="2026-12-03T16:10:35.512048+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round25_ai" name="test_01_no_credits_blocks" time="1.322" /><testcase classname="tests.test_round25_ai" name="test_02_super_settings_and_grant" time="0.957" /><testcase classname="tests.test_round25_ai" name="test_03_upload_read_and_post" time="99.407"><failure message="AssertionError: {'id': '31fb9019-ae51-49ab-a7f8-0767ef2295f1', 'business_id': '30c95f2a-654a-4f7e-a2a4-ab7b63012387', 'name': 'inv.pdf', 'type': 'application/pdf', ...}&#10;assert ('processing' == 'done'&#10;  &#10;  - done&#10;  + processing)">tests/test_round25_ai.py:76: in test_03_upload_read_and_post
+    assert d["status"] == "done" and d["entries"] &gt;= 1, d
+E   AssertionError: {'id': '31fb9019-ae51-49ab-a7f8-0767ef2295f1', 'business_id': '30c95f2a-654a-4f7e-a2a4-ab7b63012387', 'name': 'inv.pdf', 'type': 'application/pdf', ...}
+E   assert ('processing' == 'done'
+E     
+E     - done
+E     + processing)</failure></testcase><testcase classname="tests.test_round25_ai" name="test_04_duplicate_flag_and_reject" time="0.000"><failure message="KeyError: 'eid'">tests/test_round25_ai.py:95: in test_04_duplicate_flag_and_reject
+    eid = new_entry(ctx)
+          ^^^^^^^^^^^^^^
+tests/test_round25_ai.py:104: in new_entry
+    d = DB.ai_entries.find_one({"id": ctx["eid"]})
+                                      ^^^^^^^^^^
+E   KeyError: 'eid'</failure></testcase><testcase classname="tests.test_round25_ai" name="test_05_instruction_changes_draft" time="0.000"><failure message="KeyError: 'eid'">tests/test_round25_ai.py:112: in test_05_instruction_changes_draft
+    eid = new_entry(ctx)
+          ^^^^^^^^^^^^^^
+tests/test_round25_ai.py:104: in new_entry
+    d = DB.ai_entries.find_one({"id": ctx["eid"]})
+                                      ^^^^^^^^^^
+E   KeyError: 'eid'</failure></testcase><testcase classname="tests.test_round25_ai" name="test_06_merge_ledgers" time="0.132"><failure message="assert False">tests/test_round25_ai.py:133: in test_06_merge_ledgers
+    assert next(l for l in ls if l["id"] == dup["id"])["possible_duplicate"]
+E   assert False</failure></testcase><testcase classname="tests.test_round25_ai" name="test_07_final_approval_locks_and_reverse_blocked" time="0.247"><failure message="AssertionError: [{'key': 'docs', 'label': 'All documents read', 'ok': False}, {'key': 'review', 'label': 'No AI entries waiting for re...alance agrees', 'ok': True}, {'key': 'dep', 'label': 'Depreciation posted (Dep &amp; Tax)', 'ok': False, 'optional': True}]&#10;assert (0 == 1)">tests/test_round25_ai.py:145: in test_07_final_approval_locks_and_reverse_blocked
+    assert s["entries"]["approved"] == 1 and s["ready_for_final"], s["checks"]
+E   AssertionError: [{'key': 'docs', 'label': 'All documents read', 'ok': False}, {'key': 'review', 'label': 'No AI entries waiting for re...alance agrees', 'ok': True}, {'key': 'dep', 'label': 'Depreciation posted (Dep &amp; Tax)', 'ok': False, 'optional': True}]
+E   assert (0 == 1)</failure></testcase><testcase classname="tests.test_round25_ai" name="test_08_final_blocked_with_pending_and_usage" time="0.424"><failure message="AssertionError: assert ('30c95f2a-654...-ab7b63012387' == '30c95f2a-654...-ab7b63012387'&#10;  &#10;    30c95f2a-654a-4f7e-a2a4-ab7b63012387 and 1.0 == 4)">tests/test_round25_ai.py:164: in test_08_final_blocked_with_pending_and_usage
+    assert w["per_client"][0]["business_id"] == ctx["bid"] and w["per_client"][0]["used"] == 4
+E   AssertionError: assert ('30c95f2a-654...-ab7b63012387' == '30c95f2a-654...-ab7b63012387'
+E     
+E       30c95f2a-654a-4f7e-a2a4-ab7b63012387 and 1.0 == 4)</failure></testcase><testcase classname="tests.test_round25b_ai_extra" name="test_01_jpg_bill_read_with_gst" time="70.211" /><testcase classname="tests.test_round25b_ai_extra" name="test_02_csv_expenses" time="9.913" /><testcase classname="tests.test_round25b_ai_extra" name="test_03_failed_read_refunds" time="0.681" /><testcase classname="tests.test_round25b_ai_extra" name="test_04_unsupported_and_heic" time="0.289" /><testcase classname="tests.test_round25b_ai_extra" name="test_05_pdf_post_then_reupload_is_duplicate" time="17.886" /><testcase classname="tests.test_round25b_ai_extra" name="test_06_viewer_read_only" time="2.899" /><testcase classname="tests.test_round25b_ai_extra" name="test_07_no_access_other_firm" time="0.787" /><testcase classname="tests.test_round25b_ai_extra" name="test_08_bulk_approve_and_ledgers" time="1.669" /><testcase classname="tests.test_round25b_ai_extra" name="test_09_instruction_remember_rule" time="6.868" /><testcase classname="tests.test_round25b_ai_extra" name="test_10_out_of_credits_and_usage" time="0.413" /><testcase classname="tests.test_round25b_ai_extra" name="test_11_super_guards" time="1.293" /><testcase classname="tests.test_round25b_ai_extra" name="test_12_plan_name" time="0.915" /><testcase classname="tests.test_round25b_ai_extra" name="test_13_flags_and_gross_lines" time="1.648" /><testcase classname="tests.test_round25c_ai_fixes" name="test_asset_bill_posts_as_journal_with_gst" time="0.827" /><testcase classname="tests.test_round25c_ai_fixes" name="test_cash_expense_bill_is_payment" time="0.409" /><testcase classname="tests.test_round25c_ai_fixes" name="test_wrong_group_blocked_before_ready" time="0.349" /><testcase classname="tests.test_round25c_ai_fixes" name="test_failed_post_leaves_no_ledger" time="0.337" /><testcase classname="tests.test_round25c_ai_fixes" name="test_duplicate_needs_same_party_or_reference" time="0.713" /><testcase classname="tests.test_round25c_ai_fixes" name="test_third_party_document_asks" time="0.191"><failure message="KeyError: 'MONGO_URL'">tests/test_round25c_ai_fixes.py:99: in test_third_party_document_asks
+    from ai_acct import _party_check
+ai_acct.py:17: in &lt;module&gt;
+    from auth import ANY, SUPER
+auth.py:11: in &lt;module&gt;
+    from db import db, NO_ID, new_id, now_iso, audit, clean
+db.py:6: in &lt;module&gt;
+    client = AsyncIOMotorClient(os.environ["MONGO_URL"])
+                                ^^^^^^^^^^^^^^^^^^^^^^^
+&lt;frozen os&gt;:679: in __getitem__
+    ???
+E   KeyError: 'MONGO_URL'</failure></testcase><testcase classname="tests.test_round25c_ai_fixes" name="test_instruction_credit_limits" time="0.571" /></testsuite></testsuites>

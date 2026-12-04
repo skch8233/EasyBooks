@@ -24,6 +24,7 @@ class LedgerIn(BaseModel):
     dep_method: Literal["none", "wdv", "slm"] = "none"
     dep_rate: float = Field(0, ge=0, le=100)
     dep_cost: float = Field(0, ge=0)
+    expense_kind: Literal["", "depreciation", "interest"] = ""
 
 
 @router.get("/groups")

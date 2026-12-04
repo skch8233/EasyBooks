@@ -111,7 +111,7 @@ export function AppProvider({ children }) {
   const isAdmin = user && user.role === "admin";
 
   return (
-    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, enterSupport, exitSupport, startDemo, industry, setIndustry, biz, loadBiz, expired, fys, fysLoaded, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, canWrite, isAdmin }}>
+    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, enterSupport, exitSupport, startDemo, industry, setIndustry, biz, loadBiz, expired, fys, fysLoaded, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, loadIndustry, canWrite, isAdmin }}>
       {children}
     </AppCtx.Provider>
   );

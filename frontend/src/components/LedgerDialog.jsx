@@ -9,7 +9,7 @@ import { api, errMsg } from "@/lib/api";
 import { STATES } from "@/lib/format";
 import { fillEmpty, useGstinAutofill } from "@/lib/gstin";
 
-const EMPTY = { name: "", group: "sundry_debtors", opening_balance: 0, opening_type: "Dr", gstin: "", state: "", phone: "", email: "", address: "", credit_days: "", dep_method: "none", dep_rate: 0, dep_cost: 0 };
+const EMPTY = { name: "", group: "sundry_debtors", opening_balance: 0, opening_type: "Dr", gstin: "", state: "", phone: "", email: "", address: "", credit_days: "", dep_method: "none", dep_rate: 0, dep_cost: 0, expense_kind: "" };
 const NATURE_DEFAULT = { asset: "Dr", expense: "Dr", liability: "Cr", income: "Cr" };
 
 const F = ({ label, children }) => <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
@@ -25,7 +25,7 @@ export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...f, opening_balance: Number(f.opening_balance) || 0, credit_days: f.credit_days === "" || f.credit_days == null ? null : Number(f.credit_days), dep_method: f.dep_method || "none", dep_rate: Number(f.dep_rate) || 0, dep_cost: Number(f.dep_cost) || 0 };
+      const body = { ...f, opening_balance: Number(f.opening_balance) || 0, credit_days: f.credit_days === "" || f.credit_days == null ? null : Number(f.credit_days), dep_method: f.dep_method || "none", dep_rate: Number(f.dep_rate) || 0, dep_cost: Number(f.dep_cost) || 0, expense_kind: ["indirect_expense", "direct_expense"].includes(f.group) ? f.expense_kind || "" : "" };
       ledger ? await api.put(`/ledgers/${ledger.id}`, body) : await api.post("/ledgers", body);
       toast.success(`Ledger "${f.name}" saved`);
       onSaved();
@@ -51,6 +51,8 @@ export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
               <SelectContent><SelectItem value="Dr">Dr (Debit)</SelectItem><SelectItem value="Cr">Cr (Credit)</SelectItem></SelectContent>
             </Select>
           </F>
+            {["indirect_expense", "direct_expense"].includes(f.group) && <F label="In cash flow, treat this expense as"><select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.expense_kind || ""} onChange={set("expense_kind")} data-testid="ledger-expense-kind">
+              <option value="">Normal operating expense</option><option value="interest">Interest / finance cost (financing)</option><option value="depreciation">Depreciation (non-cash)</option></select></F>}
             {f.group === "fixed_assets" && <>
               <F label="Depreciation method"><select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.dep_method || "none"} onChange={set("dep_method")} data-testid="ledger-dep-method">
                 <option value="none">No depreciation (e.g. land)</option><option value="wdv">Written down value (WDV)</option><option value="slm">Straight line (SLM)</option></select></F>

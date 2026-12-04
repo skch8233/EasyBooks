@@ -84,7 +84,9 @@ async def billing_status(user=Depends(ANY)):
     b = await get_business(user["business_id"])
     st = status_of(b)
     users = await db.users.count_documents({"business_id": b["id"], "active": True})
-    return {"business": clean(b), **st, "active_users": users, "alert": st["status"] == "expired" or st["days_left"] <= ALERT_DAYS}
+    plan = st.get("plan") or b.get("plan")
+    pname = "Free Trial" if st["status"] == "trial" else PLANS.get(plan, {}).get("name") or ("Single User" if plan == "basic" else "Multi User" if plan == "pro" else plan or "—")
+    return {"business": clean(b), **st, "plan_name": pname, "active_users": users, "alert": st["status"] == "expired" or st["days_left"] <= ALERT_DAYS}
 
 
 @router.get("/billing/payments")

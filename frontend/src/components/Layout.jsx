@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat } from "lucide-react";
+import { LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { Link } from "react-router-dom";
@@ -21,7 +21,8 @@ const NAV = [
   { to: "/ledgers", label: "Ledgers", icon: BookUser, id: "ledgers" },
   { to: "/stock", label: "Stock", icon: Package, id: "stock" },
   { to: "/reminders", label: "Payment Reminders", icon: BellRing, id: "reminders" },
-  { to: "/reports/trial-balance", label: "Reports", icon: BarChart3, id: "reports", match: (p) => p.startsWith("/reports") && !p.startsWith("/reports/gstr") },
+  { to: "/reports/trial-balance", label: "Reports", icon: BarChart3, id: "reports", match: (p) => p.startsWith("/reports") && !p.startsWith("/reports/gstr") && p !== "/reports/analysis" },
+  { to: "/reports/analysis", label: "Cash Flow & Ratios", icon: BarChart3, id: "analysis", match: (p) => p === "/reports/analysis" },
   { to: "/year-end", label: "Depreciation & Tax", icon: BarChart3, id: "year-end" },
   { to: "/final-accounts", label: "Final Accounts", icon: BarChart3, id: "final-accounts" },
   { to: "/ca", label: "CA Clients", icon: Users, id: "ca" },
@@ -40,13 +41,24 @@ const navItems = (ind) => {
   const cfg = navFor(ind.industry_type, ind.industry_mode);
   const list = NAV.filter((n) => !cfg.hide.has(n.id) && (!cfg.only || cfg.only.has(n.id))).map((n) => (cfg.labels[n.id] ? { ...n, label: cfg.labels[n.id] } : n));
   list.splice(1, 0, ...cfg.extra.map((e) => ({ ...e, icon: ICONS[e.id] })));
+  if (ind.mfg) list.push(...MFG_NAV);
   return list;
 };
 
+const MFG_NAV = [
+  { to: "/mfg", label: "Manufacturing Dashboard", icon: Factory, id: "mfg", match: (p) => p === "/mfg" },
+  { to: "/mfg/orders", label: "Production Orders", icon: ListOrdered, id: "mfg-orders", write: false },
+  { to: "/mfg/boms", label: "Bill of Materials", icon: Package, id: "mfg-boms" },
+  { to: "/mfg/planning", label: "Planning & MRP", icon: BarChart3, id: "mfg-planning" },
+  { to: "/mfg/jobwork", label: "Job Work", icon: Repeat, id: "mfg-jobwork" },
+  { to: "/mfg/reports", label: "Production Reports", icon: FileText, id: "mfg-reports" },
+];
+
 const GROUPS = [
   { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers"] },
+  { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "stock", "reminders", "erp"] },
-  { id: "reports", label: "Reports & year end", ids: ["reports", "year-end", "final-accounts", "gst", "eway"] },
+  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "gst", "eway"] },
   { id: "admin", label: "Business & settings", ids: ["ca", "audit", "settings", "subscription", "licence", "platform"] },
 ];
 const isOn = (n, pathname) => (n.match ? n.match(pathname) : n.to === "/" ? pathname === "/" : pathname.startsWith(n.to));

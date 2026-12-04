@@ -1,0 +1,52 @@
+{
+  "summary": "Round 24 Phase 1 (Manufacturing industry + add-on, construction double-click safety) tested end to end on the backend (pytest) and the UI (Playwright on the public URL). Backend: test_round24_mfg.py 3/3 passed and the new test_round24b_mfg_extra.py 14/14 passed. The regression run (9 files, -n 0) had 116 of 118 passing; the 2 failures are out of date tests, not R24 bugs. UI: these all work: the pricing Manufacturing row (₹15,000; 3-8 users ₹18,500), /solutions/manufacturing, sign-up in Manufacturing showing the 6-item Manufacturing sidebar, the stock dialog item-type buttons, BOM create/duplicate refused/edit to v2 with the std cost preview, Planning MRP with shortage 260 and create orders once, the order page (prefilled issue, record production with the paid-from/QC selects, shortage blocked with a clear toast, return over the limit refused, close writes off WIP as wastage), job work send and receive (bill no required, then a GST purchase voucher 500+45+45), dashboard KPIs, Production Reports with the date filter, and the add-on card for a services trial (switch on shows the section, Subscription shows the active note). Accounting checks: trial balance balanced; labour/overheads go to Cash as a payment voucher, or to Wages & Overheads Payable as a journal; final accounts closing stock includes WIP; stock movements show the issue/fg_receipt/return/wastage/jw rows. Found 2 crash/partial-write bugs, 1 MRP display bug and a few minor issues (below).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "DELETE /api/stock-items/{id} -> POST /api/mfg/orders/{oid}/issue", "issue": "A stock item used as a component in an active BOM can still be deleted (stock.py delete only checks vouchers and stock_moves). After that, an order for that BOM gives 500 on issue: KeyError in mfg.issue, because _states() leaves out inactive items and the code then reads st[l.item_id]. Reproduced in tests/probe_r24_deleted_item.py.", "priority": "HIGH"},
+      {"endpoint": "POST /api/mfg/orders/{oid}/produce (and /jobwork/{jid}/receive)", "issue": "Partial write. produce() posts the labour/overhead voucher and inserts mfg_costs (WIP +) and uses up req_id BEFORE it fetches the product with _item(). If the finished product was deleted (allowed even with an open order), the API returns 404 but leaves an orphan voucher and an orphan WIP cost row (probe: vouchers=1, mfg_costs=1, entries=0). jw_in has the same order: the purchase voucher is created before _item(receive_item_id). Fix: load and check all items before any write, and block deleting stock items used in an active BOM, open order or open job work.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/mfg/plans", "issue": "Once a plan is 'ordered', its MRP counts its own production orders as 'reserved'. So the shortage is counted twice: the UI showed Steel shortage 1260 instead of 260, and Paint short 10 when there is enough stock. Leave the plan's own order_ids out of reserved (or freeze the MRP snapshot at the time of ordering)."},
+      {"endpoint": "Stock valuation after job work (stock._moves)", "issue": "jw_in is a costing receipt, but jw_out does not take value out of the average pool. So when the same item is sent and received, the job-work charge gets spread over the whole receipt pool: Paint avg became 208.33 and value ₹4,166.67, when the true figure is ₹4,500 (10@200 + 10@250). Inventory is understated by part of the job-work charges."},
+      {"endpoint": "GET /api/mfg/orders/{oid}", "issue": "Closed or cancelled orders still show balance_to_issue (e.g. 265 'still to issue'). Show 0 when the status is closed or cancelled."},
+      {"endpoint": "GET /api/mfg/dashboard", "issue": "Dead code: shortages = _mrp(bid, []) always returns [] and is then overwritten. Also the wastage written off on close (₹38,500 in the UI run) is not shown on the dashboard or in Production Reports."},
+      {"endpoint": "POST /api/mfg/boms", "issue": "The stock_items.update_one that sets item_type='finished' has no business_id filter. The ids are uuids, but add business_id anyway."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "OrderForms ProduceForm preview", "issue": "The preview says '(less scrap value)' but does not subtract it: it showed ₹3,911.11 per unit, while the saved figure was ₹3,866.67 (20 kg scrap × ₹20).", "selector": "[data-testid='produce-preview']", "priority": "LOW"},
+      {"component": "mfg AddonCard", "issue": "Paid (non-trial) businesses still see the 'Switch on (free during trial)' button, and clicking it only gives a 402 toast. Use /api/mfg/status can_self_enable to show a 'Contact support / Buy' message instead.", "selector": "[data-testid='mfg-addon-enable']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "BOM dialog", "issues": ["The component wastage % input has no label or placeholder (it just shows 0)"]},
+      {"screen": "BOM table", "issues": ["The Actions column (Edit/Delete) has no header"]},
+      {"screen": "Planning", "issues": ["Toast grammar: '1 production orders created'"]},
+      {"screen": "/solutions/manufacturing + Mfg dashboard", "issues": ["'Cash flow, fund flow and ratios' is advertised and linked to /reports/analysis, which is Phase 2 and not built yet (expected per brief)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round24_mfg.py", "/app/backend/tests/test_round24b_mfg_extra.py", "/app/backend/tests/probe_r24_deleted_item.py", "/app/backend/tests/probe_r24_deleted_fg.py", "/app/backend/tests/probe_r24_mfg_race.py", "/app/backend/tests/ui_setup_round24.py", "/app/backend/tests/ui_verify_round24.py", "/app/test_reports/pytest/pytest_r24.xml"],
+  "action_items": [
+    "Block DELETE /api/stock-items/{id} when the item is in an active BOM (component, product or scrap), an open production order or open job work. Also make mfg.issue/_states tolerate a missing item (400, not 500).",
+    "In mfg.produce and mfg.jw_in, load and check the product/scrap/receive items BEFORE create_voucher, mfg_costs or _once, so a failure leaves no orphan voucher or WIP",
+    "Leave a plan's own order_ids out of 'reserved' in the GET /api/mfg/plans MRP",
+    "Fix the job work same-item valuation (jw_out should take value out of the average pool, or use a moving average)",
+    "Minor: produce preview should subtract scrap value; AddonCard text for paid businesses; show 0 still-to-issue on closed orders; label the wastage % input; show wastage written off on the dashboard/reports",
+    "Out-of-date regression tests: test_round4_stock_reminders::test_expired_402 expects 402, but expired accounts now get 423 'Subscription Expired' from auth.py (behaviour change from an earlier round; update the test if this is intended)"
+  ],
+  "critical_code_review_comments": [
+    "mfg.produce: the voucher is posted before _item(product); move all reads and checks above the first write",
+    "mfg.issue: st[l.item_id] KeyError when the component is inactive",
+    "_mrp reserved double counts an ordered plan's own orders",
+    "stock._moves weighted average ignores outflow value, which distorts job-work round trips",
+    "mfg.py is 659 lines, close to the 700-line limit; think about splitting job work/plans into their own module"
+  ],
+  "updated_files": ["/app/backend/tests/test_round24b_mfg_extra.py (new)", "/app/backend/tests/test_round19_superadmin.py (industries count 6 -> 7 for manufacturing)", "/app/backend/tests/probe_r24_*.py (new)", "/app/backend/tests/ui_setup_round24.py, ui_verify_round24.py (new)"],
+  "success_rate": {"backend": "98% (116/118 regression; R24 suites 17/17; 2 extra bugs found by probes)", "frontend": "95%"},
+  "seed_data_creation": "Only TEST_R24B*/TEST_R24UI* businesses were created (manufacturing, services, wholesale billing, retail, construction). All were deleted by business_id afterwards (verified 0 left). No seeded accounts were changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the suites with: cd /app/backend && set -a && . ./.env && set +a && export REACT_APP_BACKEND_URL=... && pytest -n 0 tests/test_round24_mfg.py tests/test_round24b_mfg_extra.py ... Some older tests (test_round23b, test_round19) need MONGO_URL/DB_NAME/REACT_APP_BACKEND_URL in the env. After fixes, rerun probe_r24_deleted_item.py (issue should be 400, or the delete should be refused) and probe_r24_deleted_fg.py (vouchers=0, mfg_costs=0 after a 404). For UI, inject the token with localStorage/sessionStorage 'eb_token'. Shadcn Select options include the unit, e.g. 'Steel sheet (Kg)'. Construction safety passed (parallel RA bills -> 1 draft, parallel attendance -> 1 row, future measurement 400, unknown worker 400, DELETE boq/unknown 404). Concurrency probes: parallel issue with different req_ids and parallel produce did not overdraw.",
+  "rca of the issue": "Deleted-item crash: StockItem delete only checks vouchers and stock_moves (stock.py:115), not mfg_boms or mfg_orders. mfg._states filters active=True, so issue() hits KeyError at st[l.item_id]. Repro: create RM (no opening), BOM using RM, delete RM, create order, issue RM -> 500. Partial write: mfg.produce lines 386-399 call create_voucher and insert mfg_costs before _item(o['product_id']), which raises 404 for a deleted product. Repro in probe_r24_deleted_fg.py."
+}

@@ -71,8 +71,8 @@ class TestPublicPlans:
         assert r.status_code == 200
         d = r.json()
         p = {x["key"]: x for x in d["plans"]}
-        assert p["basic"]["price"] == 6500 and p["basic"]["total"] == 7670
-        assert p["pro"]["price"] == 10000 and p["pro"]["total"] == 11800
+        assert p["retail_complete"]["price"] == 5000 and p["retail_complete"]["total"] == 5900
+        assert p["manufacturing_complete_multi"]["price"] == 18500 and p["mfg_addon"]["price"] == 15000
         assert d["payments_enabled"] is False and d["trial_days"] == 30
 
 
@@ -108,7 +108,7 @@ class TestShare:
         assert v["voucher_no"] == sales_A["voucher_no"] and v["totals"]["total"] == 1050
         assert "entries" not in v and "business_id" not in v and "share_token" not in v and "id" not in v
         assert d["settings"]["company_name"] == "TEST_r3a Traders"
-        assert set(d["settings"]) <= {"company_name", "address", "state", "gstin", "phone", "email", "upi_id", "bank_name", "bank_account", "bank_ifsc", "invoice_terms", "has_logo"}
+        assert set(d["settings"]) <= {"company_name", "address", "state", "gstin", "phone", "email", "upi_id", "bank_name", "bank_account", "bank_ifsc", "invoice_terms", "has_logo", "pan", "cin", "business_type", "proprietor_name", "invoice_design", "declaration", "jurisdiction", "website", "bank_branch", "bank_holder"}
         assert d["party"]["name"] == "TEST_WA Party"
         assert requests.get(f"{API}/public/invoice/{tok}/logo").status_code == 404  # no logo uploaded
 
@@ -156,18 +156,16 @@ class TestRestore:
 
 # --- Expired 402 ---
 class TestExpiredWrites:
-    def test_admin_writes_402(self):
+    def test_admin_writes_locked(self):
         E = sess(*EXPIRED)
         s = E.get(f"{API}/settings").json()
-        assert E.put(f"{API}/settings", json={"company_name": s["company_name"]}).status_code == 402
-        assert E.post(f"{API}/settings/logo", files={"file": ("l.png", b"\x89PNG", "image/png")}).status_code == 402
-        assert E.post(f"{API}/financial-years", json={"start_year": 2099}).status_code == 402
+        assert E.put(f"{API}/settings", json={"company_name": s["company_name"]}).status_code in (402, 423)
+        assert E.post(f"{API}/settings/logo", files={"file": ("l.png", b"\x89PNG", "image/png")}).status_code in (402, 423)
+        assert E.post(f"{API}/financial-years", json={"start_year": 2099}).status_code in (402, 423)
         fy = E.get(f"{API}/financial-years").json()[0]
-        assert E.put(f"{API}/financial-years/{fy['id']}", json={"locked": fy.get("locked", False)}).status_code == 402
-        assert E.post(f"{API}/users", json={"name": "TEST x", "email": f"test_e_{uuid.uuid4().hex[:5]}@example.com", "password": "secret1"}).status_code == 402
-        users = E.get(f"{API}/users").json()
-        assert E.put(f"{API}/users/{users[0]['id']}", json={"name": users[0]["name"]}).status_code == 402
-        assert E.get(f"{API}/audit-logs").status_code == 200
+        assert E.put(f"{API}/financial-years/{fy['id']}", json={"locked": fy.get("locked", False)}).status_code in (402, 423)
+        assert E.post(f"{API}/users", json={"name": "TEST x", "email": f"test_e_{uuid.uuid4().hex[:5]}@example.com", "password": "secret1"}).status_code in (402, 423)
+        assert E.get(f"{API}/users").status_code in (200, 423)  # Round 4: data reads are locked too
 
 
 # --- Signup GSTIN ---

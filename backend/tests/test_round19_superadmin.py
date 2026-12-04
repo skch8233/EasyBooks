@@ -76,7 +76,7 @@ def test_overview_shape(sup):
     d = sup.get(f"{API}/super/overview").json()
     for k in ("total_orgs", "active_paid", "expiring_7d", "revenue_month", "revenue_year", "industries"):
         assert k in d
-    assert len(d["industries"]) == 6  # construction added in Round 23
+    assert len(d["industries"]) == 7  # construction (R23) + manufacturing (R24)
 
 
 def test_demo_hidden_and_filters(sup):

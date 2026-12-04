@@ -32,6 +32,8 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Offline plans: first year ₹12,000 + GST, compulsory renewal ₹6,500 + GST/yr (business.OFFLINE_PLANS). Website /buy (all plans, Razorpay checkout -> key + activation code + .lic download), /download page (link set in Platform Admin), Platform manual issue + list.
 - Testing iteration 5: 81/81 online + 8/8 offline harness; fixes applied after.
 
+- 2026-12-02 fixes (iteration_40): expense/asset/other-income bills post as journal (or payment/receipt when cash/bank) with GST lines and the bill's own GST; group checks before Ready (incl. name clashes with another group); ledgers created only if posting succeeds; third-party documents ask the CA; duplicate check = same amount + (same date & party via entries) or same ref; instruction credits 2-5; Top up only for the firm admin; refunds on failed instructions.
+
 ## Backlog
 - P0: Razorpay keys; package & upload the .exe; email the key after purchase
 - P1: Bind offline activation to a machine id; relax email validation offline
@@ -166,3 +168,23 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Windows-safe rename: components/con -> components/construction (CON reserved name).
 - Tests: test_round23_construction.py (5), test_round23b_construction_extra.py (10); iteration_36.
 - Backlog: atomic RA draft/ra_no + attendance unique index & worker check; future-dated measurement block; BOQ delete 404; super-admin plan vs industry check; leaked test business in test_industry_and_plan; stale round2/3/4/5/8 tests; FY 500 error message; wages default month start; BOQ add button label; invoice editor date inputs.
+
+## 2026-12-02 — Round 24 (online only): Construction double-click safety + Manufacturing + Financial Analysis
+- Construction: concurrent RA-bill drafts / attendance can't duplicate (DB-level); future measurements refused.
+- Manufacturing industry (Rs 15,000 + GST; 3-8 users Rs 18,500) and Manufacturing add-on (Rs 15,000 + GST) for full-accounting businesses (free in trial; Super Admin after trial). BOM (wastage, labour, overheads, scrap), MRP/planning, production orders, issue/return, production + QC/scrap, job work, WIP valuation, costing, wastage reporting, accounting + final accounts (WIP in closing stock). Fixes from iteration_37: in-use stock items can't be deleted, all items validated before posting, MRP no double count, job-work charges on returned qty only, wastage on dashboard/reports, estimate less scrap, paid add-on card, labels.
+- Cash Flow (indirect, AS-3), Fund Flow, Working Capital, 11 Ratios, month/quarter trend, compare with last year, print tab / full pack PDF, CSV. Gross lines: loans taken / repaid, capital introduced / drawings, fixed assets bought / sold. Depreciation detected by group posting (expense debited against Fixed Assets) or ledger flag; interest by ledger flag ("In cash flow, treat this expense as" in ledger form) or expense posted with a Loans ledger (interest added to loan is non-cash). Bank charges stay operating.
+- Subscription page shows the real plan name (plan_name from /billing/status). Dates re-sync when FY changes. "×" on last-year ratios. Mfg card negatives in brackets.
+- Legacy tests updated (round2/3/5/8); tests/conftest.py removes TEST*/DT Co/demo businesses created during a pytest session. Full serial regression green.
+
+## 2026-12-02 — Round 25 (online only): AI Accounting Assistant in CA Client Profile
+- New first tab "AI Accounting Assistant" in CA Clients > Client profile. Upload up to 20 files (PDF, JPG/PNG/WEBP incl. handwritten, XLSX, CSV); Gemini 3 Flash reads them in the background (Emergent universal key) into draft entries; bank statements keep using the free Round 18 bank module.
+- Draft entries: sales / purchase-expense (with GST) / payment / receipt / journal / contra; ledgers matched by GSTIN or normalised name, else "new" (created on posting, flagged AI). Checks: missing data, outside FY, unbalanced, GST mismatch, duplicates (books + other drafts), cash 269ST / 40A(3), low confidence, AI questions. Edit & confirm, approve one / many, reject, reverse (cancels voucher). Posted vouchers carry source=ai.
+- Instructions box (Claude Sonnet 5.5): updates drafts, renames/regroups ledgers (system-ledger rules respected), proposes year-end journals, can save standing rules used on future documents; explanation + change list stored; full audit trail.
+- Ledgers: AI-created / possible duplicates list, edit name/group/GSTIN/opening, merge (moves entries + opening, deactivates source), switch off unused.
+- Review dashboard: documents, posted, ready, need clarification, ledgers created, unmatched bank, missing documents (posted bank debits > 25,000 with no doc), warnings; final checklist (docs read, no drafts, bank done, TB agrees, depreciation optional); CA admin approval locks the FY (reopen available); report shortcuts (TB, final accounts, cash/fund flow & ratios, P&L, BS, ledger, day book, debtors/creditors, GSTR-1/3B, BRS).
+- Prepaid AI credits per CA firm (home business): 1 credit/page, 3 credits/instruction, packs 500 = Rs 499 + GST and 2,000 = Rs 1,499 + GST, all editable in Super Admin > AI credits; Super Admin adds credits manually after cash/bank payment; online Razorpay top-up switches on when keys exist (503 message until then). Balance + usage per client shown; AI stops with a clear message when credits run out; failed reads/instructions are refunded.
+
+## Backlog
+- Razorpay keys (subscriptions + AI top-ups) when the user provides them.
+- AI: OCR of multi-hundred-page PDFs in chunks; auto bank-to-invoice matching suggestions inside the AI tab.
+

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -23,6 +23,7 @@ class StockIn(BaseModel):
     reorder_level: float = Field(0, ge=0)
     barcode: str = Field("", max_length=64)
     mrp: float = Field(0, ge=0)
+    item_type: Literal["goods", "raw", "semi", "finished", "scrap"] = "goods"
 
 
 async def _moves(bid: str, to_date: Optional[str] = None, before: Optional[str] = None, item_id: Optional[str] = None):
@@ -45,6 +46,13 @@ async def _moves(bid: str, to_date: Optional[str] = None, before: Optional[str] 
             m["bought"] += r["qty"]
         elif t == "sales":
             m["sold"] += r["qty"]
+    sm = {"business_id": bid, "status": "active", **({"date": d} if d else {}), **({"item_id": item_id} if item_id else {})}
+    for r in await db.stock_moves.aggregate([{"$match": sm}, {"$group": {"_id": {"item": "$item_id", "cost": "$costing"}, "qty": {"$sum": "$qty"}, "value": {"$sum": "$value"}}}]).to_list(None):
+        m = out[r["_id"]["item"]]
+        m["net"] += r["qty"]
+        if r["_id"]["cost"]:
+            m["pur_qty"] += r["qty"]
+            m["pur_amt"] += r["value"]
     return out
 
 
@@ -104,7 +112,12 @@ async def remove_item(sid: str, user=Depends(WRITE)):
     s = await db.stock_items.find_one(q, NO_ID)
     if not s:
         raise HTTPException(404, "Stock item not found")
-    if await db.vouchers.find_one({"business_id": user["business_id"], "items.item_id": sid}):
+    bid = user["business_id"]
+    if await db.mfg_boms.find_one({"business_id": bid, "active": True, "$or": [{"product_id": sid}, {"components.item_id": sid}, {"scrap_item_id": sid}]}) \
+            or await db.mfg_orders.find_one({"business_id": bid, "status": {"$in": ["planned", "in_progress", "completed"]}, "$or": [{"product_id": sid}, {"materials.item_id": sid}, {"scrap_item_id": sid}]}) \
+            or await db.mfg_jobwork.find_one({"business_id": bid, "status": "with_job_worker", "$or": [{"sent.item_id": sid}, {"receive_item_id": sid}]}):
+        raise HTTPException(400, "This item is used in a Bill of Materials, an open production order or open job work. Remove it there first.")
+    if await db.vouchers.find_one({"business_id": user["business_id"], "items.item_id": sid}) or await db.stock_moves.find_one({"business_id": user["business_id"], "item_id": sid}):
         raise HTTPException(400, "Item is used in vouchers and cannot be removed")
     await db.stock_items.update_one(q, {"$set": {"active": False}})
     await audit("stock_item", sid, "deactivate", user, before=clean(s))
@@ -133,4 +146,14 @@ async def movements(sid: str, from_date: Optional[str] = None, to_date: Optional
             rows.append({"voucher_id": v["id"], "date": v["date"], "voucher_no": v["voucher_no"], "voucher_type": v["voucher_type"],
                          "party": v["party_name"], "in_qty": qty if qty > 0 else "", "out_qty": -qty if qty < 0 else "",
                          "rate": it["rate"], "balance": bal})
+    mq = {"business_id": bid, "status": "active", "item_id": sid, **({"date": d} if d else {})}
+    for m in await db.stock_moves.find(mq, NO_ID).to_list(20000):
+        rows.append({"voucher_id": None, "date": m["date"], "voucher_no": m.get("ref", ""), "voucher_type": m["kind"], "party": m.get("note", ""),
+                     "in_qty": m["qty"] if m["qty"] > 0 else "", "out_qty": -m["qty"] if m["qty"] < 0 else "", "rate": m.get("rate", 0), "_t": m["created_at"]})
+    rows.sort(key=lambda r: (r["date"], r.get("_t", "")))
+    bal = round(opening, 3)
+    for r in rows:
+        bal = round(bal + (r["in_qty"] or 0) - (r["out_qty"] or 0), 3)
+        r["balance"] = bal
+        r.pop("_t", None)
     return {"item": clean(s), "opening": round(opening, 3), "rows": rows, "closing": bal}

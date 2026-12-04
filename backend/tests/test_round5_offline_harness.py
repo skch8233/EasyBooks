@@ -84,7 +84,7 @@ class TestOfflineHarness:
         assert d["offline"] is True and d["has_users"] is False and d["status"] == "trial" and d["days_left"] == 30
 
     def test_02_signup_once(self, srv):
-        body = {"business_name": "TEST_Off", "name": "TEST Owner", "email": "owner@example.com", "password": "secret1", "phone": "", "state": "", "gstin": ""}
+        body = {"business_name": "TEST_Off", "name": "TEST Owner", "email": "owner@example.com", "password": "secret1", "phone": "", "state": "", "gstin": "", "industry_type": "wholesale"}
         r = requests.post(f"{URL}/api/auth/signup", json=body)
         assert r.status_code == 200, r.text
         TestOfflineHarness.st["h"] = {"Authorization": f"Bearer {r.json()['token']}"}

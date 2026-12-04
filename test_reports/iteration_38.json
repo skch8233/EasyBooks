@@ -1,0 +1,42 @@
+{
+  "summary": "Round 24 retest. Phase 1 manufacturing fixes 1-8: all PASS (API + UI). Phase 2 Cash Flow / Fund Flow / Ratio Analysis: PASS. I built a TEST retail business with capital, bank and cash openings, opening stock, a loan taken and partly repaid, a fixed asset bought and partly sold, a credit purchase and a credit sale with GST, a collection, a supplier payment, drawings, rent, depreciation and interest, and worked out every figure by hand. Every API figure matched and the UI showed the same numbers: P&L, opening and closing positions, cash flow (op 1,000 / inv -1,10,000 / fin 59,000 / net -50,000, difference 0), fund flow (FFO 5,000, WC change -40,000, difference 0), and all 11 ratios. Quarterly and monthly periods add up to the whole-period net cash and net profit. Validation works: to<from gives 400, more than 2 years gives 400, a bad date format gives 422, no auth gives 401/403, and Billing Only gives 403 (UI: menu item hidden, direct URL sends you to the dashboard). The read-only check on ravi, r24mfg and r23con reconciles (difference 0), and net profit equals Final Accounts gross/net profit. Regression run serially (-n 0) with REACT_APP_BACKEND_URL, MONGO_URL and DB_NAME exported: all Round 10-24 suites pass, including test_round4_stock_reminders (18) and test_round19_superadmin (20). The only failures are known out-of-date legacy tests and one external email 429.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/reports/analysis (fund_flow / cash_flow)", "issue": "Loans raised and repaid are shown as one net line, and fixed asset purchase and sale are also netted ('Purchase of fixed assets (net of sales)'). Example: loan 1,00,000 taken and 30,000 repaid shows only 'Loans raised 70,000'. The brief lists sale of FA as a source and repayments as an application, and AS-3 asks for gross receipts and payments for investing and financing. Totals still reconcile."},
+      {"endpoint": "GET /api/reports/analysis (_profit)", "issue": "Interest and depreciation are found by ledger name: 'interest' and also 'bank charges' count as interest. Bank charges therefore move into financing as 'Interest paid'. A depreciation ledger whose name lacks 'depreciation' (e.g. 'Dep. on machinery') is not added back, so operating and investing are misclassified, though they still reconcile. Interest received stays in operating, not investing. Prefer system_key or a ledger flag."},
+      {"endpoint": "legacy regression suites", "issue": "Known out-of-date tests, unchanged since iteration_36: test_round2_multitenant (2: legacy basic/pro plans, expired 423), test_round3_share_public_fixes (3: basic plan, 'pan' key, 423 vs 402), test_round5_offline_harness (8: signup needs industry_type), test_round8 test_fy_flow (8-user cap on admin business). test_round9_erp_phase_a test_finalize_voucher_billing_math fails with 503 because the external email provider returned 429 rate_limited (environmental). Many legacy suites (round15-18 'DT Co', 'Demo Retail & Shopkeepers', TEST_R16/R17/R18 ...) also don't delete the TEST businesses they create. Suites that use os.environ['MONGO_URL'] (e.g. round20 teardown) fail if MONGO_URL/DB_NAME are not exported."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "components/billing/SubscriptionStatus.jsx", "issue": "The Plan label only knows basic/pro. Any industry plan (e.g. retail_complete after a Super Admin extend) shows 'Trial' while the status shows Active, valid for 365 days. Older bug, not Round 24.", "selector": "[data-testid='subscription-plan']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Financial Analysis", "issues": ["Print / PDF prints only the open tab, because the tabs are print:hidden and only the active tab renders. A full printable pack (ratios + cash flow + fund flow + WC) would suit CA use better.", "The from/to dates come from the FY only once, when the page first loads. If you change the financial year in the header while on the page, the dates stay on the old year.", "Ratio 'last year' values for 'times' ratios have no × suffix, unlike the current value"]},
+      {"screen": "Manufacturing dashboard mfg-fin-card", "issues": ["Negatives show as -₹500.00, but the analysis page uses (500.00). Small inconsistency."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round24c_analysis_full.py", "/app/backend/tests/test_round24d_mfg_fixes.py", "/app/backend/tests/test_round24_analysis.py", "/app/backend/tests/test_round24_mfg.py", "/app/backend/tests/test_round24b_mfg_extra.py"],
+  "action_items": [
+    "Optional: show loans raised and repaid, and FA purchased and sold, as separate gross lines in the cash flow and fund flow statements",
+    "Optional: classify depreciation and interest by system_key or a ledger flag, not by name. Don't treat 'bank charges' as interest.",
+    "Fix the SubscriptionStatus plan label for industry plans (shows 'Trial')",
+    "Optional: re-sync the analysis dates when the FY changes; print all sections",
+    "Update or retire the legacy tests listed in backend minor (round2, round3, round5_offline_harness, round8 fy cap). Make the legacy suites clean up their TEST businesses."
+  ],
+  "critical_code_review_comments": [
+    "analysis.py: reserves are a balancing figure (assets - CL - loans - capital), so the cash-flow and fund-flow 'difference' is 0 by construction whenever all groups are mapped. The reconciliation check can't catch classification errors; only hand-computed tests can (now added in test_round24c).",
+    "analysis.py: each period runs _analyse with about 5 aggregations plus stock_value. 24 months + compare took 0.37 s on the admin business; fine for now, may grow with large stock_moves.",
+    "mfg.py produce/jw_in: items and ledgers are now loaded before create_voucher/_once (verified by making the product or receive item inactive: 400, no voucher, no mfg_costs)",
+    "stock.py remove_item: guard covers BOM product/component/scrap, open orders and open job work, with a clear message"
+  ],
+  "updated_files": ["/app/backend/tests/test_round24c_analysis_full.py (new)", "/app/backend/tests/test_round24d_mfg_fixes.py (new)"],
+  "success_rate": {"backend": "100% of Round 24 tests (2+3+14+7+7); every in-scope regression suite passes; legacy failures are pre-existing and known", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temporary TEST businesses only (TEST_R24 FC, TEST_R24D*, TEST_R24UI manufacturing/retail x2), each deleted by id afterwards. I also deleted by id one leaked TEST_R20 business from my first run, which had no MONGO_URL. Existing accounts were not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run suites with: export REACT_APP_BACKEND_URL=<frontend/.env> MONGO_URL/DB_NAME from backend/.env; pytest <file> -n 0. test_round24c_analysis_full.py has hand-computed CF/FF/ratio expectations (FY 2026-27; FY 2025-26 doesn't exist for new signups). test_round24d_mfg_fixes.py covers Phase 1 fixes 1-7 (it flips stock_items.active in the DB to simulate missing items). Super extend needs method 'None' as a string. The analysis page period selector is a Radix Select: click [data-testid=analysis-period], then role=option 'Quarterly'/'Monthly'. Billing Only test login: r22wholesale1796081839@test.in / NewPass@1.",
+  "rca of the issue": "N/A - all fixes 1-8 from iteration_37 verified as resolved"
+}

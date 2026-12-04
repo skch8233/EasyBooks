@@ -35,7 +35,7 @@ class PlanIn(BaseModel):
 
 class NewPlanIn(PlanIn):
     key: str = Field(pattern=r"^[a-z0-9_]{3,40}$")
-    industry: Literal["retail", "college", "hospital", "wholesale", "services", "construction"]
+    industry: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing"]
     mode: Literal["billing", "complete"] = "complete"
 
 
@@ -162,7 +162,7 @@ async def extend(bid: str, body: ExtendIn, user=Depends(SUPER)):
     else:
         ind, mode = industry_of(b)
         plan = body.plan or (b.get("plan") if b.get("plan") in PLANS and PLANS[b["plan"]].get("industry") else f"{ind}_{mode}")
-        if plan not in PLANS or not PLANS[plan].get("industry"):
+        if plan not in PLANS or not PLANS[plan].get("industry") or PLANS[plan]["mode"] == "addon":
             raise HTTPException(400, "Choose one of the industry plans")
         days = {"month": 30, "year": 365}.get(body.period) or body.days
         if not 1 <= days <= 3650:
@@ -184,11 +184,12 @@ async def extend(bid: str, body: ExtendIn, user=Depends(SUPER)):
 
 
 class ConfigIn(BaseModel):
-    industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction"]
+    industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing"]
     industry_mode: Literal["billing", "complete"] = "complete"
     plan: Optional[str] = None
     max_users_override: Optional[int] = Field(None, ge=1, le=500)
     erp: Optional[bool] = None
+    mfg: Optional[bool] = None
 
 
 @router.put("/orgs/{bid}/config")
@@ -197,14 +198,18 @@ async def config(bid: str, body: ConfigIn, user=Depends(SUPER)):
     ind, mode = industry_of(body.model_dump())
     upd = {"industry_type": ind, "industry_mode": mode, "max_users_override": body.max_users_override}
     if body.plan:
-        if body.plan not in PLANS or not PLANS[body.plan].get("industry"):
+        if body.plan not in PLANS or not PLANS[body.plan].get("industry") or PLANS[body.plan]["mode"] == "addon":
             raise HTTPException(400, "Unknown plan")
+        if PLANS[body.plan]["industry"] != ind:
+            raise HTTPException(400, f"Plan {PLANS[body.plan]['name']} is for another industry")
         upd["plan"] = body.plan
     mods = dict(b.get("modules") or {})
     if body.erp is None:
         mods.pop("erp", None)
     else:
         mods["erp"] = body.erp
+    if body.mfg is not None:
+        mods["mfg"] = body.mfg
     upd["modules"] = mods
     await db.businesses.update_one({"id": bid}, {"$set": upd})
     await audit("business", bid, "super_config", {**user, "business_id": bid}, before={k: b.get(k) for k in upd}, after=upd)

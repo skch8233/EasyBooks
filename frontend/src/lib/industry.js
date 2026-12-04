@@ -1,4 +1,4 @@
-import { Store, GraduationCap, Stethoscope, Truck, Briefcase, HardHat } from "lucide-react";
+import { Store, GraduationCap, Stethoscope, Truck, Briefcase, HardHat, Factory } from "lucide-react";
 
 export const INDUSTRIES = {
   retail: { label: "Retail & Shopkeepers", short: "Retail", icon: Store, tagline: "Fast POS billing, barcode & MRP lookup, thermal receipts and Udhaar reminders.",
@@ -25,6 +25,10 @@ export const INDUSTRIES = {
     price: "₹10,000", format: "RA (running account) bill with BOQ abstract",
     points: ["BOQ for every project with progress and balance quantity", "Measurement book (Nos × L × B × D) feeding RA bills", "RA bills with previous / this / cumulative quantities", "TDS 194C, labour welfare cess and retention on every bill", "Site labour attendance, overtime and wage payments", "Sub-contractor bills with TDS, plus full ERP and final accounts"],
     flow: [["Enter the BOQ", "Items, units, quantities and rates from the work order."], ["Record measurements", "Site engineer adds measurements; quantities add up per item."], ["Raise the RA bill", "Unbilled work becomes the next RA bill with TDS, cess and retention."]] },
+  manufacturing: { label: "Manufacturing", short: "Manufacturing", icon: Factory, tagline: "BOM, production planning, MRP, production orders, WIP, job work, quality and scrap, with automatic costing.",
+    price: "₹15,000", format: "GST tax invoice for finished goods + production order costing",
+    points: ["Raw materials, semi-finished and finished goods in one stock register", "Bill of Materials with wastage %, labour and overheads", "Production planning with automatic material requirement (MRP) and shortages", "Production orders: issue, return, production entry, quality check", "WIP, scrap and wastage valued automatically in final accounts", "Job work out and back with job charges and GST", "Cost per unit for every batch, plus cash flow, fund flow and ratios"],
+    flow: [["Define the product", "Make the BOM: raw materials, quantity, wastage, labour and overheads."], ["Plan and issue", "Plan production, see shortages, raise orders and issue materials."], ["Produce and receive", "Record good, rejected and scrap quantities; finished goods enter stock at actual cost."]] },
 };
 export const IND_KEYS = Object.keys(INDUSTRIES);
 export const MODES = { billing: "Invoice & Billing Only", complete: "Complete Accounting & Billing" };
