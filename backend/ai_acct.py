@@ -938,7 +938,7 @@ async def summary(fy_id: str = "", ctx=Depends(client_ctx)):
             "ledgers_created": await cnt("ledgers", {"ai_created": True, "active": True}), "needs_clarification": asks, "warnings": warn,
             "unmatched_bank": bank_pending, "missing_documents": no_doc, "tb_difference": tb, "checks": checks,
             "final": final, "ready_for_final": all(c["ok"] for c in checks if not c.get("optional")),
-            "credits": {"balance": await _balance(_home(ctx)), "used_for_client": -sum(x["credits"] for x in await db.ai_credit_log.find({"business_id": _home(ctx), "client_bid": bid}, {"credits": 1}).to_list(10000))}}
+            "credits": {"balance": await _balance(_home(ctx)), "used_for_client": -sum(x["credits"] for x in await db.ai_credit_log.find({"business_id": _home(ctx), "client_bid": bid, "kind": {"$in": ["usage", "refund"]}}, {"credits": 1}).to_list(10000))}}
 
 
 class FinalIn(BaseModel):
@@ -981,7 +981,9 @@ async def wallet(user=Depends(ANY)):
     usage = await db.ai_credit_log.aggregate([{"$match": {"business_id": home, "kind": {"$in": ["usage", "refund"]}}}, {"$group": {"_id": "$client_bid", "used": {"$sum": "$credits"}}}]).to_list(None)
     names = {b["id"]: b["name"] for b in await db.businesses.find({"id": {"$in": [u["_id"] for u in usage]}}, {"_id": 0, "id": 1, "name": 1}).to_list(1000)}
     from billing import _rzp
-    return {"balance": await _balance(home), "settings": await ai_settings(), "payments_enabled": bool(_rzp()[1]),
+    firm = await db.businesses.find_one({"id": home}, {"_id": 0, "name": 1}) or {}
+    return {"balance": await _balance(home), "firm_name": firm.get("name", ""), "can_topup": (user.get("home_role") or user["role"]) == "admin",
+            "settings": await ai_settings(), "payments_enabled": bool(_rzp()[1]),
             "per_client": sorted([{"business_id": u["_id"], "name": names.get(u["_id"], "-"), "used": round(-u["used"], 2)} for u in usage], key=lambda x: -x["used"]),
             "log": await db.ai_credit_log.find({"business_id": home}, NO_ID).sort("at", -1).to_list(50)}
 
@@ -1051,12 +1053,21 @@ class AiSettingsIn(BaseModel):
 
 @router.get("/super/ai")
 async def super_ai(user=Depends(SUPER)):
+    firms = await ca_firms()
+    fids = {f["id"] for f in firms}
     ws = await db.ai_wallets.find({}, NO_ID).to_list(2000)
     names = {b["id"]: b for b in await db.businesses.find({"id": {"$in": [w["business_id"] for w in ws]}}, {"_id": 0, "id": 1, "name": 1, "owner_email": 1}).to_list(2000)}
     used = {r["_id"]: -r["n"] for r in await db.ai_credit_log.aggregate([{"$match": {"kind": {"$in": ["usage", "refund"]}}}, {"$group": {"_id": "$business_id", "n": {"$sum": "$credits"}}}]).to_list(None)}
-    return {"settings": await ai_settings(), "wallets": [{"business_id": w["business_id"], "name": names.get(w["business_id"], {}).get("name", "-"),
-                                                          "email": names.get(w["business_id"], {}).get("owner_email", ""), "balance": round(w["balance"], 2),
-                                                          "used": round(used.get(w["business_id"], 0), 2)} for w in ws]}
+    stranded = []
+    for w in ws:
+        if w["business_id"] not in fids and w.get("balance", 0) > 0:
+            fs = await firms_of(w["business_id"])
+            if fs:
+                stranded.append({"business_id": w["business_id"], "name": names.get(w["business_id"], {}).get("name", "-"), "balance": round(w["balance"], 2), "firms": fs})
+    return {"settings": await ai_settings(), "firms": firms, "stranded": stranded,
+            "wallets": [{"business_id": w["business_id"], "name": names.get(w["business_id"], {}).get("name", "-"), "is_firm": w["business_id"] in fids,
+                         "email": names.get(w["business_id"], {}).get("owner_email", ""), "balance": round(w["balance"], 2),
+                         "used": round(used.get(w["business_id"], 0), 2)} for w in ws]}
 
 
 @router.put("/super/ai/settings")
@@ -1069,19 +1080,121 @@ async def super_ai_settings(body: AiSettingsIn, user=Depends(SUPER)):
     return await ai_settings()
 
 
+async def firms_of(bid: str) -> list:
+    """CA firms (home businesses of member users) that manage this client business."""
+    uids = [m["user_id"] for m in await db.memberships.find({"business_id": bid}, {"_id": 0, "user_id": 1}).to_list(500)]
+    homes = {u["business_id"] for u in await db.users.find({"id": {"$in": uids}}, {"_id": 0, "business_id": 1}).to_list(500)} - {bid}
+    return [b async for b in db.businesses.find({"id": {"$in": list(homes)}}, {"_id": 0, "id": 1, "name": 1})]
+
+
+async def ca_firms() -> list:
+    rows = await db.memberships.aggregate([
+        {"$lookup": {"from": "users", "localField": "user_id", "foreignField": "id", "as": "u"}}, {"$unwind": "$u"},
+        {"$match": {"$expr": {"$ne": ["$u.business_id", "$business_id"]}}},
+        {"$group": {"_id": "$u.business_id", "clients": {"$addToSet": "$business_id"}}}]).to_list(None)
+    names = {b["id"]: b for b in await db.businesses.find({"id": {"$in": [r["_id"] for r in rows]}}, {"_id": 0, "id": 1, "name": 1, "owner_email": 1}).to_list(2000)}
+    return sorted([{"id": r["_id"], "name": names[r["_id"]]["name"], "email": names[r["_id"]].get("owner_email", ""), "clients": len(r["clients"]),
+                    "balance": await _balance(r["_id"])} for r in rows if r["_id"] in names], key=lambda x: x["name"].lower())
+
+
+async def credit_target(bid: str, firm_id: str = "") -> dict:
+    """Where credits for `bid` must go: itself if it is a CA firm / standalone, else the managing CA firm."""
+    b = await db.businesses.find_one({"id": bid}, {"_id": 0, "id": 1, "name": 1})
+    if not b:
+        raise HTTPException(404, "Organization not found")
+    if any(f["id"] == bid for f in await ca_firms()):
+        return {"target": b, "firms": [], "client": None}
+    firms = await firms_of(bid)
+    if not firms:
+        return {"target": b, "firms": [], "client": None}
+    pick = next((f for f in firms if f["id"] == firm_id), None) or (firms[0] if len(firms) == 1 else None)
+    return {"target": pick, "firms": firms, "client": b}
+
+
+async def move_client_credits(client_bid: str, firm: dict, user: dict, reason: str) -> float:
+    """Idempotent: zero the client wallet atomically with a pending marker, then credit the firm once per move id."""
+    w = await db.ai_wallets.find_one({"business_id": client_bid}, NO_ID)
+    if not w:
+        return 0.0
+    pend = w.get("move_pending")
+    if not pend:
+        if w.get("balance", 0) <= 0:
+            return 0.0
+        pend = {"move_id": new_id(), "firm_id": firm["id"], "credits": round(w["balance"], 2)}
+        got = await db.ai_wallets.find_one_and_update({"business_id": client_bid, "balance": w["balance"], "move_pending": {"$exists": False}},
+                                                      {"$set": {"balance": 0, "move_pending": pend}})
+        if not got:
+            return 0.0
+    if not await db.ai_credit_log.find_one({"ref": pend["move_id"], "kind": "moved_in"}):
+        fb = await db.businesses.find_one({"id": pend["firm_id"]}, {"_id": 0, "id": 1, "name": 1}) or firm
+        cb = await db.businesses.find_one({"id": client_bid}, {"_id": 0, "name": 1}) or {}
+        await _credit(pend["firm_id"], pend["credits"], "moved_in", user, f"Moved from client business {cb.get('name', client_bid)} ({reason})", client_bid, ref=pend["move_id"])
+        await db.ai_credit_log.insert_one({"id": new_id(), "business_id": client_bid, "client_bid": client_bid, "kind": "moved_out", "credits": -pend["credits"],
+                                           "note": f"Moved to CA firm {fb['name']}", "ref": pend["move_id"], "by": user.get("name"), "at": now_iso()})
+        await audit("ai_credits", client_bid, "move_to_firm", {**user, "business_id": pend["firm_id"]},
+                    note=f"{pend['credits']:g} AI credits moved from client {cb.get('name', client_bid)} to CA firm {fb['name']} ({reason})")
+    await db.ai_wallets.update_one({"business_id": client_bid, "move_pending.move_id": pend["move_id"]}, {"$unset": {"move_pending": ""}})
+    return pend["credits"]
+
+
+async def migrate_client_credits():
+    """Startup: move credits wrongly added to CA client businesses into the managing CA firm (single firm only)."""
+    sysuser = {"id": "system", "name": "System migration", "email": "system", "role": "superadmin"}
+    firm_ids = {f["id"] for f in await ca_firms()}
+    async for w in db.ai_wallets.find({"$or": [{"balance": {"$gt": 0}}, {"move_pending": {"$exists": True}}]}, NO_ID):
+        bid = w["business_id"]
+        if bid in firm_ids:
+            continue
+        if w.get("move_pending"):
+            await move_client_credits(bid, {"id": w["move_pending"]["firm_id"]}, sysuser, "startup migration (resumed)")
+            continue
+        firms = await firms_of(bid)
+        if len(firms) == 1:
+            n = await move_client_credits(bid, firms[0], sysuser, "startup migration")
+            log.info("AI credits: moved %s from client %s to firm %s", n, bid, firms[0]["id"])
+        elif len(firms) > 1:
+            log.warning("AI credits on client %s managed by %d firms - Super Admin must choose", bid, len(firms))
+
+
 class GrantIn(BaseModel):
     business_id: str
     credits: float = Field(gt=0, le=1000000)
     reference: str = Field(min_length=2, max_length=80)
     amount: float = Field(0, ge=0)
     note: str = ""
+    firm_id: str = ""
+
+
+@router.get("/super/ai/target")
+async def super_target(business_id: str, firm_id: str = "", user=Depends(SUPER)):
+    t = await credit_target(business_id, firm_id)
+    if t["target"]:
+        t["target"] = {**t["target"], "balance": await _balance(t["target"]["id"])}
+    return t
 
 
 @router.post("/super/ai/credits")
 async def super_grant(body: GrantIn, user=Depends(SUPER)):
-    b = await db.businesses.find_one({"id": body.business_id}, {"_id": 0, "id": 1, "name": 1})
-    if not b:
-        raise HTTPException(404, "Organization not found")
-    await _credit(b["id"], body.credits, "manual", user, f"Added by support: {body.note or 'payment received'} (Rs {body.amount:g})", ref=body.reference)
-    await audit("ai_credits", b["id"], "manual_add", user, after=body.model_dump())
-    return {"ok": True, "balance": await _balance(b["id"])}
+    t = await credit_target(body.business_id, body.firm_id)
+    if not t["target"]:
+        raise HTTPException(409, f"{t['client']['name']} is managed by {len(t['firms'])} CA firms - choose which firm gets the credits")
+    firm = t["target"]
+    via = f" (picked client {t['client']['name']})" if t["client"] else ""
+    await _credit(firm["id"], body.credits, "manual", user, f"Added by support: {body.note or 'payment received'} (Rs {body.amount:g}){via}", t["client"]["id"] if t["client"] else None, ref=body.reference)
+    await audit("ai_credits", firm["id"], "manual_add", user, after={**body.model_dump(), "credited_business_id": firm["id"]})
+    return {"ok": True, "credited_business_id": firm["id"], "credited_name": firm["name"], "redirected_from": t["client"]["name"] if t["client"] else None,
+            "balance": await _balance(firm["id"])}
+
+
+class MoveIn(BaseModel):
+    client_bid: str
+    firm_id: str
+
+
+@router.post("/super/ai/move")
+async def super_move(body: MoveIn, user=Depends(SUPER)):
+    firm = next((f for f in await firms_of(body.client_bid) if f["id"] == body.firm_id), None)
+    if not firm:
+        raise HTTPException(400, "That CA firm does not manage this client")
+    n = await move_client_credits(body.client_bid, firm, user, "moved by Super Admin")
+    return {"ok": True, "moved": n, "balance": await _balance(firm["id"])}

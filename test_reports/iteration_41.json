@@ -1,0 +1,37 @@
+{
+  "summary": "Round 25e (AI credits held per CA firm) verified end to end. Backend: the 3 suites (test_round25e_ai_credit_target, test_round25c_ai_fixes, test_round25_ai) pass serially, 21/21, both before and after my fix. I ran the real restart migration twice with sudo supervisorctl restart: the client had 23 credits; after the first restart the firm went 0->23, the client went to 0, and there was exactly one move_to_firm audit entry and one moved_in log entry. The second restart changed nothing. Super Admin UI: the AI credits tab lists CA firms first ('CA firm · N clients · balance'). Picking a solo client shows 'credits go to its CA firm X'; Add credits then showed 'New balance 40.00'. For a shared client, Add credits is disabled until a firm is picked in super-ai-grant-firm, and the credits went to the picked firm. The stranded card's Move worked (9 credits moved, firm balance 15, row removed). CA UI: client profile > AI tab shows ai-firm-name, ai-balance=40 and ai-topup-where. Admin sees 'Online top-up is coming soon - pay by bank/cash...' plus the Top up button and offline note. A non-admin accountant sees 'Ask your firm's admin to top up', no button, and topup/order returns 403. Found and fixed one bug: 'Used for this client' showed -40 after a grant to the client.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/ca/clients/{bid}/ai/summary", "issue": "FIXED: credits.used_for_client added up every ai_credit_log row with this client_bid. That now includes super_grant 'manual' rows and migration 'moved_in' rows, so the UI showed 'Used for this client: -40' after a grant. It now counts only kind usage/refund, the same rule /ai/wallet per_client uses."},
+      {"endpoint": "POST /api/super/ai/credits", "issue": "For a shared client, a firm_id that does not manage the client returns 409 'choose which firm' instead of 400 'that firm does not manage this client'. For a single-firm client, a wrong firm_id is silently ignored."},
+      {"endpoint": "migrate_client_credits / credit_target", "issue": "Any business with a member whose home is another business counts as 'managed', including a normal business that gave its CA access through /ca/access (4 such businesses exist in the DB). If that business's own admin tops up (can_topup is true for any admin on /ai/wallet), its paid credits are moved to the CA firm on the next startup. Grants by Super Admin also go to the CA firm. This is probably intended, since only CA firms can spend credits, but it is undocumented. Consider hiding top-up for non-CA businesses."},
+      {"endpoint": "move_client_credits", "issue": "If the process crashes after the firm's moved_in credit but before the moved_out log and audit are written, the resume skips both. The balance stays correct, but the audit trail is incomplete. Concurrent resumers could also race on the check-then-insert of moved_in. Low risk with one worker."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Super Admin > AI credits grant picker", "issues": ["CA firms with the same name (e.g. two 'R25 Probe Firm') can't be told apart. The firm option sub-line and the shared-client firm select show no owner email.", "The wallets table keeps client wallets with 0.00 balance listed as 'Business' after a move (clutter)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round25e_ai_credit_target.py", "/app/backend/tests/manual_r25e_restart_migration.py", "/app/test_reports/pytest/r25e.xml"],
+  "action_items": [
+    "Review my one-line fix in ai_acct.py client summary: used_for_client now filters kind in [usage, refund].",
+    "Optional: return 400 when firm_id does not manage the client in super_grant.",
+    "Optional: show owner email next to firm names in the grant picker and firm selects.",
+    "Optional: decide or document what happens to credits on non-CA businesses that granted CA access (they are moved to the CA firm on startup)."
+  ],
+  "critical_code_review_comments": [
+    "ai_acct.py is about 1200 lines; split super admin wallet and migration code into its own module.",
+    "ca_firms() runs _balance one at a time per firm and runs a full memberships aggregate. credit_target calls ca_firms() on every target lookup and grant. Fine now, but O(all firms) per request.",
+    "super_ai stranded loop calls firms_of per wallet (N+1 queries)."
+  ],
+  "updated_files": ["/app/backend/ai_acct.py (used_for_client kind filter)", "/app/backend/tests/test_round25e_ai_credit_target.py (added used_for_client==0 assertion)", "/app/backend/tests/manual_r25e_restart_migration.py (new, real supervisor restart migration check)"],
+  "success_rate": {"backend": "100% (21/21 + restart migration PASS) after fix", "frontend": "100% of tested flows (one display bug found and fixed)"},
+  "seed_data_creation": "TEST_UI25E Firm A/B, Solo/Shared clients, TEST Staff and TEST_R25EQ firm/client were created and then deleted by id. Probe data 'R25 Probe Firm'/'R25 Probe CA Firm'/'R25 Probe Client' was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the suites with: cd /app/backend && set -a && . ./.env && set +a && export REACT_APP_BACKEND_URL=... && pytest -n 0 tests/test_round25e_ai_credit_target.py ... The manual restart check is python tests/manual_r25e_restart_migration.py; it restarts the backend twice. The Super Admin page is /super-admin, tab super-tab-ai. SearchSelect options use super-ai-grant-org-option-{bid}, the search box is super-ai-grant-org-search, and the list has 1300+ orgs. The client AI tab is /ca/clients/{bid} > client-tab-ai."
+}

@@ -154,6 +154,10 @@ async def startup():
     await business.migrate_legacy()
     if os.environ.get("OFFLINE_MODE") == "1":
         return
+    try:
+        await ai_acct.migrate_client_credits()
+    except Exception as exc:
+        logger.error("AI credit migration: %s", exc)
     await auth.seed_admin()
     try:
         routes_admin.init_storage()

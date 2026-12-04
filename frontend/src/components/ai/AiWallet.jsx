@@ -40,17 +40,19 @@ const TopUp = ({ w, open, onClose, onDone }) => {
 };
 
 export const AiWallet = ({ w, reload, used }) => {
-  const { user } = useApp();
   const [open, setOpen] = useState(false);
-  const canTop = (user?.home_role || user?.role) === "admin";
+  const canTop = w?.can_topup;
   if (!w) return null;
   const low = w.balance < 20;
   return (
     <div className={`flex flex-wrap items-center gap-4 rounded-xl border px-5 py-3 ${low ? "border-amber-300 bg-amber-50" : "bg-white"}`} data-testid="ai-wallet">
       <Coins className="h-5 w-5 text-amber-600" />
-      <div><div className="text-[11px] uppercase tracking-wide text-slate-500">AI credits (your firm)</div><div className="num text-xl font-semibold" data-testid="ai-balance">{money(w.balance).replace(".00", "")}</div></div>
+      <div><div className="text-[11px] uppercase tracking-wide text-slate-500" data-testid="ai-firm-name">AI credits · {w.firm_name || "your firm"}</div><div className="num text-xl font-semibold" data-testid="ai-balance">{money(w.balance).replace(".00", "")}</div></div>
       <div className="text-sm text-slate-600" data-testid="ai-used-client">Used for this client: <b className="num">{money(used || 0).replace(".00", "")}</b></div>
       {low && <div className="text-sm text-amber-800">Balance is low - AI work stops when credits run out.</div>}
+      <div className="text-xs text-slate-500 basis-full sm:basis-auto" data-testid="ai-topup-where">Credits are shared by all of {w.firm_name || "your firm"}'s clients. {canTop
+        ? (w.payments_enabled ? "Top up here, or" : "Online top-up is coming soon -") + " pay by bank/cash and support adds them."
+        : "Ask your firm's admin to top up."}</div>
       {canTop && <Button size="sm" className="ml-auto" onClick={() => setOpen(true)} data-testid="ai-topup-button"><Plus className="h-4 w-4 mr-1" />Top up</Button>}
       <TopUp w={w} open={open} onClose={() => setOpen(false)} onDone={reload} />
     </div>

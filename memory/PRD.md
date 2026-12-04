@@ -34,6 +34,8 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 
 - 2026-12-02 fixes (iteration_40): expense/asset/other-income bills post as journal (or payment/receipt when cash/bank) with GST lines and the bill's own GST; group checks before Ready (incl. name clashes with another group); ledgers created only if posting succeeds; third-party documents ask the CA; duplicate check = same amount + (same date & party via entries) or same ref; instruction credits 2-5; Top up only for the firm admin; refunds on failed instructions.
 
+- 2026-12-04 prod bug fix: AI credits always land in the CA firm. Super Admin > AI credits lists CA firms (client count, balance); picking a client credits its managing firm (asks which firm when several); result shows new balance; "Credits sitting on client businesses" card moves stranded credits. Startup migration moves client-held credits to the single managing firm once (pending marker + move id, audit move_to_firm). AI tab shows firm name, balance and where to top up.
+
 ## Backlog
 - P0: Razorpay keys; package & upload the .exe; email the key after purchase
 - P1: Bind offline activation to a machine id; relax email validation offline
