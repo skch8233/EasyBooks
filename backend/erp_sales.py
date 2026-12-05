@@ -84,6 +84,8 @@ class QuoteIn(BaseModel):
 
 async def _quote_doc(q: QuoteIn, bid: str) -> dict:
     client = await get_party(q.client_id, bid)
+    from routes_ledgers import ensure_not_blocked
+    await ensure_not_blocked(bid, [client.get("ledger_id")])
     if client["kind"] != "client":
         raise HTTPException(400, "Select a client")
     proj = await get_project(q.project_id, bid) if q.project_id else None
@@ -292,6 +294,8 @@ async def _previous_billing(bid: str, pid: str, exclude: str, before_iso: str | 
 
 async def _inv_doc(i: InvoiceIn, bid: str, inv_id: str = "", finalized_at: str | None = None) -> dict:
     client = await get_party(i.client_id, bid)
+    from routes_ledgers import ensure_not_blocked
+    await ensure_not_blocked(bid, [client.get("ledger_id")])
     if client["kind"] != "client":
         raise HTTPException(400, "Select a client")
     i.project_id = i.project_id or None

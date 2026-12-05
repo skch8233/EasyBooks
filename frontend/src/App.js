@@ -42,6 +42,7 @@ import EwayBill from "@/pages/EwayBill";
 import YearEnd from "@/pages/YearEnd";
 import CaClients from "@/pages/CaClients";
 import ClientProfile from "@/pages/ca/ClientProfile";
+import TdsRules from "@/pages/TdsRules";
 import Pricing from "@/pages/Pricing";
 import Solutions from "@/pages/Solutions";
 import About, { Features } from "@/pages/About";
@@ -111,6 +112,7 @@ function App() {
             <Route path="reminders" element={<Reminders />} />
             <Route path="reports" element={<Navigate to="/reports/trial-balance" replace />} />
             <Route path="reports/analysis" element={<FinancialAnalysis />} />
+            <Route path="tds-rules" element={<TdsRules />} />
             <Route path="reports/:report" element={<Reports />} />
             <Route path="audit" element={<AuditLog />} />
             <Route path="settings" element={<Settings />} />

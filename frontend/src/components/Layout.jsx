@@ -27,6 +27,7 @@ const NAV = [
   { to: "/final-accounts", label: "Final Accounts", icon: BarChart3, id: "final-accounts" },
   { to: "/ca", label: "CA Clients", icon: Users, id: "ca" },
   { to: "/eway-bill", label: "E-way Bill", icon: Package, id: "eway" },
+  { to: "/tds-rules", label: "TDS Rules & Warnings", icon: Receipt, id: "tds-rules" },
   { to: "/reports/gstr-3b", label: "GST Returns", icon: Landmark, id: "gst", match: (p) => p.startsWith("/reports/gstr") },
   { to: "/audit", label: "Audit Trail", icon: ShieldCheck, id: "audit", staff: true },
   { to: "/settings", label: "Settings", icon: Settings, id: "settings" },
@@ -58,7 +59,7 @@ const GROUPS = [
   { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers"] },
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "stock", "reminders", "erp"] },
-  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "gst", "eway"] },
+  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "gst", "tds-rules", "eway"] },
   { id: "admin", label: "Business & settings", ids: ["ca", "audit", "settings", "subscription", "licence", "platform"] },
 ];
 const isOn = (n, pathname) => (n.match ? n.match(pathname) : n.to === "/" ? pathname === "/" : pathname.startsWith(n.to));

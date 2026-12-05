@@ -305,3 +305,39 @@ Round 25 decisions (user):
 - Payment: "Prepaid AI credits that CAs top up". Credit price/packs not given — make them editable in Super Admin (e.g. credits per page/instruction, pack prices + GST). Top-up online via Razorpay when keys exist; until then Super Admin can add credits manually after cash/bank payment. Show balance and usage per client; stop AI work with a clear message when credits run out.
 - Timing: start after Round 24 (Manufacturing + Financial Analysis) is finished and tested.
 - Typical CA client ≈ 100 pages/year (user). APPROVED by user ("Plz set") default packs (editable in Super Admin): 500 credits ₹499 + GST; 2,000 credits ₹1,499 + GST; 1 credit = 1 page read, AI instruction = 2-5 credits.
+
+## Round 26 — user's request (online)
+"In retail shopkeepers business there should be expiry date of stock"
+- Retail industry: stock items can carry batch + expiry date (reuse the existing Hospital pharmacy batch/expiry logic where possible, no duplicate stock system). Details to confirm with user.
+Round 26 decisions (user):
+- "Simple: one expiry date per item, no batch numbers".
+- POS: "Block selling expired stock, and sell the nearest-expiry batch first automatically" — with one date per item there are no batches, so: block selling any item whose expiry date has passed (clear message on POS). Nearest-expiry-first is not applicable without batches.
+- Near-expiry alerts on dashboard: 30 days before expiry (plus expired list).
+- "Yes, compulsory for all items" — expiry date is required when creating/editing any Retail stock item. Existing Retail items without a date: must not break; show them in a "needs expiry date" list and ask for the date when next edited or sold.
+- Retail industry only, online only. Reuse existing stock/item screens; no duplicate stock system.
+
+## Round 27 — 7 new features (user's request, verbatim rules)
+"Add 7 New Features to My Existing Accounting Software. I already have a working Accounting Software. I want to add the following features without disturbing any existing functionality, database, or accounting records."
+1. Bulk GSTIN Fetching: "Allow copy-pasting multiple GSTIN numbers at once. Automatically fetch and verify party details. Provide classification options: Client, Vendor, or Both. Allow bulk saving and prevent duplicate entries."
+2. Party Block / Unblock: "Add Block / Unblock options in Party Master. Blocked parties should not be allowed in any new voucher or financial transaction. Only authorized users should be able to unblock parties. Maintain block/unblock history."
+3. Bank Statement Upload: "Add an Instruction Box before uploading the statement. Allow users to provide instructions for transaction identification, categorization, and reconciliation. Integrate with the existing bank reconciliation system."
+4. CA Client Financial Reports: "Add Day-Wise, Week-Wise, Month-Wise, and Custom Date Range reports. Provide P&L, Balance Sheet, Trial Balance, Ledger, Receivables, and Payables reports. Allow Email and WhatsApp sharing in PDF/Excel format. Add automatic daily, weekly, and monthly report scheduling. Maintain report sending history."
+5. Automatic TDS Warning in Payment Voucher: "Automatically check TDS applicability whenever a payment is entered. Check individual and financial-year cumulative payment thresholds. Identify applicable TDS section, rate, and PAN conditions. Display a warning if TDS deduction is applicable. Provide options to Deduct TDS, Proceed Without TDS (with reason/approval), or Cancel. Automatically calculate TDS and create necessary accounting entries after confirmation. Keep TDS rates and thresholds configurable according to applicable Indian tax laws."
+6. Automatic GST & TDS Return Preparation with JSON Export: "Automatically prepare GSTR-1, GSTR-3B and other applicable GST returns. Automatically prepare TDS returns such as Form 24Q, 26Q and other applicable forms. Generate portal-compatible JSON files for uploading directly to the GST and Income Tax portals. Provide period-wise return preparation, data validation, error detection, preview, and download options. Maintain return preparation history and update statutory formats as required."
+7. Bulk Data Import & Complete Accounting Software Migration: separate option "Import Existing Accounting Data"; migrate complete data from other software; bulk upload via Excel, CSV and other formats; ready-made Excel templates; import Company Details, Party/Customer/Vendor Masters, GSTIN and PAN, Ledger Masters, Opening Balances, Sales and Purchase, Receipt and Payment, Journal, Debit/Credit Notes, Bank Transactions, Stock and Inventory, Previous FY Data, Outstanding Receivables and Payables; automatic column mapping and conversion; detect duplicates, missing info, incorrect entries; import preview with errors before final upload; correct errors and re-upload failed records; keep original voucher numbers, dates, GST details, ledger references wherever possible; verify opening balances and trial balance after migration; final summary of successful, failed, skipped; complete import history and rollback where safely possible. "IMPORTANT: Ensure that migrated data maintains accounting accuracy, GST accuracy, ledger balances, and historical transaction references."
+GENERAL: "Do not create a new accounting software. Only enhance my existing software. First understand the existing project and database. Integrate all 7 features into their respective existing modules. Do not delete or modify existing accounting records. Maintain the current design and functionality. Ensure proper security, data validation, backup, and testing before implementation."
+- Start after Round 26 is finished. Online only unless user says otherwise.
+Round 27 decisions (user):
+- Bulk GSTIN: "Free: fill state and PAN from each GSTIN, plus details already saved (as today), and verify the GSTIN format" (no paid lookup).
+- Scheduled reports: "Automatic by email and WhatsApp" — email via Resend (Emergent-managed); WhatsApp automatic sending via Twilio WhatsApp (user's own Twilio account and keys, to be requested via secure secrets when needed). Until keys are added, WhatsApp falls back to a one-tap share button and the schedule sends email only, with a clear note.
+- TDS returns: "A ready file in the government's format, plus steps to validate it with the free tool and upload" (NSDL/Protean RPU-compatible text format for 24Q/26Q; validate with FVU; GST returns as portal JSON).
+- Order: "Party block/unblock, TDS warning and bulk GSTIN (quick wins), then the rest" — Phase A: features 2, 5, 1. Phase B: 3, 4. Phase C: 6. Phase D: 7.
+- "Online first, offline in a later round."
+- UPDATE (user's words): "FOR WHATS APP AND EMAIL EVERY CA OR CLIENT SHOULD USE TO ADD THEIR OWN ACCOUNT"
+  - Each business (CA firm or client) connects its OWN email and WhatsApp in Settings, used for sharing and scheduled reports (feature 4) and other business messages to their customers/clients:
+    - Email: own sending account (Gmail / Outlook / Zoho or any SMTP: host, port, email, app password), with a "Send test email" button.
+    - WhatsApp: own WhatsApp Business API account (Twilio or Meta WhatsApp Cloud API credentials), with a "Send test message" button.
+  - Credentials stored encrypted per business, never shown back in full, only editable by that business's admin.
+  - If a business hasn't connected its own accounts: email and WhatsApp sharing fall back to one-tap share (open mail app / WhatsApp link) and schedules show "connect your email/WhatsApp to send automatically".
+  - The platform's own email (Resend) stays only for system emails: password reset, licence keys, invoices for Hannusoft plans.
+  - No platform Twilio account is needed.

@@ -40,7 +40,7 @@ def build():
     cust = mk("TEST Cust", "sundry_debtors", state="Maharashtra")
     supp = mk("TEST Supp", "sundry_creditors", state="Maharashtra")
     bank, cash = setob("Bank Account", 150000), setob("Cash", 50000)
-    it = ss.post(f"{API}/stock-items", json={"name": "TEST_Widget", "hsn": "8471", "unit": "Nos", "gst_rate": 5, "sale_rate": 200,
+    it = ss.post(f"{API}/stock-items", json={"expiry_date": "2030-12-31", "name": "TEST_Widget", "hsn": "8471", "unit": "Nos", "gst_rate": 5, "sale_rate": 200,
                                              "purchase_rate": 100, "opening_qty": 100, "opening_rate": 100})
     assert it.status_code == 200, it.text
     iid = it.json()["id"]

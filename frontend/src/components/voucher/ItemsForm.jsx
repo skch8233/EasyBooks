@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
+import { ExpiryPrompt } from "@/components/Expiry";
 import { GstinPicker } from "@/components/GstinPicker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -6,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LedgerSelect } from "@/components/LedgerSelect";
 import { useApp } from "@/context/AppContext";
-import { amt } from "@/lib/format";
+import { amt, dmy } from "@/lib/format";
 import { computeItems, emptyItem, PARTY_GROUPS } from "./voucherUtils";
 import { ItemPicker } from "./ItemPicker";
 
@@ -36,13 +39,19 @@ const Row = ({ it, i, line, rates, set, remove, canRemove, stock, pick, isSale }
   );
 };
 
-export const ItemsForm = ({ type, ledgers, value, onChange, stock = [], onLedgerAdded}) => {
+export const ItemsForm = ({ type, ledgers, value, onChange, stock = [], onLedgerAdded, onStockChanged }) => {
   const { settings } = useApp();
   const rates = settings?.gst_rates || [0, 5, 12, 18, 28];
   const calc = computeItems(value.items, value.gstType);
   const isSale = ["sales", "credit_note"].includes(type);
   const set = (i, k, v) => onChange({ ...value, items: value.items.map((it, j) => (j === i ? { ...it, ...(typeof k === "object" ? k : { [k]: v }) } : it)) });
-  const pick = (i, s) => set(i, { item_id: s.id, description: s.name, hsn: s.hsn || "", unit: s.unit || "", rate: (isSale ? s.sale_rate : s.purchase_rate) || "",
+  const [ask, setAsk] = useState(null);
+  const pick = (i, s) => {
+    if (type === "sales" && s.expired) return toast.error(`${s.name} expired on ${dmy(s.expiry_date)} - it cannot be sold`);
+    if (type === "sales" && s.needs_expiry) return setAsk({ i, s });
+    doPick(i, s);
+  };
+  const doPick = (i, s) => set(i, { item_id: s.id, description: s.name, hsn: s.hsn || "", unit: s.unit || "", rate: (isSale ? s.sale_rate : s.purchase_rate) || "",
     gst_rate: rates.includes(s.gst_rate) ? s.gst_rate : value.items[i].gst_rate });
 
   const pickParty = (party, rec) => {
@@ -88,6 +97,7 @@ export const ItemsForm = ({ type, ledgers, value, onChange, stock = [], onLedger
         {value.gstType === "inter" && <div className="flex justify-between text-pink-700"><span>IGST</span><span className="num" data-testid="summary-igst">{amt(calc.igst)}</span></div>}
         <div className="flex justify-between border-t pt-2 text-base font-semibold"><span>Invoice Total</span><span className="num" data-testid="summary-total">₹{amt(calc.total)}</span></div>
       </div>
+      <ExpiryPrompt item={ask?.s} onClose={() => setAsk(null)} onSaved={(it) => { const a = ask; setAsk(null); onStockChanged?.(); if (!it.expired) doPick(a.i, { ...it, needs_expiry: false }); }} />
     </div>
   );
 };

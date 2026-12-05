@@ -35,6 +35,7 @@ export const ItemPicker = ({ stock, item, onPick, onText, testid }) => {
                 <CommandItem key={s.id} value={`${s.name} ${s.hsn} ${s.id}`} onSelect={() => { onPick(s); setOpen(false); }}
                   data-testid={`${testid}-option-${s.name.toLowerCase().replace(/\s+/g, "-")}`} className="flex justify-between gap-2">
                   <span className="flex items-center gap-2 min-w-0"><Package className="h-4 w-4 text-slate-400" /><span className="truncate">{s.name}<span className="block text-[11px] text-slate-500">HSN {s.hsn || "-"} · GST {s.gst_rate}%</span></span></span>
+                  {s.expired && <span className="text-[10px] font-bold text-red-600 shrink-0" data-testid={`item-expired-${s.id}`}>EXPIRED</span>}
                   <span className={`num text-xs shrink-0 ${s.on_hand <= 0 ? "text-red-600" : s.low ? "text-amber-600" : "text-slate-500"}`}>{s.on_hand} {s.unit}</span>
                 </CommandItem>
               ))}

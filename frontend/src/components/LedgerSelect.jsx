@@ -31,14 +31,15 @@ export const LedgerSelect = ({ ledgers, value, onChange, placeholder = "Select l
                 key={l.id}
                 value={`${l.name} ${l.id}`}
                 data-testid={`${testid}-option-${l.name.toLowerCase().replace(/\s+/g, "-")}`}
-                onSelect={() => { onChange(l.id); setOpen(false); }}
+                disabled={!!l.blocked && value !== l.id}
+                onSelect={() => { if (l.blocked) return; onChange(l.id); setOpen(false); }}
                 className="flex items-center justify-between gap-2"
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <Check className={`h-4 w-4 ${value === l.id ? "opacity-100" : "opacity-0"}`} />
                   <span className="truncate">
-                    {l.name}
-                    <span className="block text-[11px] text-slate-500">{l.group_name}</span>
+                    {l.name}{l.blocked && <span className="ml-2 rounded bg-red-100 px-1 text-[10px] font-bold text-red-700">BLOCKED</span>}
+                    <span className="block text-[11px] text-slate-500">{l.blocked ? `Blocked: ${l.block_reason || ""}` : l.group_name}</span>
                   </span>
                 </span>
                 <span className="num text-xs text-slate-500 shrink-0">{drcr(l.balance_type === "Dr" ? l.balance : -l.balance)}</span>

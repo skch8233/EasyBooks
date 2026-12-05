@@ -9,13 +9,15 @@ import { api, errMsg } from "@/lib/api";
 import { STATES } from "@/lib/format";
 import { fillEmpty, useGstinAutofill } from "@/lib/gstin";
 
-const EMPTY = { name: "", group: "sundry_debtors", opening_balance: 0, opening_type: "Dr", gstin: "", state: "", phone: "", email: "", address: "", credit_days: "", dep_method: "none", dep_rate: 0, dep_cost: 0, expense_kind: "" };
+const EMPTY = { name: "", group: "sundry_debtors", opening_balance: 0, opening_type: "Dr", gstin: "", state: "", phone: "", email: "", address: "", credit_days: "", dep_method: "none", dep_rate: 0, dep_cost: 0, expense_kind: "", pan: "", tds_section: "", deductee_type: "others" };
 const NATURE_DEFAULT = { asset: "Dr", expense: "Dr", liability: "Cr", income: "Cr" };
 
 const F = ({ label, children }) => <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
 
 export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
   const [f, setF] = useState(EMPTY);
+  const [tdsSecs, setTdsSecs] = useState([]);
+  useEffect(() => { if (open) api.get("/tds/config").then((r) => setTdsSecs(r.data.sections)).catch(() => {}); }, [open]);
   const [busy, setBusy] = useState(false);
   useEffect(() => { setF(open && ledger ? { ...EMPTY, ...ledger } : EMPTY); }, [open, ledger]);
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e });
@@ -53,6 +55,13 @@ export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
           </F>
             {["indirect_expense", "direct_expense"].includes(f.group) && <F label="In cash flow, treat this expense as"><select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.expense_kind || ""} onChange={set("expense_kind")} data-testid="ledger-expense-kind">
               <option value="">Normal operating expense</option><option value="interest">Interest / finance cost (financing)</option><option value="depreciation">Depreciation (non-cash)</option></select></F>}
+            {(party || ["indirect_expense", "direct_expense"].includes(f.group)) && <>
+              <F label="TDS section (for payments)"><select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.tds_section || ""} onChange={set("tds_section")} data-testid="ledger-tds-section">
+                <option value="">No TDS</option>{tdsSecs.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}</select></F>
+              {f.tds_section && <F label="Deductee type"><select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.deductee_type || "others"} onChange={set("deductee_type")} data-testid="ledger-deductee-type">
+                <option value="individual">Individual</option><option value="huf">HUF</option><option value="company">Company</option><option value="firm">Firm / LLP</option><option value="others">Others</option></select></F>}
+              {f.tds_section && <F label="PAN (blank = taken from GSTIN; none = 20%)"><Input className="h-11 font-mono uppercase" maxLength={10} value={f.pan || ""} onChange={(e) => setF({ ...f, pan: e.target.value.toUpperCase() })} data-testid="ledger-pan-input" /></F>}
+            </>}
             {f.group === "fixed_assets" && <>
               <F label="Depreciation method"><select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.dep_method || "none"} onChange={set("dep_method")} data-testid="ledger-dep-method">
                 <option value="none">No depreciation (e.g. land)</option><option value="wdv">Written down value (WDV)</option><option value="slm">Straight line (SLM)</option></select></F>

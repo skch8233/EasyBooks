@@ -1,4 +1,6 @@
+import re
 from collections import defaultdict
+from datetime import date, timedelta
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -24,6 +26,51 @@ class StockIn(BaseModel):
     barcode: str = Field("", max_length=64)
     mrp: float = Field(0, ge=0)
     item_type: Literal["goods", "raw", "semi", "finished", "scrap"] = "goods"
+    expiry_date: str = ""
+
+
+EXPIRY_ALERT_DAYS = 30
+
+
+def _today_ist() -> str:
+    from datetime import datetime, timezone
+    return (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date().isoformat()
+
+
+async def is_retail(bid: str) -> bool:
+    b = await db.businesses.find_one({"id": bid}, {"_id": 0, "industry_type": 1})
+    return (b or {}).get("industry_type") == "retail"
+
+
+def _valid_date(d: str) -> str:
+    d = (d or "").strip()[:10]
+    if d and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+        raise HTTPException(400, "Expiry date must be a valid date")
+    if d:
+        try:
+            date.fromisoformat(d)
+        except ValueError:
+            raise HTTPException(400, "Expiry date must be a valid date")
+    return d
+
+
+def expiry_info(s: dict, today: Optional[str] = None) -> dict:
+    e = s.get("expiry_date") or ""
+    if not e:
+        return {"days_to_expiry": None, "expired": False, "expiring": False}
+    days = (date.fromisoformat(e) - date.fromisoformat(today or _today_ist())).days
+    return {"days_to_expiry": days, "expired": days < 0, "expiring": 0 <= days <= EXPIRY_ALERT_DAYS}
+
+
+async def block_expired_sale(bid: str, on_date: str, item_ids: list):
+    """Retail: refuse to sell an item whose expiry date is before the bill date."""
+    ids = [i for i in item_ids if i]
+    if not ids or not await is_retail(bid):
+        return
+    bad = await db.stock_items.find({"business_id": bid, "id": {"$in": ids}, "expiry_date": {"$nin": [None, ""], "$lt": on_date}}, NO_ID).sort("name", 1).to_list(100)
+    if bad:
+        names = "; ".join(f"{it['name']} expired on {date.fromisoformat(it['expiry_date']).strftime('%d-%m-%Y')}" for it in bad)
+        raise HTTPException(400, f"{names}. Expired items cannot be sold - remove {'it' if len(bad) == 1 else 'them'} from the bill.")
 
 
 async def _moves(bid: str, to_date: Optional[str] = None, before: Optional[str] = None, item_id: Optional[str] = None):
@@ -69,8 +116,31 @@ def _view(s: dict, m: dict) -> dict:
 async def list_items(to_date: Optional[str] = None, user=Depends(ANY)):
     items = await db.stock_items.find({"business_id": user["business_id"], "active": True}, NO_ID).sort("name", 1).to_list(5000)
     moves = await _moves(user["business_id"], to_date=to_date)
-    rows = [_view(s, moves[s["id"]]) for s in items]
-    return {"items": rows, "total_value": round(sum(r["value"] for r in rows), 2), "low_count": sum(1 for r in rows if r["low"] or r["negative"])}
+    retail = await is_retail(user["business_id"])
+    rows = [{**_view(s, moves[s["id"]]), **expiry_info(s), "needs_expiry": retail and not s.get("expiry_date")} for s in items]
+    out = {"items": rows, "total_value": round(sum(r["value"] for r in rows), 2), "low_count": sum(1 for r in rows if r["low"] or r["negative"]), "expiry_required": retail}
+    if retail:
+        out.update({"expired_count": sum(1 for r in rows if r["expired"]), "expiring_count": sum(1 for r in rows if r["expiring"]), "needs_expiry_count": sum(1 for r in rows if r["needs_expiry"])})
+    return out
+
+
+@router.get("/expiry-alerts")
+async def expiry_alerts(user=Depends(ANY)):
+    bid = user["business_id"]
+    if not await is_retail(bid):
+        return {"enabled": False, "expired": [], "expiring": [], "needs_expiry": [], "days": EXPIRY_ALERT_DAYS}
+    items = await db.stock_items.find({"business_id": bid, "active": True}, NO_ID).sort("name", 1).to_list(5000)
+    moves = await _moves(bid)
+    rows = [{**{k: s.get(k) for k in ("id", "name", "unit", "expiry_date", "barcode")}, "on_hand": _view(s, moves[s["id"]])["on_hand"], **expiry_info(s)} for s in items]
+    key = lambda r: r["expiry_date"]
+    return {"enabled": True, "days": EXPIRY_ALERT_DAYS, "expired": sorted([r for r in rows if r["expired"]], key=key),
+            "expiring": sorted([r for r in rows if r["expiring"]], key=key), "needs_expiry": [r for r in rows if not r["expiry_date"]]}
+
+
+async def _require_expiry(body: StockIn, bid: str):
+    body.expiry_date = _valid_date(body.expiry_date)
+    if not body.expiry_date and await is_retail(bid):
+        raise HTTPException(400, "Expiry date is required for every Retail stock item")
 
 
 async def _check(body: StockIn, bid: str, exclude: Optional[str] = None):
@@ -84,6 +154,7 @@ async def _check(body: StockIn, bid: str, exclude: Optional[str] = None):
 @router.post("")
 async def create_item(body: StockIn, user=Depends(WRITE)):
     await _check(body, user["business_id"])
+    await _require_expiry(body, user["business_id"])
     doc = {**body.model_dump(), "name": body.name.strip(), "name_lower": body.name.strip().lower(), "id": new_id(),
            "business_id": user["business_id"], "active": True, "created_at": now_iso()}
     await db.stock_items.insert_one(doc)
@@ -99,11 +170,30 @@ async def update_item(sid: str, body: StockIn, user=Depends(WRITE)):
     if not before:
         raise HTTPException(404, "Stock item not found")
     await _check(body, user["business_id"], sid)
+    await _require_expiry(body, user["business_id"])
     upd = {**body.model_dump(), "name": body.name.strip(), "name_lower": body.name.strip().lower(), "updated_at": now_iso()}
     await db.stock_items.update_one(q, {"$set": upd})
     after = await db.stock_items.find_one(q, NO_ID)
     await audit("stock_item", sid, "update", user, before=clean(before), after=clean(after))
     return clean(after)
+
+
+class ExpiryIn(BaseModel):
+    expiry_date: str
+
+
+@router.put("/{sid}/expiry")
+async def set_expiry(sid: str, body: ExpiryIn, user=Depends(WRITE)):
+    q = {"id": sid, "business_id": user["business_id"], "active": True}
+    before = await db.stock_items.find_one(q, NO_ID)
+    if not before:
+        raise HTTPException(404, "Stock item not found")
+    d = _valid_date(body.expiry_date)
+    if not d:
+        raise HTTPException(400, "Enter the expiry date")
+    await db.stock_items.update_one(q, {"$set": {"expiry_date": d, "updated_at": now_iso()}})
+    await audit("stock_item", sid, "set_expiry", user, before={"expiry_date": before.get("expiry_date", "")}, after={"expiry_date": d})
+    return {**clean({**before, "expiry_date": d}), **expiry_info({"expiry_date": d})}
 
 
 @router.delete("/{sid}")

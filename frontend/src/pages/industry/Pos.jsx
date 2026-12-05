@@ -7,6 +7,8 @@ import { amt, inr } from "@/lib/format";
 import { printThermal } from "@/lib/receipts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ExpiryPrompt } from "@/components/Expiry";
+import { dmy } from "@/lib/format";
 import { Card, PageHead, sel, todayIso, useList, useMoneyLedgers, Pick, monthOptions } from "@/components/industry/common";
 
 // MRP is tax-inclusive: rate stored is the taxable value per unit
@@ -42,8 +44,11 @@ export default function Pos() {
   const [pay, setPay] = useState("");
   const [busy, setBusy] = useState(false);
   const ref = useRef();
+  const [ask, setAsk] = useState(null);
   const hits = useMemo(() => (q.trim() ? (items || []).filter((i) => i.barcode === q.trim() || i.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8) : []), [q, items]);
   const add = (it) => {
+    if (it.expired) { toast.error(`${it.name} expired on ${dmy(it.expiry_date)} - it cannot be sold`); setQ(""); return; }
+    if (it.needs_expiry) { setAsk(it); setQ(""); return; }
     setCart((c) => { const x = c.find((y) => y.item_id === it.id); return x ? c.map((y) => (y === x ? { ...y, qty: y.qty + 1 } : y))
       : [...c, { item_id: it.id, name: it.name, qty: 1, rate: baseRate(it), mrp: it.mrp, gst_rate: it.gst_rate, on_hand: it.on_hand, low: it.low }]; });
     setQ(""); ref.current?.focus();
@@ -75,7 +80,7 @@ export default function Pos() {
             <Input ref={ref} autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="Barcode / item name" className="h-11 pl-10" data-testid="pos-search-input" />
             {hits.length > 0 && <div className="absolute z-10 mt-1 w-full rounded-lg border bg-white shadow-lg" data-testid="pos-search-results">
               {hits.map((h) => <button key={h.id} onClick={() => add(h)} className="flex w-full justify-between px-4 py-2 text-sm hover:bg-slate-50" data-testid={`pos-hit-${h.id}`}>
-                <span>{h.name} <span className="text-xs text-slate-400">{h.barcode}</span></span><span className="num">MRP {amt(h.mrp || h.sale_rate)} · {h.on_hand} left</span></button>)}</div>}
+                <span>{h.name} <span className="text-xs text-slate-400">{h.barcode}</span></span><span className="num">{h.expired ? <b className="text-red-600 mr-2">EXPIRED</b> : h.expiring ? <span className="text-amber-700 mr-2">exp {dmy(h.expiry_date)}</span> : null}MRP {amt(h.mrp || h.sale_rate)} · {h.on_hand} left</span></button>)}</div>}
           </div>
           <table className="w-full text-sm" data-testid="pos-cart"><tbody>
             {cart.map((c) => <tr key={c.item_id} className="border-t" data-testid={`pos-line-${c.item_id}`}>
@@ -97,6 +102,7 @@ export default function Pos() {
             {lowList.length ? lowList.map((i) => <div key={i.id} className="flex justify-between text-sm py-1"><span>{i.name}</span><span className="text-amber-700 num">{i.on_hand} left</span></div>) : <div className="text-sm text-slate-500">All items above reorder level.</div>}</Card>
         </div>
       </div>
+      <ExpiryPrompt item={ask} onClose={() => setAsk(null)} onSaved={(it) => { setAsk(null); reload(); if (!it.expired) add({ ...it, needs_expiry: false }); }} />
     </div>
   );
 }

@@ -75,7 +75,7 @@ export default function Parties() {
           <thead><tr><th>Company</th><th>Contact</th><th>GSTIN / PAN</th><th>State</th><th className="text-right">Opening</th><th>Terms</th><th></th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-slate-500">No {kind}s yet.</td></tr>}
-            {rows.map((p) => <tr key={p.id} data-testid={`party-row-${p.id}`}><td className="font-medium">{p.company_name}</td><td>{p.contact_person}<div className="text-xs text-slate-500">{p.mobile} {p.email}</div></td>
+            {rows.map((p) => <tr key={p.id} data-testid={`party-row-${p.id}`}><td className="font-medium">{p.company_name}{p.blocked && <span className="ml-2 rounded bg-red-100 px-1.5 text-[10px] font-bold text-red-700" data-testid={`party-blocked-${p.id}`}>BLOCKED</span>}</td><td>{p.contact_person}<div className="text-xs text-slate-500">{p.mobile} {p.email}</div></td>
               <td className="font-mono text-xs">{p.gstin}<div>{p.pan}</div></td><td>{p.state}</td><td className="text-right font-mono">{amt(p.opening_balance)} {p.opening_type}</td><td>{p.payment_terms_days} days</td>
               <td className="whitespace-nowrap space-x-1"><Button size="sm" variant="outline" onClick={() => setView(p)} data-testid={`party-view-${p.id}`}>History</Button>
                 {perm("edit") && <Button size="sm" variant="outline" onClick={() => setEdit(p)} data-testid={`party-edit-${p.id}`}>Edit</Button>}</td></tr>)}

@@ -1,10 +1,11 @@
+import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from accounting import GROUPS, GROUP_MAP
-from auth import ANY, WRITE
+from auth import ADMIN, ANY, WRITE
 from db import db, NO_ID, new_id, now_iso, audit, clean
 
 router = APIRouter(prefix="/api")
@@ -25,6 +26,9 @@ class LedgerIn(BaseModel):
     dep_rate: float = Field(0, ge=0, le=100)
     dep_cost: float = Field(0, ge=0)
     expense_kind: Literal["", "depreciation", "interest"] = ""
+    pan: str = ""
+    tds_section: str = ""
+    deductee_type: Literal["individual", "huf", "company", "firm", "others"] = "others"
 
 
 @router.get("/groups")
@@ -66,6 +70,9 @@ async def list_ledgers(group: Optional[str] = None, include_inactive: bool = Fal
 async def _check(body: LedgerIn, bid: str, exclude_id: Optional[str] = None):
     if body.group not in GROUP_MAP:
         raise HTTPException(400, "Invalid ledger group")
+    body.pan = body.pan.strip().upper()
+    if body.pan and not re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", body.pan):
+        raise HTTPException(400, "Invalid PAN format (e.g. ABCDE1234F)")
     q = {"business_id": bid, "name_lower": body.name.strip().lower(), "active": True}
     if exclude_id:
         q["id"] = {"$ne": exclude_id}
@@ -119,3 +126,64 @@ async def deactivate_ledger(lid: str, user=Depends(WRITE)):
     await db.ledgers.update_one({"id": lid}, {"$set": {"active": False, "updated_at": now_iso()}})
     await audit("ledger", lid, "deactivate", user, before=clean(led))
     return {"ok": True}
+
+
+
+# ---------- Round 27: party block / unblock ----------
+PARTY_GROUPS = ("sundry_debtors", "sundry_creditors")
+
+
+class BlockIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+async def _party(lid: str, bid: str) -> dict:
+    led = await db.ledgers.find_one({"id": lid, "business_id": bid, "active": True}, NO_ID)
+    if not led:
+        raise HTTPException(404, "Ledger not found")
+    if led["group"] not in PARTY_GROUPS:
+        raise HTTPException(400, "Only customer / supplier (Sundry Debtors / Creditors) ledgers can be blocked")
+    return led
+
+
+async def _block_log(led, action, reason, user):
+    await db.party_block_log.insert_one({"id": new_id(), "business_id": led["business_id"], "ledger_id": led["id"], "ledger_name": led["name"], "action": action,
+                                         "reason": reason, "by": user["name"], "by_email": user.get("email"), "at": now_iso()})
+    await audit("ledger", led["id"], action, user, note=reason)
+
+
+@router.post("/ledgers/{lid}/block")
+async def block_party(lid: str, body: BlockIn, user=Depends(WRITE)):
+    led = await _party(lid, user["business_id"])
+    if led.get("blocked"):
+        raise HTTPException(400, f"{led['name']} is already blocked")
+    await db.ledgers.update_one({"id": lid}, {"$set": {"blocked": True, "block_reason": body.reason.strip(), "blocked_by": user["name"], "blocked_at": now_iso()}})
+    await db.erp_parties.update_many({"business_id": user["business_id"], "ledger_id": lid}, {"$set": {"blocked": True}})
+    await _block_log(led, "block", body.reason.strip(), user)
+    return {"ok": True}
+
+
+@router.post("/ledgers/{lid}/unblock")
+async def unblock_party(lid: str, body: BlockIn, user=Depends(ADMIN)):
+    led = await _party(lid, user["business_id"])
+    if not led.get("blocked"):
+        raise HTTPException(400, f"{led['name']} is not blocked")
+    await db.ledgers.update_one({"id": lid}, {"$set": {"blocked": False}, "$unset": {"block_reason": "", "blocked_by": "", "blocked_at": ""}})
+    await db.erp_parties.update_many({"business_id": user["business_id"], "ledger_id": lid}, {"$set": {"blocked": False}})
+    await _block_log(led, "unblock", body.reason.strip(), user)
+    return {"ok": True}
+
+
+@router.get("/ledgers/{lid}/block-history")
+async def block_history(lid: str, user=Depends(ANY)):
+    return [clean(x) for x in await db.party_block_log.find({"business_id": user["business_id"], "ledger_id": lid}, NO_ID).sort("at", -1).to_list(200)]
+
+
+async def ensure_not_blocked(bid: str, ledger_ids) -> None:
+    ids = [i for i in set(ledger_ids) if i]
+    if not ids:
+        return
+    bad = await db.ledgers.find({"business_id": bid, "id": {"$in": ids}, "blocked": True}, {"_id": 0, "name": 1, "block_reason": 1}).to_list(50)
+    if bad:
+        raise HTTPException(400, "Blocked part" + ("y" if len(bad) == 1 else "ies") + ": " + "; ".join(f"{b['name']} ({b.get('block_reason', '')})" for b in bad)
+                            + ". Blocked parties cannot be used in new transactions - ask an admin to unblock.")

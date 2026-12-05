@@ -429,7 +429,7 @@ def _add_months(d: str, n: int) -> str:
 
 @router.post("/recurring/run")
 async def run_recurring(user=Depends(WRITE)):
-    bid, today, made = user["business_id"], date.today().isoformat(), []
+    bid, today, made, skipped = user["business_id"], date.today().isoformat(), [], []
     for r in await db.recurring_bills.find({"business_id": bid, "active": True, "next_date": {"$lte": today}}, NO_ID).to_list(1000):
         d = r["next_date"]
         while d <= today and len(made) < 200:
@@ -441,13 +441,17 @@ async def run_recurring(user=Depends(WRITE)):
                 v = await create_voucher(VoucherIn(voucher_type="sales", date=d, party_ledger_id=r["party_ledger_id"], account_ledger_id=r["account_ledger_id"],
                                                    gst_type=r["gst_type"], items=[Item(**i) for i in r["items"]], invoice_format="service",
                                                    reference_no=r["name"][:40], narration=f"Recurring bill: {r['name']}"), user=user)
+            except HTTPException as exc:
+                await db.recurring_bills.update_one({"id": r["id"], "next_date": nd}, {"$set": {"next_date": d}})
+                skipped.append({"recurring": r["name"], "date": d, "error": exc.detail})
+                break
             except Exception:
                 await db.recurring_bills.update_one({"id": r["id"], "next_date": nd}, {"$set": {"next_date": d}})
                 raise
             made.append({"recurring": r["name"], "date": d, "voucher_no": v["voucher_no"], "amount": v["amount"]})
             await db.recurring_bills.update_one({"id": r["id"]}, {"$push": {"generated": {"date": d, "voucher_id": v["id"], "voucher_no": v["voucher_no"]}}})
             d = nd
-    return {"created": made}
+    return {"created": made, "skipped": skipped}
 
 
 class TdsIn(BaseModel):
@@ -507,8 +511,10 @@ async def seed_sample(bid: str, ind: str):
                                         for n, b_, e, q, m in (("Paracetamol 500mg", "PCM24A", _add_months(t, 14), 200, 2), ("Amoxicillin 250mg", "AMX11", _add_months(t, 2), 60, 9))])
     elif ind == "retail":
         await db.stock_items.insert_many([{"id": new_id(), "business_id": bid, "name": n, "name_lower": n.lower(), "hsn": "", "unit": "Nos", "gst_rate": g, "sale_rate": s, "purchase_rate": round(s * 0.8, 2),
-                                           "opening_qty": q, "opening_rate": round(s * 0.8, 2), "reorder_level": 5, "barcode": bc, "mrp": s, "active": True, "created_at": now_iso()}
-                                          for n, s, g, q, bc in (("Tata Salt 1kg", 28, 5, 40, "8901058000017"), ("Parle-G 250g", 25, 18, 4, "8901719110016"), ("Amul Butter 100g", 58, 12, 20, "8901262010016"))])
+                                           "opening_qty": q, "opening_rate": round(s * 0.8, 2), "reorder_level": 5, "barcode": bc, "mrp": s, "expiry_date": _add_months(t, m),
+                                           "active": True, "created_at": now_iso()}
+                                          for n, s, g, q, bc, m in (("Tata Salt 1kg", 28, 5, 40, "8901058000017", 12), ("Parle-G 250g", 25, 18, 4, "8901719110016", 4),
+                                                                    ("Amul Butter 100g", 58, 12, 20, "8901262010016", 1))])
 
 
 DEMO_COLLECTIONS = ("settings", "financial_years", "ledgers", "vouchers", "stock_items", "students", "fee_receipts", "staff", "payroll_runs", "patients",

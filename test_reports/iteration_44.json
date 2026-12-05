@@ -1,0 +1,36 @@
+{
+  "summary": "Round 27 Phase A follow-up fixes (online). Backend: new tests/test_round27a_fixes.py passes 6 of 6. Together with test_round27a.py, test_round27a_extra.py, test_round26_expiry.py and test_round26b_expiry_api.py (-n 0), 31 of 31 pass. Confirmed: (1) a payment with tds.action='deduct' and no TDS Payable line returns 400 'TDS of Rs 400.00 must be credited to TDS Payable ... (found Rs 0.00)'; a wrong line amount (300) also gives 400; the exact line (400) gives 200 and a 'deducted' decision. (2) 194I(b) with a 60k deduction last month: 30k this month is not applicable, 55k this month is applicable with 5,500. (3) An ERP vendor created on a blocked ledger has blocked=true. (5) PUT with 50k and tds 500: voucher.tds.tds and the tds_decisions row are both updated to 500 (one row). PUT with a 450 TDS line and no tds keeps action=deduct and tds=450 (the decision is updated too). PUT with no line and no tds removes voucher.tds and deletes the decision. /tds/check with voucher_id leaves out the voucher being edited (fy_paid=0). UI (1920x1080): editing PMT/0001 (40k, 39.6k bank, 400 TDS) from the Vouchers list, changed to 50k: the TDS dialog shows TDS 500 and net 49,500. Deduct saves it with the toast 'saved with TDS 500'. In the DB the entries are Contractor Dr 50,000, Bank Cr 49,500 and exactly ONE TDS Payable Cr 500; the decision row has amount 50,000 and tds 500. ERP Vendors tab shows the BLOCKED badge on the blocked vendor only. The PO editor po-vendor-select shows 'TEST_Blocked Vendor B (blocked)' as disabled. On /tds-rules only 'TDS Rules & Warnings' is the active sidebar item; the decisions table has separate column headings; Approve shows the toast 'TDS skip on PMT/2026-27/0002 approved' and the status becomes 'Skipped (approved)'. Bulk GSTIN counts read '1 valid · 1 invalid · 1 repeated · 0 already saved'. All test data was cleaned up. The background run_regression.sh was not touched.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "tds.validate (action='skip')", "issue": "A 'skip' decision is accepted even when the entries credit TDS Payable. The voucher is then recorded as skipped, but TDS is actually booked. This is an unlikely edge case."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ERP Parties list (Parties.jsx load)", "issue": "Intermittent: on the first try, clicking Vendors right after the page opened showed 'No vendors yet' even though the API had 2 vendors. The 'client' request (fired twice on mount) finished after the 'vendor' request and overwrote the rows. There is no stale-response guard. A retry after waiting rendered correctly. Fix: ignore responses whose kind/q no longer match (or use an AbortController).", "selector": "[data-testid='parties-filter-vendor']", "priority": "LOW"},
+      {"component": "BulkGstin parse", "issue": "A pasted line that is too short or not a GSTIN at all (for example '29ABCDE') is dropped silently. It is not counted as invalid and not shown, so the user cannot tell it was ignored.", "selector": "[data-testid='bulk-gstin-counts']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/tds-rules decisions table", "issues": ["The DATE heading sits slightly higher than the other headings (vertical alignment)."]},
+      {"screen": "ERP Vendors list", "issues": ["A vendor created with the default opening shows '0.00 Dr'. Cr would be expected for vendors when no opening_type is sent through the API (the UI form sets Cr)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round27a_fixes.py", "/app/backend/tests/ui_setup_round27b.py", "/app/test_reports/pytest/r27a_fixes.xml"],
+  "action_items": [
+    "Optional: add a stale-response guard to the Parties.jsx load (race between client and vendor requests)",
+    "Optional: show non-GSTIN pasted lines as invalid in the bulk GSTIN preview",
+    "Optional: refuse tds.action='skip' when the entries credit TDS Payable"
+  ],
+  "critical_code_review_comments": [
+    "VoucherEntry.save on edit: if the edited payment is no longer TDS-applicable, the original payload (still containing the old TDS Payable line) is sent unchanged and the server keeps action=deduct with that line. This may be intended (user-controlled line), but there is no prompt telling the user TDS is no longer required.",
+    "tds.check builds month_paid with date[:8]+'31' (string compare). It works, but it relies on ISO string ordering."
+  ],
+  "updated_files": ["/app/backend/tests/test_round27a_fixes.py", "/app/backend/tests/ui_setup_round27b.py"],
+  "success_rate": {"backend": "100% (31/31)", "frontend": "100% of requested flows (1 intermittent low-priority race observed)"},
+  "seed_data_creation": "Fresh TEST_ services businesses created via signup and deleted after the run (pytest module cleanup and ui_setup_round27b.py cleanup).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the backend tests with: set -a; . /app/backend/.env; set +a; export REACT_APP_BACKEND_URL=...; pytest tests/test_round27a_fixes.py ... -n 0. ui_setup_round27b.py creates a services business with a TDS-deducted payment PMT/0001 (40k/400), a pending accountant skip PMT/0002, and a blocked plus a good ERP vendor; it writes /tmp/r27b.json; run it with 'cleanup' to delete. The payment edit opens in multi-line mode (line-N-debit/credit testids); open it via voucher-row -> dialog-edit-button."
+}

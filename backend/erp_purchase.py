@@ -54,6 +54,8 @@ async def get_doc(kind: str, did: str, bid: str) -> dict:
 
 async def _vendor(vid: str, bid: str) -> dict:
     v = await get_party(vid, bid)
+    from routes_ledgers import ensure_not_blocked
+    await ensure_not_blocked(bid, [v.get("ledger_id")])
     if v["kind"] != "vendor":
         raise HTTPException(400, "Select a vendor")
     return v

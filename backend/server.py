@@ -43,6 +43,7 @@ import construction
 import mfg
 import analysis
 import ai_acct
+import tds
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -51,7 +52,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router):
     app.include_router(r)
 
 

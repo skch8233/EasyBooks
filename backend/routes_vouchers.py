@@ -34,6 +34,9 @@ async def _prepare(v: VoucherIn, bid: str) -> dict:
     gst = {l["system_key"]: l["id"] for l in ledgers.values() if l.get("system_key") in ("cgst", "sgst", "igst")}
     items, totals = [], {}
     entries = v.entries
+    if v.voucher_type == "sales" and v.items:
+        from stock import block_expired_sale
+        await block_expired_sale(bid, v.date, [i.item_id for i in v.items])
     if v.voucher_type in ITEM_TYPES:
         item_ids = {it.item_id for it in v.items if it.item_id}
         stock = {s["id"]: s for s in await db.stock_items.find({"business_id": bid, "id": {"$in": list(item_ids)}, "active": True}, NO_ID).to_list(5000)}
@@ -78,6 +81,12 @@ async def next_number(voucher_type: VoucherType, date: str, user=Depends(ANY)):
 async def create_voucher(v: VoucherIn, user=Depends(WRITE)):
     fy = await _fy_for(v.date, user["business_id"])
     data = await _prepare(v, user["business_id"])
+    from routes_ledgers import ensure_not_blocked
+    await ensure_not_blocked(user["business_id"], [e["ledger_id"] for e in data["entries"]] + [data.get("party_ledger_id")])
+    if v.tds and v.voucher_type == "payment":
+        import tds as tdsmod
+        await tdsmod.validate(user["business_id"], v.tds, data["entries"])
+        data["tds"] = {k: v.tds.get(k) for k in ("action", "section", "rate", "tds", "reason")}
     c = await db.counters.find_one_and_update({"_id": f"{fy['id']}:{v.voucher_type}"}, {"$inc": {"seq": 1}},
                                               upsert=True, return_document=ReturnDocument.AFTER)
     doc = {**data, "id": new_id(), "business_id": user["business_id"], "fy_id": fy["id"], "seq": c["seq"],
@@ -86,6 +95,9 @@ async def create_voucher(v: VoucherIn, user=Depends(WRITE)):
     await db.vouchers.insert_one(doc)
     doc = clean(doc)
     await audit("voucher", doc["id"], "create", user, after=doc)
+    if doc.get("tds"):
+        import tds as tdsmod
+        await tdsmod.record(doc, doc["tds"], user)
     return doc
 
 
@@ -105,9 +117,26 @@ async def update_voucher(vid: str, v: VoucherIn, user=Depends(WRITE)):
     if fy["id"] != before["fy_id"]:
         raise HTTPException(400, "Voucher date must stay within its financial year")
     data = await _prepare(v, user["business_id"])
+    from routes_ledgers import ensure_not_blocked
+    old = {e["ledger_id"] for e in before["entries"]} | {before.get("party_ledger_id")}
+    await ensure_not_blocked(user["business_id"], [e["ledger_id"] for e in data["entries"] if e["ledger_id"] not in old])
+    if v.voucher_type == "payment":
+        import tds as tdsmod
+        tl = await tdsmod.tds_ledger(user["business_id"]) if (v.tds or before.get("tds")) else None
+        line = round(sum(e["credit"] for e in data["entries"] if tl and e["ledger_id"] == tl["id"]), 2)
+        if v.tds:
+            await tdsmod.validate(user["business_id"], v.tds, data["entries"])
+            data["tds"] = {k: v.tds.get(k) for k in ("action", "section", "rate", "tds", "reason")}
+        elif line > 0:
+            data["tds"] = {**(before.get("tds") or {"section": "", "rate": 0, "reason": ""}), "action": "deduct", "tds": line}
+        else:
+            data["tds"] = None
     await db.vouchers.update_one({"id": vid}, {"$set": {**data, "updated_at": now_iso(), "updated_by": user["name"]}})
     after = await db.vouchers.find_one({"id": vid}, NO_ID)
     await audit("voucher", vid, "update", user, before=clean(before), after=clean(after))
+    if v.voucher_type == "payment" and (before.get("tds") or after.get("tds")):
+        import tds as tdsmod
+        await tdsmod.sync_on_edit(after, after.get("tds"), user)
     return clean(after)
 
 

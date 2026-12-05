@@ -34,7 +34,7 @@ export const IND_KEYS = Object.keys(INDUSTRIES);
 export const MODES = { billing: "Invoice & Billing Only", complete: "Complete Accounting & Billing" };
 export const hasModes = (k) => k === "wholesale" || k === "services";
 
-const ACCOUNTING = ["reports", "year-end", "final-accounts", "gst", "audit", "ca"];
+const ACCOUNTING = ["reports", "year-end", "final-accounts", "gst", "tds-rules", "audit", "ca"];
 const EXTRA = {
   pos: { to: "/pos", label: "POS Billing", id: "pos", write: true },
   students: { to: "/students", label: "Students & Fees", id: "students" },
@@ -42,7 +42,7 @@ const EXTRA = {
   patients: { to: "/patients", label: "Patients & Billing", id: "patients" },
   pharmacy: { to: "/pharmacy", label: "Pharmacy Stock", id: "pharmacy" },
   recurring: { to: "/recurring", label: "Recurring Bills", id: "recurring" },
-  tds: { to: "/tds", label: "Receipts & TDS", id: "tds" },
+  tds: { to: "/tds", label: "Receipts & TDS", id: "tds", match: (p) => p === "/tds" || p.startsWith("/tds/") },
   conbill: { to: "/con/billing", label: "BOQ & RA Bills", id: "con-billing" },
   conlabour: { to: "/con/labour", label: "Site Labour", id: "con-labour" },
   salesreg: { to: "/reports/sales-register", label: "Sales Register", id: "sales-register" },

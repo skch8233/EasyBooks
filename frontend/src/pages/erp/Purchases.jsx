@@ -31,7 +31,7 @@ export const useVendors = () => {
 };
 export const Sel = ({ value, onChange, opts, placeholder, testid, disabled }) => (
   <select className="h-10 w-full rounded-md border px-2 bg-white" value={value} onChange={(e) => onChange(e.target.value)} data-testid={testid} disabled={disabled}>
-    {placeholder !== undefined && <option value="">{placeholder}</option>}{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    {placeholder !== undefined && <option value="">{placeholder}</option>}{opts.map(([v, l, off]) => <option key={v} value={v} disabled={!!off && v !== value}>{l}</option>)}
   </select>
 );
 

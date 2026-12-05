@@ -1,0 +1,48 @@
+{
+  "summary": "Tested the Round 26 follow-ups (Retail sales voucher and POS expiry) and Round 27 Phase A (party block/unblock, TDS warning, bulk GSTIN) through the API and the UI. Ran test_round27a.py and test_round26_expiry.py serially: 8 of 8 passed. Added test_round27a_extra.py: 7 of 9 passed. The 2 failures are real gaps, see backend_issues. Found and FIXED one CRITICAL frontend regression in VoucherEntry.jsx. The Save Voucher button had onClick={save}, and save now takes an 'override' argument (added for TDS), so the click event was used as the payload. Result: every voucher saved with the button failed ('Converting circular structure to JSON ... HTMLButtonElement') and the TDS check was skipped. Ctrl+S still worked. After the fix, all UI flows passed: Retail picker EXPIRED tag and toast; expiry prompt with a past date shows exactly ONE toast in both the voucher and POS; the server refusal names every expired item; TDS 20k (no dialog), 40k (dialog, deduct gives Bank 39,600 Cr and TDS Payable 400 Cr), 5k (warns 'already deducted'), Cancel keeps the form; accountant skip (reason must be at least 5 characters) shows as pending on /tds-rules; accountant sees read-only rules with no save, reset or approve; admin approves, edits, saves and resets rules; no-PAN case gives 20% (12,000 on 60,000 under 194J(b)); accountant blocks a party, gets BLOCKED badge and the 'only admin can unblock' note; LedgerSelect shows the BLOCKED option as disabled; admin unblocks, history shows both entries; ERP Parties shows BLOCKED and the quotation/invoice client dropdown shows the option as disabled '(blocked)'; the API refuses quotation, invoice and PO; bulk GSTIN marks new, repeated and invalid (check digit) rows, a name is required, Both creates a debtor and '<name> (Supplier)', and a pasted existing GSTIN shows 'Already saved' and is not ticked.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/tds/check (tds.py check())", "issue": "The loop returns {applicable:false} at the FIRST debit ledger that has a TDS section but is under the limits. A multi-line payment (Small Pro 1,000 + Big Pro 60,000, both 194J(b)) is reported as not applicable and TDS on the second party is missed. Fix: 'continue' instead of returning on below-limit lines, and only return not-applicable after checking every line (ideally handle more than one applicable line)."},
+      {"endpoint": "POST /api/vouchers with tds.action='deduct'", "issue": "tds.validate does not check that the entries actually credit the TDS Payable ledger with tds.tds. A payment with Bank credited the full 40,000 and no TDS line is accepted and logged as 'deducted' (wrong TDS register / 26Q data)."},
+      {"endpoint": "POST /api/recurring/run (industry.py)", "issue": "If one recurring bill's party is blocked, create_voucher raises 'Blocked party' and the WHOLE run aborts with 400. Recurring bills for other, unblocked customers are not generated (confirmed: TEST_B ok rec not billed). POST /api/recurring also accepts a blocked party. Fix: catch the error per bill, skip it and report it in the response, and/or refuse blocked parties when the recurring bill is created."},
+      {"endpoint": "tds.check for monthly-limit sections (194I)", "issue": "'TDS was already deducted for this party this year' is checked across the whole financial year, so for 194I (monthly threshold) every later month warns even when the month's rent is under 50,000. Consider skipping this reason for sections that only have a monthly limit."},
+      {"endpoint": "POST /api/erp/parties", "issue": "When a new ERP party reuses an existing ledger with the same name that is already blocked, the erp_party is created without blocked=true. The API still refuses documents, but the Parties list has no BLOCKED badge. Copy blocked from the ledger when the party is created."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "VoucherEntry Save button", "issue": "FIXED by testing agent: onClick={save} passed the click event as the 'override' payload, so every button save failed with a circular JSON error and the TDS check was skipped. Changed to onClick={() => save()}.", "selector": "[data-testid='voucher-submit-button']", "priority": "CRITICAL"},
+      {"component": "ERP PO editor vendor dropdown", "issue": "Blocked vendors are not marked or disabled in the vendor select (only DocEditor marks blocked clients). The server refuses correctly, but the user only finds out after submitting.", "selector": "PoEditor vendor select", "priority": "LOW"},
+      {"component": "TdsRules approve", "issue": "Approve gives no success toast (the status does change to 'Skipped (approved)').", "selector": "[data-testid^='tds-approve-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Sidebar on /tds-rules", "issues": ["'Receipts & TDS' (/tds) and 'TDS Rules & Warnings' (/tds-rules) are both highlighted as active: the prefix match on /tds is too loose."]},
+      {"screen": "/tds-rules decisions table", "issues": ["The TDS and DECISION column headers run together ('TDSDECISION'), and the '-' in the TDS cell sits against the decision text. Add padding or right-align with a gap."]},
+      {"screen": "Bulk GSTIN preview counts", "issues": ["Repeated rows are counted as 'invalid' ('2 valid · 2 invalid' when one is a repeat). Show repeats separately."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round27a.py", "/app/backend/tests/test_round26_expiry.py", "/app/backend/tests/test_round27a_extra.py", "/app/backend/tests/ui_setup_round27a.py", "/app/test_reports/pytest/r27a.xml"],
+  "action_items": [
+    "Keep the fix in VoucherEntry.jsx (voucher-submit-button onClick={() => save()}), and check that no other callers pass events into save(override).",
+    "tds.check: do not return early on the first below-limit TDS ledger; check every debit line.",
+    "tds.validate: for action=deduct, require a credit to the TDS Payable ledger equal to tds.tds (and a bank/cash credit reduced to match).",
+    "Recurring run: skip and report bills for blocked parties instead of aborting the whole run; optionally refuse blocked parties in POST/PUT /api/recurring.",
+    "Mark or disable blocked vendors in the PO editor vendor select; copy blocked onto new erp_parties that reuse a blocked ledger.",
+    "Minor UI: sidebar double-active on /tds-rules, TDS decisions table header spacing, toast on approve, bulk counts for repeats."
+  ],
+  "critical_code_review_comments": [
+    "VoucherEntry save(override) used directly as onClick was a classic event-as-argument bug. Prefer a separate saveWithPayload(payload) function over an optional parameter on a handler.",
+    "tds.check returns only one applicable ledger per payment, so multi-party payments can only get TDS for one party even after the early-return fix.",
+    "TDS metadata (voucher.tds) is not recalculated when a payment voucher is edited (the amount can change while tds.tds stays stale).",
+    "update_voucher's blocked check skips ledgers already on the voucher (intended), but it does not check a changed party_ledger_id when that party has no entry line."
+  ],
+  "updated_files": ["/app/frontend/src/pages/VoucherEntry.jsx", "/app/backend/tests/test_round27a_extra.py", "/app/backend/tests/ui_setup_round27a.py"],
+  "success_rate": {"backend": "88% (15/17 incl. existing 8/8; 2 failing are genuine gaps)", "frontend": "100% after the VoucherEntry fix (0% of button voucher saves worked before it)"},
+  "seed_data_creation": "Temporary TEST_ businesses only (signup); all deleted by business_id (ui_setup_round26.py cleanup, ui_setup_round27a.py cleanup, pytest module teardown). No seeded or user data was touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && set +a && export REACT_APP_BACKEND_URL=<frontend/.env> && pytest tests/test_round27a.py tests/test_round27a_extra.py tests/test_round26_expiry.py -n 0. test_round27a_extra::test_tds_two_party_lines and ::test_tds_deduct_without_tds_ledger_entry should pass once fixed. UI setup: python tests/ui_setup_round27a.py (writes /tmp/r27ui.json; run with 'cleanup' afterwards). The browser token is in localStorage 'eb_token'. LedgerSelect option testid is <testid>-option-<name lowercased, spaces to '-'> e.g. simple-ledger-b-option-test_builder-contractor. The background regression run was not touched.",
+  "rca of the issue": "Voucher save failure: Round 27 changed VoucherEntry save to useCallback(async (override) => ...) so the TDS dialog could resubmit a modified payload. The Save button still had onClick={save}, so React passed the MouseEvent as override. payload = override (the event) went to axios, and JSON.stringify threw on the circular DOM/Fiber references; the TDS check (guarded by !override) was also skipped. Reproduced: payment 20,000 failed with the toast 'Converting circular structure to JSON --> HTMLButtonElement'. Fix: onClick={() => save()}. Verified receipt save, payment with TDS deduct/skip, and payment edit all work after the fix."
+}

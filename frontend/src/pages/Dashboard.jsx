@@ -7,6 +7,7 @@ import { useApp } from "@/context/AppContext";
 import { inr, dmy, VTYPES, VT } from "@/lib/format";
 import { DashboardInvoices } from "@/components/DashboardInvoices";
 import { BillingHome } from "@/components/BillingHome";
+import { ExpiryAlerts } from "@/components/Expiry";
 import { isBillingOnly } from "@/lib/industry";
 import { Button } from "@/components/ui/button";
 
@@ -85,6 +86,7 @@ export default function Dashboard() {
             <Package className="h-6 w-6 text-amber-600" /><div><div className="font-semibold text-amber-900">{alerts.low} item{alerts.low === 1 ? "" : "s"} low or out of stock</div><div className="text-sm text-amber-800">Stock value {inr(alerts.stockValue)}</div></div></Link>}
         </div>
       )}
+      {industry?.industry_type === "retail" && <ExpiryAlerts />}
 
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
         <div className="xl:col-span-3 rounded-xl border bg-white p-5" data-testid="monthly-chart">

@@ -36,6 +36,20 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 
 - 2026-12-04 prod bug fix: AI credits always land in the CA firm. Super Admin > AI credits lists CA firms (client count, balance); picking a client credits its managing firm (asks which firm when several); result shows new balance; "Credits sitting on client businesses" card moves stranded credits. Startup migration moves client-held credits to the single managing firm once (pending marker + move id, audit move_to_firm). AI tab shows firm name, balance and where to top up.
 
+## 2026-12-04 — Round 26 (online only): Retail stock expiry dates
+- One expiry date per Retail stock item (no batches), compulsory on create/edit (server + StockDialog); old undated items keep working, are listed as "needs expiry date" and the date is asked on edit and on POS (PUT /api/stock-items/{id}/expiry, audited).
+- Sales of an item whose expiry is before the bill date are refused server-side (POS, vouchers, invoices); POS shows EXPIRED and refuses to add. Expiring today still sellable.
+- Retail dashboard "Stock expiry" card (expired / expiring in 30 days / needs date); Stock page Expiry column, badges and filter chips; days counted in IST. Retail sample items carry expiry dates. Tests: test_round26_expiry.py, test_round26b_expiry_api.py; iteration_42.
+
+- Round 26 follow-ups: sales voucher picker warns on expired items and asks dates for undated items (like POS); one message on a past date; refusal names every expired item.
+
+## 2026-12-05 — Round 27 Phase A (online only)
+- Party block/unblock (Sundry Debtors/Creditors): block with reason (admin/accountant), unblock admin only, history + audit; refused in new vouchers, ERP quotations/invoices, vendor purchase docs; recurring run skips blocked bills and reports them; BLOCKED shown in ledger list, ledger picker (disabled), ERP parties, client dropdown.
+- TDS warning on payments: ledger TDS section / deductee type / PAN; /api/tds/check on every new payment (all lines); dialog Deduct (bank reduced, TDS Payable credited) / Proceed with reason (non-admin = pending admin approval) / Cancel; /tds-rules page with editable Finance Act 2025 defaults and decisions list.
+- Bulk GSTIN: paste many GSTINs, checks format/state/check digit/repeats/existing, editable names, Client/Vendor/Both -> ledgers.
+- Phase A fixes (2026-12-06): server refuses "deduct" without matching TDS Payable credit; rent monthly limits checked per month; ERP parties on blocked ledgers blocked + badge; blocked vendors disabled in PO list; TDS recalculated on payment edit (voucher.tds + decision synced); single active sidebar item, toasts, GSTIN invalid/repeated counts. Tested iteration_44 (31/31) + 40 regression tests pass. Next: Round 27 Phase B (own SMTP / own Twilio or Meta WhatsApp per business).
+
+
 ## Backlog
 - P0: Razorpay keys; package & upload the .exe; email the key after purchase
 - P1: Bind offline activation to a machine id; relax email validation offline

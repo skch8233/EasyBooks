@@ -27,7 +27,7 @@ export default function Recurring() {
       toast.success("Recurring bill saved"); setF(BLANK); load();
     } catch (e) { toast.error(errMsg(e)); }
   };
-  const run = async () => { try { const { data } = await api.post("/recurring/run"); toast.success(data.created.length ? `${data.created.length} bill(s) created: ${data.created.map((c) => c.voucher_no).join(", ")}` : "No bills due today"); load(); } catch (e) { toast.error(errMsg(e)); } };
+  const run = async () => { try { const { data } = await api.post("/recurring/run"); toast.success(data.created.length ? `${data.created.length} bill(s) created: ${data.created.map((c) => c.voucher_no).join(", ")}` : "No bills due today"); (data.skipped || []).forEach((x) => toast.error(`${x.recurring} not billed: ${x.error}`)); load(); } catch (e) { toast.error(errMsg(e)); } };
   const toggle = async (r) => { await api.put(`/recurring/${r.id}`, { ...r, active: !r.active }); load(); };
   return (
     <div className="space-y-6" data-testid="recurring-page">

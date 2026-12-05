@@ -1,0 +1,38 @@
+{
+  "summary": "Round 26 Retail stock expiry tested on backend and frontend. Backend: tests/test_round26_expiry.py and tests/test_round24c_analysis_full.py pass (10/10, -n 0). New tests/test_round26b_expiry_api.py passes (6/6). It covers: an expired sale is blocked with a 400 that names the item and gives the date as DD-MM-YYYY; an item expiring today can be sold; validation and 404 on PUT /expiry; editing an old undated item requires a date; expiry-alerts sorts items into 30-day and 31-day buckets correctly; wholesale is not affected. UI checked with Playwright on a fresh retail business and a fresh wholesale business. Stock page: badges (EXPIRED red, '10 days left' amber, NO EXPIRY DATE), the 4 chips with counts filter the table correctly, Save without a date shows an error toast and keeps the dialog open, Save with a date works, the shadcn calendar picker opens, editing an old item shows stock-expiry-missing-note and requires a date. POS: an expired item shows EXPIRED and selecting it gives the toast 'TEST_Curd expired on 03-12-2026 - it cannot be sold' and it is not added (by click or Enter); an undated item opens the prompt, a future date saves it and adds it to the cart; a past date gives 'already expired' and it is not added; Save & print created SAL/2026-27/0001 for Rs 92.50. Dashboard: the expiry-alerts card has the 3 lists and Open stock goes to /stock. Wholesale has no card, chips, Expiry column or expiry input, and items save without a date. One UI bug found: the Stock table columns are out of line.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "stock.expiry_info / block_expired_sale", "issue": "expiry_info uses the server's date.today() (UTC container), but POS sends todayIso() from the browser (IST). Between 00:00 and 05:30 IST the badge and days-left can be off by one day compared with the bill-date check."},
+      {"endpoint": "block_expired_sale", "issue": "The check compares against the voucher date, so a backdated sales bill (date before expiry) for an already-expired item is accepted. This may be intended."},
+      {"endpoint": "PUT /api/stock-items/{id}/expiry", "issue": "A past date is accepted and saved. In the POS prompt this shows a success toast 'Expiry date saved' AND an error toast 'already expired' together, which is confusing. Consider showing only the error toast, or warning before saving."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Stock.jsx table header", "issue": "The thead has no 'On hand' <th>, but each row has an on-hand <td>. On retail the EXPIRY header sits over the on-hand qty ('20 Nos'), the expiry badge sits under the VALUE header, and value sits under ACTIONS. The header row is one column short (on wholesale too: VALUE is over on-hand). Fix: add <th className=\"!text-right\">On hand</th> after Sold. Also the empty-state colSpan={9} should be 10 when the expiry column is shown.", "selector": "[data-testid='stock-table'] thead", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Sales voucher form (non-POS)", "issues": ["The normal sales voucher/invoice form does not warn about expired items or ask for a missing expiry date. The user only sees the backend 400 on save. Undated items can still be sold there without being asked (the spec says the date is asked when next sold; this only happens in POS)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round26b_expiry_api.py", "/app/backend/tests/test_round26_expiry.py", "/app/backend/tests/ui_setup_round26.py", "/app/test_reports/pytest/r26.xml", "/app/test_reports/pytest/r26b.xml"],
+  "action_items": [
+    "Add the missing 'On hand' <th> in Stock.jsx thead and fix the empty-row colSpan so the Expiry column lines up",
+    "Optional: in the POS ExpiryPrompt, don't show the 'saved' success toast when the date entered is already past",
+    "Optional: use IST (or the client date) for days_to_expiry so it matches the bill-date check",
+    "Optional: warn about expired or undated items in the regular sales voucher form, not only in POS"
+  ],
+  "critical_code_review_comments": [
+    "Stock.jsx thead/tbody column count mismatch (missing On hand header) - this existed before, but the new Expiry column makes it clearly visible",
+    "is_retail() runs a DB query on each voucher save and on each stock list. That is fine, but it could be cached per request",
+    "block_expired_sale raises on the first expired item only; listing all expired items would help multi-line bills"
+  ],
+  "updated_files": ["/app/backend/tests/test_round26b_expiry_api.py", "/app/backend/tests/ui_setup_round26.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "95% (all flows work; 1 table-header alignment bug)"},
+  "seed_data_creation": "Temporary TEST_R26b / TEST_R26UI retail + wholesale businesses were created and fully deleted (verified 0 remaining). No seeded data was touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && set +a && export REACT_APP_BACKEND_URL=<frontend .env>; pytest tests/test_round26*.py -n 0. For UI: python tests/ui_setup_round26.py writes /tmp/r26ui.json (tokens + item ids); set localStorage/sessionStorage eb_token and reload. Navigating directly to /stock with page.goto right after setting the token redirected to the dashboard; clicking the sidebar link works. POS route is /pos. Cleanup: python tests/ui_setup_round26.py cleanup."
+}

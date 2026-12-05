@@ -68,6 +68,7 @@ class VoucherIn(BaseModel):
     project_id: Optional[str] = None
     invoice_format: Literal["goods", "service"] = "goods"
     gst_meta: dict = {}
+    tds: Optional[dict] = None
 
 
 def bad(msg: str):

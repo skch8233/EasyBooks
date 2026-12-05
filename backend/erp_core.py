@@ -194,7 +194,7 @@ async def create_party(p: PartyIn, user=Depends(erp("create"))):
                "created_at": now_iso(), **_ledger_fields(p)}
         await db.ledgers.insert_one({**led})
     doc = {**p.model_dump(), "id": new_id(), "business_id": bid, "company_name": name, "name_lower": name.lower(),
-           "gstin": p.gstin.strip().upper(), "pan": p.pan.strip().upper(), "ledger_id": led["id"], "active": True, "created_at": now_iso()}
+           "gstin": p.gstin.strip().upper(), "pan": p.pan.strip().upper(), "ledger_id": led["id"], "blocked": bool(led.get("blocked")), "active": True, "created_at": now_iso()}
     await db.erp_parties.insert_one({**doc})
     await audit("erp_party", doc["id"], "create", user, after=clean(doc))
     return clean(doc)

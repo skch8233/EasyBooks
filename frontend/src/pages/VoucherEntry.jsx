@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { TdsDialog, stripTds, withTds } from "@/components/TdsDialog";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Loader2, Printer, Save, CheckCircle2 } from "lucide-react";
@@ -49,6 +50,7 @@ export default function VoucherEntry() {
   const [f, setF] = useState(null);
   const [vno, setVno] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tdsAsk, setTdsAsk] = useState(null);
   const [last, setLast] = useState(null);
   const [stock, setStock] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -72,20 +74,26 @@ export default function VoucherEntry() {
     if (!id && f?.date) api.get("/vouchers/next-number", { params: { voucher_type: type, date: f.date } }).then((r) => setVno(r.data.voucher_no)).catch(() => setVno("—"));
   }, [type, f?.date, id, last]);
 
-  const save = useCallback(async () => {
-    if (!f || busy) return;
+  const save = useCallback(async (override) => {
+    if (!f || (busy && !override)) return;
     setBusy(true);
     try {
-      const payload = buildPayload(type, f);
+      const payload = override || buildPayload(type, f);
+      if (type === "payment" && !override) {
+        const gross = stripTds(payload, ledgers);
+        const { data: chk } = await api.post("/tds/check", { date: gross.date, entries: gross.entries, voucher_id: id || null });
+        if (chk.applicable) { setTdsAsk({ payload: gross, chk }); return; }
+      }
+      setTdsAsk(null);
       const { data } = id ? await api.put(`/vouchers/${id}`, payload) : await api.post("/vouchers", payload);
-      toast.success(`${VT[type].label} ${data.voucher_no} saved`);
+      toast.success(`${VT[type].label} ${data.voucher_no} saved${payload.tds?.action === "deduct" ? ` with TDS ₹${payload.tds.tds}` : ""}`);
       const fresh = await api.get("/ledgers");
       setLedgers(fresh.data);
       loadStock();
       if (id) nav("/vouchers");
       else { setLast(data); setF({ ...blank(type, f.date, fresh.data), project_id: f.project_id, invoice_format: f.invoice_format }); }
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
-  }, [f, busy, type, id, nav]);
+  }, [f, busy, type, id, nav, ledgers]);
 
   useEffect(() => {
     const h = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); } };
@@ -140,17 +148,18 @@ export default function VoucherEntry() {
             <Switch checked={f.advanced} onCheckedChange={(advanced) => setF({ ...f, advanced })} data-testid="advanced-mode-switch" /> Multi-line entry
           </label>
         )}
-        {isItem ? <ItemsForm key={last?.voucher_no || "new"} type={type} ledgers={ledgers} value={f} onChange={setF} stock={stock} onLedgerAdded={(l) => setLedgers((x) => [...x, l])} />
+        {isItem ? <ItemsForm key={last?.voucher_no || "new"} type={type} ledgers={ledgers} value={f} onChange={setF} stock={stock} onStockChanged={loadStock} onLedgerAdded={(l) => setLedgers((x) => [...x, l])} />
           : SIMPLE[type] && !f.advanced ? <SimpleForm type={type} ledgers={ledgers} value={f.simple} onChange={(simple) => setF({ ...f, simple })} />
           : <JournalGrid ledgers={ledgers} lines={f.lines} setLines={(lines) => setF({ ...f, lines })} />}
         <div className="space-y-2"><Label>Narration</Label><Textarea rows={2} value={f.narration} onChange={(e) => setF({ ...f, narration: e.target.value })} placeholder="Being..." data-testid="voucher-narration-input" /></div>
         <div className="flex flex-wrap justify-end gap-3">
           {id && <Button variant="outline" className="h-12 px-6" onClick={() => nav("/vouchers")} data-testid="voucher-cancel-edit-button">Back</Button>}
-          <Button onClick={save} disabled={busy} className="h-12 px-8 text-base" data-testid="voucher-submit-button">
+          <Button onClick={() => save()} disabled={busy} className="h-12 px-8 text-base" data-testid="voucher-submit-button">
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />} {id ? "Update Voucher" : "Save Voucher"}
           </Button>
         </div>
       </div>
+      <TdsDialog ask={tdsAsk} ledgers={ledgers} onCancel={() => setTdsAsk(null)} onPick={(d) => save(withTds(tdsAsk, d, ledgers))} />
     </div>
   );
 }
