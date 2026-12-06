@@ -9,7 +9,7 @@ export const SIMPLE = {
 export const PARTY_GROUPS = ["sundry_debtors", "sundry_creditors", "cash", "bank"];
 
 export const emptyItem = (rate = 18) => ({ description: "", hsn: "", unit: "", qty: 1, rate: "", gst_rate: rate });
-export const emptyLine = () => ({ ledger_id: "", debit: "", credit: "" });
+export const emptyLine = () => ({ ledger_id: "", debit: "", credit: "", cost_centre_id: null, bill_refs: [] });
 
 export function computeItems(items, gstType) {
   let taxable = 0, cgst = 0, sgst = 0, igst = 0;
@@ -32,7 +32,7 @@ export function linesTotals(lines) {
 }
 
 export function fromVoucher(v) {
-  const base = { date: v.date, narration: v.narration || "", reference_no: v.reference_no || "", project_id: v.project_id || "", invoice_format: v.invoice_format || "goods", gst_meta: v.gst_meta || {} };
+  const base = { date: v.date, narration: v.narration || "", reference_no: v.reference_no || "", project_id: v.project_id || "", invoice_format: v.invoice_format || "goods", gst_meta: v.gst_meta || {}, cost_centre_id: v.cost_centre_id || "" };
   if (v.items?.length) {
     return { ...base, party: v.party_ledger_id, account: v.account_ledger_id, gstType: v.gst_type,
       items: v.items.map((i) => ({ item_id: i.item_id || null, description: i.description, hsn: i.hsn, unit: i.unit || "", qty: i.qty, rate: i.rate, gst_rate: i.gst_rate })) };
@@ -41,7 +41,7 @@ export function fromVoucher(v) {
   if (cfg && v.entries.length === 2) {
     const a = v.entries.find((e) => e[cfg.aSide] > 0);
     const b = v.entries.find((e) => e !== a);
-    if (a && b) return { ...base, simple: { a: a.ledger_id, b: b.ledger_id, amount: a[cfg.aSide] }, advanced: false };
+    if (a && b) return { ...base, simple: { a: a.ledger_id, b: b.ledger_id, amount: a[cfg.aSide], cost_centre_id: b.cost_centre_id || null, bill_refs: b.bill_refs || [] }, advanced: false };
   }
-  return { ...base, advanced: true, lines: v.entries.map((e) => ({ ledger_id: e.ledger_id, debit: e.debit || "", credit: e.credit || "" })) };
+  return { ...base, advanced: true, lines: v.entries.map((e) => ({ ledger_id: e.ledger_id, debit: e.debit || "", credit: e.credit || "", cost_centre_id: e.cost_centre_id || null, bill_refs: e.bill_refs || [] })) };
 }

@@ -4,10 +4,13 @@ import { Button } from "@/components/ui/button";
 import { LedgerSelect } from "@/components/LedgerSelect";
 import { amt } from "@/lib/format";
 import { emptyLine, linesTotals } from "./voucherUtils";
+import { BillsButton, CostCentrePick } from "./BillAlloc";
 
-export const JournalGrid = ({ ledgers, lines, setLines }) => {
+export const JournalGrid = ({ ledgers, lines, setLines, centres, voucherId }) => {
   const t = linesTotals(lines);
-  const set = (i, k, v) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v, ...(k === "debit" && v ? { credit: "" } : {}), ...(k === "credit" && v ? { debit: "" } : {}) } : l)));
+  const set = (i, k, v) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v, ...(k === "debit" && v ? { credit: "" } : {}), ...(k === "credit" && v ? { debit: "" } : {}),
+    ...(["ledger_id", "debit", "credit"].includes(k) ? { bill_refs: [] } : {}), ...(k === "ledger_id" ? { cost_centre_id: null } : {}) } : l)));
+  const byId = Object.fromEntries(ledgers.map((l) => [l.id, l]));
   const balanced = t.diff === 0 && t.dr > 0;
 
   return (
@@ -25,6 +28,11 @@ export const JournalGrid = ({ ledgers, lines, setLines }) => {
           <button type="button" disabled={lines.length <= 2} onClick={() => setLines(lines.filter((_, j) => j !== i))} className="h-11 w-11 hidden md:flex items-center justify-center rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30" data-testid={`line-${i}-remove`}>
             <Trash2 className="h-4 w-4" />
           </button>
+          {(() => { const led = byId[l.ledger_id]; const side = Number(l.debit) > 0 ? "debit" : "credit"; const amount = Number(l.debit) || Number(l.credit) || 0;
+            return (led && (centres?.length || ["sundry_debtors", "sundry_creditors"].includes(led.group))) ? <div className="col-span-2 md:col-span-4 -mt-1 flex flex-wrap gap-2 md:pl-1 empty:hidden">
+              <CostCentrePick centres={centres} led={led} value={l.cost_centre_id} onChange={(v) => set(i, "cost_centre_id", v)} testid={`line-${i}-cost-centre`} />
+              <BillsButton led={led} side={side} amount={amount} refs={l.bill_refs} voucherId={voucherId} onChange={(r) => set(i, "bill_refs", r)} testid={`line-${i}-bills`} />
+            </div> : null; })()}
         </div>
       ))}
       <Button type="button" variant="outline" onClick={() => setLines([...lines, emptyLine()])} data-testid="add-line-button"><Plus className="h-4 w-4 mr-1" /> Add line</Button>

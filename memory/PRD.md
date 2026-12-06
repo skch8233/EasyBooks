@@ -207,3 +207,16 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Razorpay keys (subscriptions + AI top-ups) when the user provides them.
 - AI: OCR of multi-hundred-page PDFs in chunks; auto bank-to-invoice matching suggestions inside the AI tab.
 
+
+
+## 2026-12-06 — Round 28 Phase 2 (online only): accounting engine + screens
+- Subgroups under the 15 primary groups, nested (ledger_groups.py, /groups-centres); Group Summary report; subgroup shown in TB/P&L/BS/ledgers.
+- Cost categories & centres; per-line (journal/payment/receipt) and voucher-level (sales/purchase) allocation; Cost Centre report.
+- Bill-wise allocation (billwise.py): 'Against bills' dialog on receipts/payments/journals; explicit allocations then FIFO (old data unchanged); Bill-wise Receivables/Payables with ageing; reminders use it.
+- Maker-checker approvals (approvals.py, /approvals): rules by type and amount; accountant creates AND edits above the limit go to voucher_drafts; admin approve/reject; withdraw.
+- Reversing entries (POST /vouchers/{id}/reverse), cancel of a reversal frees the original.
+- Year-end closing (yearend.py, /year-closing): checklist, closing journal to capital (excluded from P&L), next FY auto-created, lock; re-open.
+- Global search (Ctrl+K), quick-create menu, saved filters + column picker per user (search_prefs.py, ReportPrefs.jsx), report rows click through to ledger statement -> voucher.
+- Small fixes: balance check before TDS prompt; clean report file names; instruction-skipped bank rows show only the reason.
+- Tests: test_round28_p2 (7) + extra (9) pass; full serial regression 58 files, 0 failures; testing iteration_46.
+- Backlog: reversal by accountant via approval / block reversing a reversal; frontend export file names '&'; closing preview shows capital line; reset nested-subgroup parent after add; search box placeholder wrap; reopen keeps manual lock; unique closing voucher no after re-close.

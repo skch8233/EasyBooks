@@ -14,6 +14,7 @@ import { DateInput } from "@/components/DateInput";
 import { LedgerSelect } from "@/components/LedgerSelect";
 import { ReportTable } from "@/components/ReportTable";
 import { VoucherDialog } from "@/components/VoucherDialog";
+import { ColumnPicker, SavedFilters, usePrefs } from "@/components/ReportPrefs";
 
 export default function Reports() {
   const { report = "trial-balance" } = useParams();
@@ -29,6 +30,10 @@ export default function Reports() {
   const [err, setErr] = useState("");
   const [open, setOpen] = useState(null);
   const ledger = sp.get("ledger") || "";
+  const [prefs, savePrefs] = usePrefs(`report:${cfg.id}`);
+  const allCols = (res?.sections || []).flatMap((s) => s.columns).filter((c, i, a) => a.findIndex((x) => x.key === c.key) === i);
+  const visible = (res?.sections || []).map((s) => ({ ...s, columns: s.columns.filter((c, i) => i === 0 || !prefs.hidden_columns.includes(c.key)) }));
+  const applyFilter = (f) => { setP({ ...p, ...f.p }); if (f.ledger) setSp({ ledger: f.ledger }); };
 
   const [projects, setProjects] = useState([]);
   useEffect(() => { api.get("/ledgers").then((r) => setLedgers(r.data)); api.get("/erp/projects").then((r) => setProjects(r.data)).catch(() => {}); }, []);
@@ -66,8 +71,10 @@ export default function Reports() {
           <p className="text-slate-500 mt-1">{settings?.company_name} · {sub}{cfg.project && p.project && !billingOnly ? ` · ${p.project === "none" ? "Not tagged" : projects.find((x) => x.id === p.project)?.code || ""}` : ""}{res?.note ? ` · ${res.note}` : ""}</p>
         </div>
         <div className="no-print flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => exportExcel(title, sub, res?.sections || [])} data-testid="export-excel-button"><FileSpreadsheet className="h-4 w-4 mr-1" /> Excel</Button>
-          <Button variant="outline" onClick={() => exportPdf(title, sub, res?.sections || [], settings?.company_name)} data-testid="export-pdf-button"><FileText className="h-4 w-4 mr-1" /> PDF</Button>
+          <SavedFilters prefs={prefs} save={savePrefs} current={{ p, ledger }} onApply={applyFilter} />
+          {allCols.length > 2 && <ColumnPicker columns={allCols} prefs={prefs} save={savePrefs} />}
+          <Button variant="outline" onClick={() => exportExcel(title, sub, visible)} data-testid="export-excel-button"><FileSpreadsheet className="h-4 w-4 mr-1" /> Excel</Button>
+          <Button variant="outline" onClick={() => exportPdf(title, sub, visible, settings?.company_name)} data-testid="export-pdf-button"><FileText className="h-4 w-4 mr-1" /> PDF</Button>
           <Button variant="outline" onClick={() => window.print()} data-testid="print-report-button"><Printer className="h-4 w-4 mr-1" /> Print</Button>
         </div>
       </div>
@@ -93,7 +100,8 @@ export default function Reports() {
       {err && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
       {res && res.sections.length === 0 && <div className="rounded-xl border bg-white p-10 text-center text-slate-500">{res.note}</div>}
       <div className={res?.side ? "grid gap-6 lg:grid-cols-2" : "space-y-6"}>
-        {res?.sections.map((s, i) => <ReportTable key={i} section={s} onRowClick={setOpen} testid={`report-table-${i}`} />)}
+        {res?.sections.map((s, i) => <ReportTable key={i} section={s} onRowClick={setOpen} hidden={prefs.hidden_columns} testid={`report-table-${i}`}
+          onLedgerClick={cfg.id === "ledger" ? undefined : (lid) => nav(`/reports/ledger?ledger=${lid}`)} />)}
       </div>
       <VoucherDialog id={open} onClose={() => setOpen(null)} onChanged={() => setP({ ...p })} />
     </div>

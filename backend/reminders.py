@@ -40,22 +40,8 @@ async def outstanding_bills(bid: str, as_of: str, ledger_id: Optional[str] = Non
     out = []
     for l in ledgers:
         days = l["credit_days"] if l.get("credit_days") is not None else default_days
-        ob = opening_signed(l)
-        bills, credit = ([{"voucher_id": None, "voucher_no": "Opening Balance", "date": None, "due_date": None, "amount": ob}] if ob > 0 else []), max(-ob, 0)
-        for v, dr, cr in by_ledger[l["id"]]:
-            if dr > cr:
-                bills.append({"voucher_id": v["id"], "voucher_no": v["voucher_no"], "date": v["date"], "due_date": _due(v["date"], days), "amount": round(dr - cr, 2)})
-            else:
-                credit += cr - dr
-        pending = []
-        for b in bills:
-            use = min(credit, b["amount"])
-            credit -= use
-            left = round(b["amount"] - use, 2)
-            if left > 0.005:
-                overdue_days = (date.fromisoformat(as_of) - date.fromisoformat(b["due_date"])).days if b["due_date"] else None
-                pending.append({**b, "pending": left, "days_overdue": overdue_days if overdue_days is None or overdue_days > 0 else 0,
-                                "overdue": b["due_date"] is None or b["due_date"] < as_of})
+        from billwise import party_bills
+        pending = party_bills(l, [v for v, _, _ in by_ledger[l["id"]]], days, as_of)["bills"]
         if not pending:
             continue
         overdue = [b for b in pending if b["overdue"]]

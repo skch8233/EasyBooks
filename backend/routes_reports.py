@@ -11,12 +11,19 @@ from routes_ledgers import opening_signed
 router = APIRouter(prefix="/api/reports")
 
 
+async def subgroup_paths(bid) -> dict:
+    from ledger_groups import paths
+    return await paths(bid)
+
+
 async def _ledgers(bid):
     return {l["id"]: l for l in await db.ledgers.find({"business_id": bid}, NO_ID).to_list(10000)}
 
 
-async def _moves(bid, from_date=None, to_date=None, before=None, project_id=None) -> dict:
+async def _moves(bid, from_date=None, to_date=None, before=None, project_id=None, exclude_closing=False) -> dict:
     match = {"business_id": bid, "status": "active", **({"project_id": None if project_id == "none" else project_id} if project_id else {})}
+    if exclude_closing:
+        match["closing"] = {"$ne": True}
     d = {k: v for k, v in (("$gte", from_date), ("$lte", to_date), ("$lt", before)) if v}
     if d:
         match["date"] = d
@@ -45,13 +52,14 @@ async def closing_signed(bid, to_date: Optional[str], project_id: Optional[str] 
 @router.get("/trial-balance")
 async def trial_balance(to_date: Optional[str] = None, project_id: Optional[str] = None, user=Depends(ANY)):
     ledgers, bal = await closing_signed(user["business_id"], to_date, project_id)
+    sub = await subgroup_paths(user["business_id"])
     rows, tdr, tcr = [], 0.0, 0.0
     for g in GROUPS:
         for l in sorted([l for l in ledgers.values() if l["group"] == g["key"]], key=lambda x: x["name"]):
             b = bal[l["id"]]
             if abs(b) < 0.005:
                 continue
-            rows.append({"ledger_id": l["id"], "ledger": l["name"], "group": g["name"],
+            rows.append({"ledger_id": l["id"], "ledger": l["name"], "group": g["name"] + (f" › {sub[l['subgroup_id']]}" if sub.get(l.get("subgroup_id")) else ""),
                          "debit": b if b > 0 else 0, "credit": -b if b < 0 else 0})
             tdr += max(b, 0)
             tcr += max(-b, 0)
@@ -67,7 +75,8 @@ async def trial_balance(to_date: Optional[str] = None, project_id: Optional[str]
 
 async def _pl(bid, from_date, to_date, project_id=None):
     ledgers = await _ledgers(bid)
-    moves = await _moves(bid, from_date=from_date, to_date=to_date, project_id=project_id)
+    moves = await _moves(bid, from_date=from_date, to_date=to_date, project_id=project_id, exclude_closing=True)
+    sub = await subgroup_paths(bid)
     sec = defaultdict(list)
     for lid, l in ledgers.items():
         g = GROUP_MAP.get(l["group"], {})
@@ -76,7 +85,7 @@ async def _pl(bid, from_date, to_date, project_id=None):
         dr, cr = moves.get(lid, (0, 0))
         amt = round(cr - dr if g["nature"] == "income" else dr - cr, 2)
         if abs(amt) >= 0.005:
-            sec[l["group"]].append({"ledger_id": lid, "ledger": l["name"], "amount": amt})
+            sec[l["group"]].append({"ledger_id": lid, "ledger": l["name"], "amount": amt, "subgroup": sub.get(l.get("subgroup_id"), "")})
     tot = {k: round(sum(r["amount"] for r in v), 2) for k, v in sec.items()}
     t = lambda k: tot.get(k, 0)
     gross = round(t("sales") + t("direct_income") - t("purchase") - t("direct_expense"), 2)
@@ -93,6 +102,7 @@ async def profit_loss(from_date: Optional[str] = None, to_date: Optional[str] = 
 @router.get("/balance-sheet")
 async def balance_sheet(to_date: Optional[str] = None, project_id: Optional[str] = None, user=Depends(ANY)):
     ledgers, bal = await closing_signed(user["business_id"], to_date, project_id)
+    sub = await subgroup_paths(user["business_id"])
     assets, liabs, profit = defaultdict(list), defaultdict(list), 0.0
     for lid, l in ledgers.items():
         n, b = _nature(l), bal[lid]
@@ -102,12 +112,13 @@ async def balance_sheet(to_date: Optional[str] = None, project_id: Optional[str]
         if abs(b) < 0.005:
             continue
         g = GROUP_MAP[l["group"]]["name"]
+        row = {"ledger_id": lid, "ledger": l["name"], "subgroup": sub.get(l.get("subgroup_id"), "")}
         if n == "asset":
-            assets[g].append({"ledger": l["name"], "amount": b})
+            assets[g].append({**row, "amount": b})
         else:
-            liabs[g].append({"ledger": l["name"], "amount": -b})
+            liabs[g].append({**row, "amount": -b})
     diff = round(sum(_open(l, project_id) for l in ledgers.values()), 2)
-    pack = lambda d: [{"group": g, "rows": sorted(r, key=lambda x: x["ledger"]), "total": round(sum(x["amount"] for x in r), 2)} for g, r in d.items()]
+    pack = lambda d: [{"group": g, "rows": sorted(r, key=lambda x: (x["subgroup"], x["ledger"])), "total": round(sum(x["amount"] for x in r), 2)} for g, r in d.items()]
     a, li = pack(assets), pack(liabs)
     ta = round(sum(x["total"] for x in a), 2)
     tl = round(sum(x["total"] for x in li) + profit + diff, 2)

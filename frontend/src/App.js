@@ -43,6 +43,9 @@ import YearEnd from "@/pages/YearEnd";
 import CaClients from "@/pages/CaClients";
 import ClientProfile from "@/pages/ca/ClientProfile";
 import TdsRules from "@/pages/TdsRules";
+import Approvals from "@/pages/Approvals";
+import GroupsCentres from "@/pages/GroupsCentres";
+import YearClosing from "@/pages/YearClosing";
 import Pricing from "@/pages/Pricing";
 import Solutions from "@/pages/Solutions";
 import About, { Features } from "@/pages/About";
@@ -113,6 +116,9 @@ function App() {
             <Route path="reports" element={<Navigate to="/reports/trial-balance" replace />} />
             <Route path="reports/analysis" element={<FinancialAnalysis />} />
             <Route path="tds-rules" element={<TdsRules />} />
+            <Route path="approvals" element={<Approvals />} />
+            <Route path="groups-centres" element={<GroupsCentres />} />
+            <Route path="year-closing" element={<YearClosing />} />
             <Route path="reports/:report" element={<Reports />} />
             <Route path="audit" element={<AuditLog />} />
             <Route path="settings" element={<Settings />} />

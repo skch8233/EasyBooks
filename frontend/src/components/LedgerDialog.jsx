@@ -9,7 +9,7 @@ import { api, errMsg } from "@/lib/api";
 import { STATES } from "@/lib/format";
 import { fillEmpty, useGstinAutofill } from "@/lib/gstin";
 
-const EMPTY = { name: "", group: "sundry_debtors", opening_balance: 0, opening_type: "Dr", gstin: "", state: "", phone: "", email: "", address: "", credit_days: "", dep_method: "none", dep_rate: 0, dep_cost: 0, expense_kind: "", pan: "", tds_section: "", deductee_type: "others" };
+const EMPTY = { name: "", group: "sundry_debtors", opening_balance: 0, opening_type: "Dr", gstin: "", state: "", phone: "", email: "", address: "", credit_days: "", dep_method: "none", dep_rate: 0, dep_cost: 0, expense_kind: "", pan: "", tds_section: "", deductee_type: "others", subgroup_id: "" };
 const NATURE_DEFAULT = { asset: "Dr", expense: "Dr", liability: "Cr", income: "Cr" };
 
 const F = ({ label, children }) => <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
@@ -17,6 +17,8 @@ const F = ({ label, children }) => <div className="space-y-1.5"><Label>{label}</
 export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
   const [f, setF] = useState(EMPTY);
   const [tdsSecs, setTdsSecs] = useState([]);
+  const [subs, setSubs] = useState([]);
+  useEffect(() => { if (open) api.get("/subgroups").then((r) => setSubs(r.data)).catch(() => {}); }, [open]);
   useEffect(() => { if (open) api.get("/tds/config").then((r) => setTdsSecs(r.data.sections)).catch(() => {}); }, [open]);
   const [busy, setBusy] = useState(false);
   useEffect(() => { setF(open && ledger ? { ...EMPTY, ...ledger } : EMPTY); }, [open, ledger]);
@@ -27,7 +29,7 @@ export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...f, opening_balance: Number(f.opening_balance) || 0, credit_days: f.credit_days === "" || f.credit_days == null ? null : Number(f.credit_days), dep_method: f.dep_method || "none", dep_rate: Number(f.dep_rate) || 0, dep_cost: Number(f.dep_cost) || 0, expense_kind: ["indirect_expense", "direct_expense"].includes(f.group) ? f.expense_kind || "" : "" };
+      const body = { ...f, subgroup_id: f.subgroup_id || null, opening_balance: Number(f.opening_balance) || 0, credit_days: f.credit_days === "" || f.credit_days == null ? null : Number(f.credit_days), dep_method: f.dep_method || "none", dep_rate: Number(f.dep_rate) || 0, dep_cost: Number(f.dep_cost) || 0, expense_kind: ["indirect_expense", "direct_expense"].includes(f.group) ? f.expense_kind || "" : "" };
       ledger ? await api.put(`/ledgers/${ledger.id}`, body) : await api.post("/ledgers", body);
       toast.success(`Ledger "${f.name}" saved`);
       onSaved();
@@ -41,11 +43,13 @@ export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
         <div className="grid gap-4 sm:grid-cols-2">
           <F label="Ledger name"><Input className="h-11" value={f.name} onChange={set("name")} data-testid="ledger-name-input" autoFocus /></F>
           <F label="Group (Under)">
-            <Select value={f.group} onValueChange={(g) => setF({ ...f, group: g, opening_type: ledger ? f.opening_type : NATURE_DEFAULT[groups.find((x) => x.key === g)?.nature] || "Dr" })} disabled={!!ledger?.system_key}>
+            <Select value={f.group} onValueChange={(g) => setF({ ...f, group: g, subgroup_id: "", opening_type: ledger ? f.opening_type : NATURE_DEFAULT[groups.find((x) => x.key === g)?.nature] || "Dr" })} disabled={!!ledger?.system_key}>
               <SelectTrigger className="h-11" data-testid="ledger-group-select"><SelectValue /></SelectTrigger>
               <SelectContent>{groups.map((g) => <SelectItem key={g.key} value={g.key} data-testid={`ledger-group-option-${g.key}`}>{g.name}</SelectItem>)}</SelectContent>
             </Select>
           </F>
+          {subs.some((s) => s.parent_group === f.group) && <F label="Subgroup (optional)"><select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.subgroup_id || ""} onChange={set("subgroup_id")} data-testid="ledger-subgroup-select">
+            <option value="">— Directly under the group —</option>{subs.filter((s) => s.parent_group === f.group).map((s) => <option key={s.id} value={s.id}>{s.path}</option>)}</select></F>}
           <F label="Opening balance (₹)"><Input className="h-11 num text-right" type="number" min="0" step="0.01" value={f.opening_balance} onChange={set("opening_balance")} data-testid="ledger-opening-input" /></F>
           <F label="Dr / Cr">
             <Select value={f.opening_type} onValueChange={set("opening_type")}>

@@ -31,14 +31,14 @@ const blank = (type, date, ledgers) => ({
 function buildPayload(type, f) {
   const base = { voucher_type: type, date: f.date, narration: f.narration, reference_no: f.reference_no, project_id: f.project_id || null, invoice_format: f.invoice_format || "goods", gst_meta: f.gst_meta || {} };
   if (ITEM_TYPES.includes(type)) {
-    return { ...base, party_ledger_id: f.party, account_ledger_id: f.account, gst_type: f.gstType,
+    return { ...base, cost_centre_id: f.cost_centre_id || null, party_ledger_id: f.party, account_ledger_id: f.account, gst_type: f.gstType,
       items: f.items.map((i) => ({ ...i, qty: Number(i.qty) || 0, rate: Number(i.rate) || 0, gst_rate: Number(i.gst_rate) || 0 })) };
   }
   if (SIMPLE[type] && !f.advanced) {
     const a = Number(f.simple.amount) || 0, side = SIMPLE[type].aSide, other = side === "debit" ? "credit" : "debit";
-    return { ...base, entries: [{ ledger_id: f.simple.a, [side]: a }, { ledger_id: f.simple.b, [other]: a }] };
+    return { ...base, entries: [{ ledger_id: f.simple.a, [side]: a }, { ledger_id: f.simple.b, [other]: a, cost_centre_id: f.simple.cost_centre_id || null, bill_refs: f.simple.bill_refs || [] }] };
   }
-  return { ...base, entries: f.lines.filter((l) => l.ledger_id).map((l) => ({ ledger_id: l.ledger_id, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0 })) };
+  return { ...base, entries: f.lines.filter((l) => l.ledger_id).map((l) => ({ ledger_id: l.ledger_id, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, cost_centre_id: l.cost_centre_id || null, bill_refs: l.bill_refs || [] })) };
 }
 
 export default function VoucherEntry() {
@@ -55,6 +55,8 @@ export default function VoucherEntry() {
   const [last, setLast] = useState(null);
   const [stock, setStock] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [centres, setCentres] = useState([]);
+  useEffect(() => { api.get("/cost-centres").then((r) => setCentres(r.data.centres)).catch(() => {}); }, []);
   useEffect(() => { api.get("/erp/projects").then((r) => setProjects(r.data)).catch(() => setProjects([])); }, []);
   const loadStock = () => api.get("/stock-items").then((r) => setStock(r.data.items)).catch(() => {});
   useEffect(() => { loadStock(); }, []);
@@ -80,6 +82,10 @@ export default function VoucherEntry() {
     setBusy(true);
     try {
       const payload = override || buildPayload(type, f);
+      if (!ITEM_TYPES.includes(type) && !override) {
+        const dr = payload.entries.reduce((s, e) => s + (Number(e.debit) || 0), 0), cr = payload.entries.reduce((s, e) => s + (Number(e.credit) || 0), 0);
+        if (Math.abs(dr - cr) > 0.004) { toast.error(`Voucher is not balanced: Debit ${dr.toFixed(2)} vs Credit ${cr.toFixed(2)}`); return; }
+      }
       if (type === "payment" && !override) {
         const gross = stripTds(payload, ledgers);
         const { data: chk } = await api.post("/tds/check", { date: gross.date, entries: gross.entries, voucher_id: id || null });
@@ -88,6 +94,12 @@ export default function VoucherEntry() {
       }
       setTdsAsk(null); setTdsDrop(null);
       const { data } = id ? await api.put(`/vouchers/${id}`, payload) : await api.post("/vouchers", payload);
+      if (data.pending_approval) {
+        toast.success(data.message);
+        if (id) { nav("/vouchers"); return; }
+        setF({ ...blank(type, f.date, ledgers), project_id: f.project_id, invoice_format: f.invoice_format });
+        return;
+      }
       toast.success(`${VT[type].label} ${data.voucher_no} saved${payload.tds?.action === "deduct" ? ` with TDS ₹${payload.tds.tds}` : ""}`);
       const fresh = await api.get("/ledgers");
       setLedgers(fresh.data);
@@ -139,9 +151,12 @@ export default function VoucherEntry() {
           <div className="space-y-2"><Label>{isItem ? "Invoice / Ref No." : "Reference No."}</Label><Input className="h-11" value={f.reference_no} onChange={(e) => setF({ ...f, reference_no: e.target.value })} data-testid="voucher-reference-input" /></div>
         </div>
         <div className="grid gap-5 sm:grid-cols-3">
-          <div className="space-y-2"><Label>Project / cost centre (optional)</Label>
+          <div className="space-y-2"><Label>Project (optional)</Label>
             <select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.project_id || ""} onChange={(e) => setF({ ...f, project_id: e.target.value })} data-testid="voucher-project-select">
               <option value="">Not tagged (general / head office)</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</select></div>
+          {isItem && centres.length > 0 && <div className="space-y-2"><Label>Cost centre (optional)</Label>
+            <select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.cost_centre_id || ""} onChange={(e) => setF({ ...f, cost_centre_id: e.target.value })} data-testid="voucher-cost-centre-select">
+              <option value="">None</option>{centres.map((c) => <option key={c.id} value={c.id}>{c.category} › {c.name}</option>)}</select></div>}
           {type === "sales" && <div className="space-y-2 sm:col-span-2"><Label>Invoice print format</Label><FormatPicker value={f.invoice_format} onChange={(invoice_format) => setF({ ...f, invoice_format })} testid="voucher-invoice-format" /></div>}
         </div>
         {["sales", "credit_note", "debit_note"].includes(type) && isItem && <div className="grid"><GstMetaFields value={f.gst_meta} onChange={(gst_meta) => setF({ ...f, gst_meta })} prefix="voucher-meta" /></div>}
@@ -151,8 +166,8 @@ export default function VoucherEntry() {
           </label>
         )}
         {isItem ? <ItemsForm key={last?.voucher_no || "new"} type={type} ledgers={ledgers} value={f} onChange={setF} stock={stock} onStockChanged={loadStock} onLedgerAdded={(l) => setLedgers((x) => [...x, l])} />
-          : SIMPLE[type] && !f.advanced ? <SimpleForm type={type} ledgers={ledgers} value={f.simple} onChange={(simple) => setF({ ...f, simple })} />
-          : <JournalGrid ledgers={ledgers} lines={f.lines} setLines={(lines) => setF({ ...f, lines })} />}
+          : SIMPLE[type] && !f.advanced ? <SimpleForm type={type} ledgers={ledgers} value={f.simple} onChange={(simple) => setF({ ...f, simple })} centres={centres} voucherId={id} />
+          : <JournalGrid ledgers={ledgers} lines={f.lines} setLines={(lines) => setF({ ...f, lines })} centres={centres} voucherId={id} />}
         <div className="space-y-2"><Label>Narration</Label><Textarea rows={2} value={f.narration} onChange={(e) => setF({ ...f, narration: e.target.value })} placeholder="Being..." data-testid="voucher-narration-input" /></div>
         <div className="flex flex-wrap justify-end gap-3">
           {id && <Button variant="outline" className="h-12 px-6" onClick={() => nav("/vouchers")} data-testid="voucher-cancel-edit-button">Back</Button>}

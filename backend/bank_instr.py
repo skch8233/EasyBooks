@@ -96,7 +96,7 @@ def apply(t: dict, rules: list, ledgers: list, find):
         if r["action"] == "ignore":
             t["status"], t["reject_reason"] = "rejected", f"Skipped by your instruction: {r['line']}"
             t["history"] = [{"at": now_iso(), "by": "Instruction box", "action": "reject", "reason": t["reject_reason"]}]
-            t["suggestion"].update(reason=t["reject_reason"], instruction=True)
+            t["suggestion"].update(reason=t["reject_reason"], instruction=True, ledger_id=None, new_ledger=None, match=None)
             return r
         led = find(ledgers, r["ledger"], [r["group"]] if r["group"] else None)[0]
         grp = r["group"] or ("indirect_income" if inflow else "indirect_expense")

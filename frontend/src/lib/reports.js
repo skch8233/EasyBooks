@@ -35,7 +35,18 @@ const outstanding = (kind) => async (p) => {
     rows: data.rows, footer: { ledger: "Total", amount: data.total } }] };
 };
 
-const plRows = (d, keys, names) => keys.flatMap((k, i) => (d.sections[k]?.length ? [{ particulars: names[i], amount: d.totals[k], _bold: true }, ...d.sections[k].map((r) => ({ particulars: `    ${r.ledger}`, amount: r.amount }))] : []));
+const billwise = (kind) => async (p) => {
+  const { data } = await api.get("/reports/bill-outstanding", { params: { kind, to_date: p.to } });
+  const rows = data.parties.flatMap((x) => [{ party: x.party, pending: x.pending, advance: x.advance || "", _bold: true, ledger_id: x.ledger_id },
+    ...x.bills.map((b) => ({ party: `    ${b.voucher_no}${b.ref_no !== b.voucher_no ? ` (${b.ref_no})` : ""}`, date: b.date ? dmy(b.date) : "", due: b.due_date ? dmy(b.due_date) : "",
+      age: b.age_days ?? "", bucket: b.bucket, amount: b.amount, pending: b.pending, overdue: b.days_overdue ? `${b.days_overdue} days` : "", voucher_id: b.voucher_id }))]);
+  const B = data.buckets;
+  return { note: `Ageing: 0-30 ₹${B["0-30"].toLocaleString("en-IN")} · 31-60 ₹${B["31-60"].toLocaleString("en-IN")} · 61-90 ₹${B["61-90"].toLocaleString("en-IN")} · 90+ ₹${B["90+"].toLocaleString("en-IN")}`,
+    sections: [{ columns: [C("party", kind === "receivable" ? "Customer / Bill" : "Supplier / Bill"), C("date", "Date"), C("due", "Due"), C("bucket", "Age"), C("overdue", "Overdue"), N("amount", "Bill amount"), N("pending", "Pending"), N("advance", "Advance")],
+      rows, footer: { party: "Total", pending: data.total, advance: data.advances } }] };
+};
+
+const plRows = (d, keys, names) => keys.flatMap((k, i) => (d.sections[k]?.length ? [{ particulars: names[i], amount: d.totals[k], _bold: true }, ...d.sections[k].map((r) => ({ particulars: `    ${r.ledger}${r.subgroup ? `  (${r.subgroup})` : ""}`, amount: r.amount, ledger_id: r.ledger_id }))] : []));
 
 const gstCols = [N("taxable", "Taxable"), N("igst", "IGST"), N("cgst", "CGST"), N("sgst", "SGST")];
 
@@ -104,13 +115,28 @@ export const REPORTS = [
   { id: "balance-sheet", label: "Balance Sheet", filter: "asof", project: true, load: async (p) => {
     const { data: d } = await api.get("/reports/balance-sheet", { params: { to_date: p.to, ...PJ(p) } });
     const cols = [C("particulars", "Particulars"), N("amount", "Amount")];
-    const flat = (gs) => gs.flatMap((g) => [{ particulars: g.group, amount: g.total, _bold: true }, ...g.rows.map((r) => ({ particulars: `    ${r.ledger}`, amount: r.amount }))]);
+    const flat = (gs) => gs.flatMap((g) => [{ particulars: g.group, amount: g.total, _bold: true }, ...g.rows.map((r) => ({ particulars: `    ${r.ledger}${r.subgroup ? `  (${r.subgroup})` : ""}`, amount: r.amount, ledger_id: r.ledger_id }))]);
     const liab = [...flat(d.liabilities), { particulars: "Profit & Loss A/c", amount: d.profit_loss, _bold: true }];
     if (d.opening_difference) liab.push({ particulars: "Difference in Opening Balances", amount: d.opening_difference, _bold: true });
     return { side: true, balanced: d.balanced, sections: [
       { title: "Liabilities & Capital", columns: cols, rows: liab, footer: { particulars: "Total", amount: d.total_liabilities } },
       { title: "Assets", columns: cols, rows: flat(d.assets), footer: { particulars: "Total", amount: d.total_assets } },
     ] };
+  } },
+  { id: "group-summary", label: "Group Summary", filter: "asof", load: async (p) => {
+    const { data } = await api.get("/reports/group-summary", { params: { to_date: p.to } });
+    return { sections: [{ columns: [C("name", "Group / Ledger"), N("debit", "Debit"), N("credit", "Credit")],
+      rows: data.rows.map((r) => ({ ...r, name: `${"    ".repeat(r.level)}${r.name}`, debit: r.debit || "", credit: r.credit || "", _bold: !r.ledger_id })) }] };
+  } },
+  { id: "bills-receivable", label: "Bill-wise Receivables", filter: "asof", load: billwise("receivable") },
+  { id: "bills-payable", label: "Bill-wise Payables", filter: "asof", load: billwise("payable") },
+  { id: "cost-centres", label: "Cost Centres", filter: "range", load: async (p) => {
+    const { data } = await api.get("/reports/cost-centres", { params: { from_date: p.from, to_date: p.to } });
+    const rows = data.rows.flatMap((r) => [{ name: r.cost_centre, income: r.income, expense: r.expense, net: r.net, _bold: true },
+      ...r.ledgers.map((l) => ({ name: `    ${l.ledger}`, income: l.nature === "income" ? l.amount : "", expense: l.nature === "expense" ? l.amount : "", net: "", ledger_id: l.ledger_id }))]);
+    const t = (k) => data.rows.reduce((s, r) => s + r[k], 0);
+    return { note: data.rows.length ? "" : "No income or expense in this period", sections: data.rows.length ? [{ columns: [C("name", "Cost centre / Ledger"), N("income", "Income"), N("expense", "Expense"), N("net", "Net")], rows,
+      footer: { name: "Total", income: t("income"), expense: t("expense"), net: t("net") } }] : [] };
   } },
   { id: "receivables", label: "Receivables", filter: "asof", load: outstanding("receivables") },
   { id: "payables", label: "Payables", filter: "asof", load: outstanding("payables") },

@@ -47,6 +47,11 @@ import ai_acct
 import tds
 import msg_accounts
 import client_reports
+import ledger_groups
+import billwise
+import approvals
+import yearend
+import search_prefs
 import asyncio
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -56,7 +61,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router):
     app.include_router(r)
 
 
@@ -171,6 +176,8 @@ async def startup():
             await db.report_links.drop_index("expires_at_1")
         await db.report_history.create_index([("business_id", ASCENDING), ("at", DESCENDING)])
         await db.report_schedules.create_index([("active", ASCENDING), ("next_run", ASCENDING)])
+        await db.user_prefs.create_index([("user_id", ASCENDING), ("business_id", ASCENDING), ("key", ASCENDING)], unique=True)
+        await db.voucher_drafts.create_index([("business_id", ASCENDING), ("status", ASCENDING)])
         await db.msg_accounts.create_index([("business_id", ASCENDING), ("kind", ASCENDING)], unique=True)
     except Exception as exc:
         logger.error("index creation: %s", exc)

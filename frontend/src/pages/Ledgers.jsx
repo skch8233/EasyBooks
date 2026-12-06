@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { navFor } from "@/lib/industry";
 import { toast } from "sonner";
 import { Plus, Search, Pencil, FileBarChart, Trash2, Ban, ListPlus } from "lucide-react";
@@ -31,6 +31,8 @@ export default function Ledgers() {
   const [tab, setTab] = useState("all");
   const [q, setQ] = useState("");
   const [dlg, setDlg] = useState({ open: false, ledger: null });
+  const [sp, setSp] = useSearchParams();
+  useEffect(() => { if (sp.get("new")) { setDlg({ open: true, ledger: null }); setSp({}, { replace: true }); } }, [sp, setSp]);
 
   const load = useCallback(() => api.get("/ledgers").then((r) => setLedgers(r.data)), []);
   useEffect(() => { load(); api.get("/groups").then((r) => setGroups(r.data)); }, [load]);
@@ -65,7 +67,7 @@ export default function Ledgers() {
             {rows.map((l) => (
               <tr key={l.id} data-testid={`ledger-row-${l.name.toLowerCase().replace(/\s+/g, "-")}`}>
                 <td className="font-medium">{l.name}{l.system_key && <span className="ml-2 text-[10px] uppercase text-slate-400">system</span>}{l.blocked && <span className="ml-2 rounded bg-red-100 px-1.5 text-[10px] font-bold text-red-700" title={l.block_reason} data-testid="ledger-blocked-badge">BLOCKED</span>}</td>
-                <td className="text-slate-600">{l.group_name}</td>
+                <td className="text-slate-600">{l.group_name}{l.subgroup && <div className="text-xs text-slate-400" data-testid={`ledger-subgroup-${l.id}`}>› {l.subgroup}</div>}</td>
                 <td className="font-mono text-xs">{l.gstin || "-"}</td>
                 <td className="text-right num">{l.opening_balance ? `${amt(l.opening_balance)} ${l.opening_type}` : "-"}</td>
                 <td className={`text-right num font-semibold ${l.balance_type === "Dr" ? "text-slate-900" : "text-indigo-700"}`} data-testid="ledger-balance">{amt(l.balance)} {l.balance_type}</td>

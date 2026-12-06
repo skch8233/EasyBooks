@@ -15,7 +15,8 @@ from db import db, NO_ID, new_id, now_iso, audit, clean
 router = APIRouter(prefix="/api")
 BACKUP_COLLECTIONS = ["settings", "financial_years", "ledgers", "vouchers", "audit_logs", "stock_items", "reminders",
                       "erp_settings", "erp_parties", "erp_projects", "erp_documents", "erp_quotations", "erp_invoices", "erp_notes", "erp_used_numbers",
-                      "eway_bills", "erp_prs", "erp_rfqs", "erp_vendor_quotes", "erp_pos", "erp_grns", "erp_bills", "erp_expenses"]
+                      "eway_bills", "erp_prs", "erp_rfqs", "erp_vendor_quotes", "erp_pos", "erp_grns", "erp_bills", "erp_expenses",
+                      "ledger_subgroups", "cost_categories", "cost_centres", "voucher_drafts"]
 GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 UPI_RE = re.compile(r"^[\w.\-]{2,256}@[a-zA-Z][a-zA-Z0-9.\-]{1,64}$")
 

@@ -39,10 +39,19 @@ def D(x) -> Decimal:
     return Decimal(str(x or 0)).quantize(CENT, ROUND_HALF_UP)
 
 
+class BillRef(BaseModel):
+    type: Literal["against", "new", "advance", "on_account"] = "against"
+    ref_id: Optional[str] = None
+    ref_no: str = Field("", max_length=60)
+    amount: float = Field(gt=0)
+
+
 class Entry(BaseModel):
     ledger_id: str
     debit: float = 0
     credit: float = 0
+    cost_centre_id: Optional[str] = None
+    bill_refs: List[BillRef] = []
 
 
 class Item(BaseModel):
@@ -69,6 +78,7 @@ class VoucherIn(BaseModel):
     invoice_format: Literal["goods", "service"] = "goods"
     gst_meta: dict = {}
     tds: Optional[dict] = None
+    cost_centre_id: Optional[str] = None
 
 
 def bad(msg: str):

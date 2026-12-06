@@ -1,5 +1,6 @@
 """Round 27B feature 4: CA client financial reports (day / week / month / custom), PDF/Excel, own email/WhatsApp sending, schedules, history."""
 import asyncio
+import re
 import io
 import logging
 import secrets
@@ -174,7 +175,8 @@ def to_xlsx(rep: dict) -> bytes:
 
 def file_name(rep: dict, fmt: str) -> str:
     base = f"{rep['company'] or 'Report'}_{KINDS[rep['kind']]}_{rep['from_date'] if rep['kind'] in ('pl', 'ledger') else ''}{'_' if rep['kind'] in ('pl', 'ledger') else ''}{rep['to_date']}"
-    return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in base).strip("_")[:90] + "." + fmt
+    base = re.sub(r"\s*&\s*", " and ", base)
+    return re.sub(r"_+", "_", "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in base)).strip("_")[:90] + "." + fmt
 
 
 def render(rep: dict, fmt: str) -> bytes:

@@ -29,6 +29,7 @@ class LedgerIn(BaseModel):
     pan: str = ""
     tds_section: str = ""
     deductee_type: Literal["individual", "huf", "company", "firm", "others"] = "others"
+    subgroup_id: Optional[str] = None
 
 
 @router.get("/groups")
@@ -59,7 +60,10 @@ async def list_ledgers(group: Optional[str] = None, include_inactive: bool = Fal
         q["group"] = {"$in": group.split(",")}
     ledgers = await db.ledgers.find(q, NO_ID).sort("name", 1).to_list(5000)
     moves = await ledger_balances(user["business_id"])
+    from ledger_groups import paths
+    sub = await paths(user["business_id"])
     for led in ledgers:
+        led["subgroup"] = sub.get(led.get("subgroup_id"), "")
         bal = round(opening_signed(led) + moves.get(led["id"], 0), 2)
         led["balance"] = abs(bal)
         led["balance_type"] = "Dr" if bal >= 0 else "Cr"
@@ -78,6 +82,8 @@ async def _check(body: LedgerIn, bid: str, exclude_id: Optional[str] = None):
         q["id"] = {"$ne": exclude_id}
     if await db.ledgers.find_one(q):
         raise HTTPException(400, "A ledger with this name already exists")
+    from ledger_groups import check_subgroup
+    body.subgroup_id = await check_subgroup(bid, body.subgroup_id or None, body.group)
 
 
 @router.post("/ledgers")
@@ -98,6 +104,8 @@ async def update_ledger(lid: str, body: LedgerIn, user=Depends(WRITE)):
     before = await db.ledgers.find_one({"id": lid, "business_id": bid}, NO_ID)
     if not before:
         raise HTTPException(404, "Ledger not found")
+    if "subgroup_id" not in body.model_fields_set and body.group == before["group"]:
+        body.subgroup_id = before.get("subgroup_id")
     await _check(body, bid, lid)
     if before.get("system_key") and body.group != before["group"]:
         raise HTTPException(400, "Group of a system ledger cannot be changed")

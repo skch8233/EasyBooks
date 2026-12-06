@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
+import { GlobalSearch } from "@/components/GlobalSearch";
+import { QuickCreate } from "@/components/QuickCreate";
 import { Link } from "react-router-dom";
 import { useApp } from "@/context/AppContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -29,6 +31,9 @@ const NAV = [
   { to: "/eway-bill", label: "E-way Bill", icon: Package, id: "eway" },
   { to: "/tds-rules", label: "TDS Rules & Warnings", icon: Receipt, id: "tds-rules" },
   { to: "/reports/gstr-3b", label: "GST Returns", icon: Landmark, id: "gst", match: (p) => p.startsWith("/reports/gstr") },
+  { to: "/approvals", label: "Approvals", icon: ShieldCheck, id: "approvals" },
+  { to: "/groups-centres", label: "Groups & Cost Centres", icon: BookUser, id: "groups-centres" },
+  { to: "/year-closing", label: "Year-end Closing", icon: BarChart3, id: "year-closing" },
   { to: "/audit", label: "Audit Trail", icon: ShieldCheck, id: "audit", staff: true },
   { to: "/settings", label: "Settings", icon: Settings, id: "settings" },
   { to: "/subscription", label: "Subscription", icon: CreditCard, id: "subscription", admin: true, online: true },
@@ -58,9 +63,9 @@ const MFG_NAV = [
 const GROUPS = [
   { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers"] },
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
-  { id: "masters", label: "Masters & projects", ids: ["ledgers", "stock", "reminders", "erp"] },
-  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "gst", "tds-rules", "eway"] },
-  { id: "admin", label: "Business & settings", ids: ["ca", "audit", "settings", "subscription", "licence", "platform"] },
+  { id: "masters", label: "Masters & projects", ids: ["ledgers", "groups-centres", "stock", "reminders", "erp"] },
+  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "tds-rules", "eway"] },
+  { id: "admin", label: "Business & settings", ids: ["ca", "approvals", "audit", "settings", "subscription", "licence", "platform"] },
 ];
 const isOn = (n, pathname) => (n.match ? n.match(pathname) : n.to === "/" ? pathname === "/" : pathname.startsWith(n.to));
 
@@ -141,6 +146,8 @@ const TopBar = ({ onMenu }) => {
         <CompanyYear />
       </div>
       <div className="ml-auto flex items-center gap-3">
+        {!OFFLINE && <GlobalSearch />}
+        {!OFFLINE && <QuickCreate />}
         <BusinessSwitcher />
         <div className="text-right hidden sm:block">
           <div className="text-sm font-semibold" data-testid="topbar-user-name">{user?.name}</div>

@@ -1,0 +1,117 @@
+"""Round 28 Phase 2: maker-checker approval for accounting vouchers. Pending vouchers live in voucher_drafts and never touch the books
+until an admin approves them; approval re-validates and posts through the normal voucher path."""
+from typing import List, Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from accounting import VoucherIn, VOUCHER_TYPES
+from auth import ADMIN, ANY, WRITE
+from db import NO_ID, audit, clean, db, new_id, now_iso
+
+router = APIRouter(prefix="/api")
+
+
+class ApprovalSettings(BaseModel):
+    enabled: bool = False
+    types: List[Literal[tuple(VOUCHER_TYPES)]] = Field(default_factory=lambda: list(VOUCHER_TYPES))
+    min_amount: float = Field(0, ge=0)
+
+
+async def _settings(bid) -> dict:
+    s = await db.settings.find_one({"business_id": bid}, {"_id": 0, "voucher_approval": 1}) or {}
+    return {**ApprovalSettings().model_dump(), **(s.get("voucher_approval") or {})}
+
+
+async def needs_approval(user: dict, vtype: str, amount: float) -> bool:
+    if user["role"] == "admin":
+        return False
+    s = await _settings(user["business_id"])
+    return s["enabled"] and vtype in s["types"] and amount >= s["min_amount"]
+
+
+async def submit(user: dict, v: VoucherIn, data: dict, edit_of: Optional[dict] = None) -> dict:
+    d = {"id": new_id(), **({"edit_of": edit_of["id"], "edit_of_no": edit_of["voucher_no"]} if edit_of else {}), "business_id": user["business_id"], "status": "pending", "payload": v.model_dump(), "voucher_type": v.voucher_type,
+         "date": v.date, "amount": data["amount"], "party_name": data["party_name"], "narration": data["narration"], "entries": data["entries"],
+         "submitted_by": user["name"], "submitted_by_id": user["id"], "submitted_at": now_iso()}
+    await db.voucher_drafts.insert_one({**d})
+    await audit("voucher_draft", d["id"], "submit", user, note=f"{v.voucher_type} {data['amount']:,.2f} sent for approval")
+    what = f"this change to {edit_of['voucher_no']}" if edit_of else f"this {v.voucher_type}"
+    return {"pending_approval": True, "draft": clean(d), "message": f"Sent for approval - an admin must approve {what} before it is posted"}
+
+
+@router.get("/approval-settings")
+async def get_settings(user=Depends(ANY)):
+    return await _settings(user["business_id"])
+
+
+@router.put("/approval-settings")
+async def put_settings(body: ApprovalSettings, user=Depends(ADMIN)):
+    old = await _settings(user["business_id"])
+    await db.settings.update_one({"business_id": user["business_id"]}, {"$set": {"voucher_approval": body.model_dump()}}, upsert=True)
+    await audit("settings", user["business_id"], "voucher_approval", user, before=old, after=body.model_dump())
+    return body.model_dump()
+
+
+@router.get("/approvals")
+async def list_drafts(status: Optional[str] = "pending", user=Depends(ANY)):
+    q = {"business_id": user["business_id"], **({"status": status} if status else {})}
+    if user["role"] != "admin":
+        q["submitted_by_id"] = user["id"]
+    return clean(await db.voucher_drafts.find(q, {**NO_ID, "payload": 0}).sort("submitted_at", -1).to_list(500))
+
+
+async def _draft(did, user):
+    d = await db.voucher_drafts.find_one({"id": did, "business_id": user["business_id"]}, NO_ID)
+    if not d:
+        raise HTTPException(404, "Approval request not found")
+    if d["status"] != "pending":
+        raise HTTPException(400, f"This request is already {d['status']}")
+    return d
+
+
+class DecideIn(BaseModel):
+    reason: str = Field("", max_length=300)
+
+
+@router.post("/approvals/{did}/approve")
+async def approve(did: str, user=Depends(ADMIN)):
+    d = await _draft(did, user)
+    claim = await db.voucher_drafts.update_one({"id": did, "status": "pending"}, {"$set": {"status": "approving"}})
+    if not claim.modified_count:
+        raise HTTPException(400, "This request is being processed")
+    from routes_vouchers import create, update_voucher
+    try:
+        if d.get("edit_of"):
+            doc = await update_voucher(d["edit_of"], VoucherIn(**d["payload"]), user=user)
+            await db.vouchers.update_one({"id": d["edit_of"]}, {"$set": {"maker": d["submitted_by"], "approved_by": user["name"], "approved_at": now_iso()}})
+        else:
+            doc = await create(VoucherIn(**d["payload"]), user, approved=True, extra={"maker": d["submitted_by"], "approved_by": user["name"], "approved_at": now_iso(),
+                                                                                   "draft_id": did})
+    except Exception:
+        await db.voucher_drafts.update_one({"id": did}, {"$set": {"status": "pending"}})
+        raise
+    await db.voucher_drafts.update_one({"id": did}, {"$set": {"status": "approved", "decided_by": user["name"], "decided_at": now_iso(),
+                                                              "voucher_id": doc["id"], "voucher_no": doc["voucher_no"]}})
+    await audit("voucher_draft", did, "approve", user, note=f"Posted as {doc['voucher_no']}")
+    return doc
+
+
+@router.post("/approvals/{did}/reject")
+async def reject(did: str, body: DecideIn, user=Depends(ADMIN)):
+    await _draft(did, user)
+    if len(body.reason.strip()) < 3:
+        raise HTTPException(400, "Give a reason for rejecting")
+    await db.voucher_drafts.update_one({"id": did}, {"$set": {"status": "rejected", "decided_by": user["name"], "decided_at": now_iso(), "reason": body.reason.strip()}})
+    await audit("voucher_draft", did, "reject", user, note=body.reason)
+    return {"ok": True}
+
+
+@router.post("/approvals/{did}/withdraw")
+async def withdraw(did: str, user=Depends(WRITE)):
+    d = await _draft(did, user)
+    if d["submitted_by_id"] != user["id"] and user["role"] != "admin":
+        raise HTTPException(403, "Only the person who submitted it can withdraw it")
+    await db.voucher_drafts.update_one({"id": did}, {"$set": {"status": "withdrawn", "decided_at": now_iso()}})
+    await audit("voucher_draft", did, "withdraw", user)
+    return {"ok": True}

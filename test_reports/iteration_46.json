@@ -1,0 +1,47 @@
+{
+  "summary": "Round 28 Phase 2 (online) tested on backend and frontend using new TEST_ businesses (admin + accountant). Backend: test_round28_p2.py 7/7 passed. New test_round28_p2_extra.py: 7 of 9 passed, with 2 real bugs: (1) an accountant can get around maker-checker by editing a posted voucher, (2) cancelling a reversing journal leaves the original locked as 'reversed'. Frontend: one blocking bug, fixed by me: Approvals, Groups & Cost Centres and Year-end Closing were missing from the sidebar. After the fix every requested flow worked end-to-end in the UI: subgroups (nested, delete refused while ledgers use them), cost categories and centres, ledger subgroup select and the '› subgroup' label, receipt bill allocation shown in Bill-wise Receivables, payment cost centre, journal line-N-cost-centre / line-N-bills with 'Oldest first', sales cost centre select, approvals (rules, 'Sent for approval', not in the vouchers list, withdraw, approve -> posted with the approved badge), reverse (reversed / reverses badges, no reverse on sales), year-end close / reopen (checklist, FY 2027-28 auto-created, P&L unchanged, Balance Sheet balanced with profit in capital, closing voucher shows the closing badge with no edit/cancel/reverse), new report tabs, click-through from report row to ledger statement to voucher, column picker (kept after reload, Excel uses visible columns), saved filters save/apply/delete, global search (Ctrl+K, ledger / voucher number / amount / page), quick-create menu, unbalanced multi-line payment showing the 'not balanced' toast without the TDS dialog, TDS dialog regression, ledger edit regression. Light theme unchanged.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/vouchers/{id}", "issue": "Maker-checker bypass: update_voucher never calls approvals.needs_approval. An accountant posted a payment of 100 (below the 500 limit) and then edited it to 50,000; it saved directly (200) with no approval. Reproduced in test_round28_p2_extra.py::test_edit_cannot_bypass_approval.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/vouchers/{id}/cancel + /reverse", "issue": "If the reversing journal is cancelled, the original keeps reversed_by / reversed_by_no, so reversing it again returns 400 'Already reversed by JRN/..'. The dialog keeps showing a 'Reversed by' badge that points to a cancelled voucher. Fix: when a voucher with 'reverses' is cancelled, unset reversed_by / reversed_by_no on the original. Covered by test_reverse_edges."},
+      {"endpoint": "POST /api/vouchers/{id}/reverse", "issue": "Accountants (WRITE role) can reverse any voucher, including approved ones, and the reversing journal posts with no approval check even when approval rules cover journals. A reversing journal can also be reversed again (reverse button shows on the reversal)."},
+      {"endpoint": "POST /api/approvals/{id}/approve", "issue": "Only HTTPException puts the draft back to 'pending'. Any other exception inside create() leaves the draft stuck in status 'approving' for good."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Layout sidebar (GROUPS)", "issue": "FIXED by testing agent: the nav ids 'approvals', 'groups-centres' and 'year-closing' were in NAV but in no GROUPS[].ids list, so the three new pages never appeared in the sidebar. Added groups-centres to Masters, year-closing to Reports & year end, and approvals to Business & settings.", "selector": "[data-testid=sidebar-nav-groups-centres]", "priority": "HIGH"},
+      {"component": "Reports export (lib/export.js)", "issue": "The front-end PDF/Excel export of the P&L still downloads as 'Profit_&_Loss.pdf'. Only the CA backend file was renamed to Profit_and_Loss. Apply the same '&' -> 'and' clean-up in export.js (title.replace).", "selector": "[data-testid=export-pdf-button]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Groups & Cost Centres", "issues": ["After adding a nested subgroup, 'Inside subgroup (optional)' keeps the previous parent selected (not reset)", "The 'Subgroup name' label sits a few px lower than the 'Primary group' / 'Inside subgroup' labels"]},
+      {"screen": "Year-end Closing", "issues": ["The closing-entry preview table lists only the income/expense lines; the balancing capital ledger line (e.g. Owner Capital Cr 5,000) is not shown, so the preview looks one-sided"]},
+      {"screen": "Header", "issues": ["The global search placeholder 'Search ledgers, vouchers...' wraps onto 2 lines in the narrow header box at 1920px"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round28_p2.py", "/app/backend/tests/test_round28_p2_extra.py", "/app/backend/tests/ui_setup_r28p2.py", "/app/test_reports/pytest/r28p2_extra.xml"],
+  "action_items": [
+    "HIGH: enforce approval on PUT /api/vouchers/{id} for non-admin users when the new amount/type meets the rules (e.g. send the edit to voucher_drafts or refuse it)",
+    "Clear reversed_by / reversed_by_no on the original when its reversing journal is cancelled",
+    "Decide whether reverse by an accountant should go through approval, and block reversing a reversal",
+    "Reset an approval draft from 'approving' back to 'pending' on any exception, not only HTTPException",
+    "Apply the 'Profit_and_Loss' file-name clean-up to the front-end exports too (lib/export.js)",
+    "Keep (or rework) the sidebar GROUPS fix in Layout.jsx made by the testing agent"
+  ],
+  "critical_code_review_comments": [
+    "routes_vouchers.update_voucher skips approvals.needs_approval (maker-checker bypass)",
+    "Approvals Rules: each checkbox/switch calls save({...s}) with the closure copy of s, so quick toggles can overwrite each other",
+    "yearend.reopen always sets locked=False, even if the year was locked by hand before closing",
+    "Re-close after reopen inserts a second voucher with the same voucher_no 'JV/<fy>/CLOSING' (the old one is cancelled). Allowed today because there is no unique index on voucher_no, but it is confusing in lists and search"
+  ],
+  "updated_files": ["/app/frontend/src/components/Layout.jsx", "/app/backend/tests/test_round28_p2_extra.py", "/app/backend/tests/ui_setup_r28p2.py"],
+  "success_rate": {"backend": "88% (14/16 across both R28P2 files; 2 real bugs)", "frontend": "97% (all requested flows pass after the sidebar fix; P&L export file name not cleaned)"},
+  "seed_data_creation": "Created TEST_UI28P2 main / close businesses, TEST_28PX / TEST_28P2 businesses and CA clients. All were deleted by test-run tag (drop_run) at the end. admin@easybooks.in was not touched (its approval settings are still empty).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the backend tests with: set -a; . /app/backend/.env; set +a; export REACT_APP_BACKEND_URL=...; pytest tests/test_round28_p2*.py -o addopts=''. MONGO_URL must be exported or conftest cleanup is skipped. test_edit_cannot_bypass_approval and test_reverse_edges fail until the main agent fixes those bugs. The bank 'Ignore' check (API ledger_id None, new_ledger None, status rejected) passed through the CA client bank routes, and BankReview.jsx then renders '-' plus the reason. Not checked in the browser. To set up UI data run tests/ui_setup_r28p2.py with PYTEST_RUN_TAG set, then drop_run(tag).",
+  "rca of the issue": "Sidebar: Layout.jsx builds the sidebar only from the GROUPS id lists, so the new NAV entries had no group to render in. Approval bypass: create() checks needs_approval, but update_voucher writes straight to db.vouchers with no check. Stale reversal: cancel_voucher does not look at the 'reverses' field, so the original's reversed_by link stays set."
+}

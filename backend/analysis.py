@@ -84,7 +84,7 @@ async def _flows(bid: str, frm: str, to: str, ledgers: dict) -> dict:
 
 
 async def _profit(bid: str, frm: str, to: str, ledgers: dict) -> dict:
-    mv = await _moves(bid, from_date=frm, to_date=to)
+    mv = await _moves(bid, from_date=frm, to_date=to, exclude_closing=True)
     fl, int_l = await _flows(bid, frm, to, ledgers)
     t = {}
     interest = tax = 0.0

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Printer, Pencil, Ban } from "lucide-react";
+import { Printer, Pencil, Ban , Undo2 } from "lucide-react";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,17 @@ export const VoucherDialog = ({ id, onClose, onChanged }) => {
   const [v, setV] = useState(null);
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const [rev, setRev] = useState(null);
+  const reverse = async () => {
+    try {
+      const { data } = await api.post(`/vouchers/${id}/reverse`, rev);
+      toast.success(`Reversed by ${data.voucher_no}`);
+      onChanged?.();
+      onClose();
+    } catch (e) { toast.error(errMsg(e)); }
+  };
   const nav = useNavigate();
-  useEffect(() => { setV(null); setConfirm(false); if (id) api.get(`/vouchers/${id}`).then((r) => setV(r.data)); }, [id]);
+  useEffect(() => { setV(null); setConfirm(false); setRev(null); if (id) api.get(`/vouchers/${id}`).then((r) => setV(r.data)); }, [id]);
 
   const cancel = async () => {
     try {
@@ -37,6 +46,10 @@ export const VoucherDialog = ({ id, onClose, onChanged }) => {
               <DialogTitle className="font-heading text-xl flex flex-wrap items-center gap-3">
                 {VT[v.voucher_type]?.label} <span className="font-mono text-base text-slate-500" data-testid="dialog-voucher-no">{v.voucher_no}</span>
                 {v.status === "cancelled" && <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700" data-testid="dialog-cancelled-badge">CANCELLED</span>}
+                {v.closing && <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold" data-testid="dialog-closing-badge">YEAR-END CLOSING</span>}
+                {v.reversed_by_no && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" data-testid="dialog-reversed-badge">REVERSED BY {v.reversed_by_no}</span>}
+                {v.reverses_no && <span className="rounded bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800" data-testid="dialog-reverses-badge">REVERSAL OF {v.reverses_no}</span>}
+                {v.maker && <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800" data-testid="dialog-approved-badge">Entered by {v.maker} · approved by {v.approved_by}</span>}
               </DialogTitle>
             </DialogHeader>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
@@ -64,6 +77,14 @@ export const VoucherDialog = ({ id, onClose, onChanged }) => {
                 {v.history.map((h) => <li key={h.id} className="flex gap-3"><span className="font-mono text-xs text-slate-500 w-36">{dmyTime(h.timestamp)}</span><span className="capitalize font-medium">{h.action}</span><span className="text-slate-500">by {h.user_name}</span></li>)}
               </ul>
             </div>
+            {rev && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3" data-testid="reverse-panel">
+                <div className="text-sm font-medium text-amber-900">Post a reversing journal (every debit becomes a credit). The original stays as it is and is marked reversed.</div>
+                <div className="grid gap-2 sm:grid-cols-[180px_1fr]"><Input type="date" value={rev.date} onChange={(e) => setRev({ ...rev, date: e.target.value })} data-testid="reverse-date-input" />
+                  <Input placeholder="Reason" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} data-testid="reverse-reason-input" /></div>
+                <div className="flex gap-2"><Button onClick={reverse} disabled={rev.reason.trim().length < 3} data-testid="confirm-reverse-button">Post reversal</Button><Button variant="outline" onClick={() => setRev(null)}>Close</Button></div>
+              </div>
+            )}
             {confirm && (
               <div className="rounded-lg border border-red-200 bg-red-50 p-4 space-y-3">
                 <div className="text-sm font-medium text-red-800">Cancel this voucher? It stays in records (marked cancelled) and is excluded from balances.</div>
@@ -74,7 +95,9 @@ export const VoucherDialog = ({ id, onClose, onChanged }) => {
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <WhatsAppButton voucher={v} testid="dialog-whatsapp-button" />
               <Button variant="outline" onClick={() => printVoucher(v, settings)} data-testid="dialog-print-button"><Printer className="h-4 w-4 mr-1" /> Print</Button>
-              {canWrite && v.status === "active" && <>
+              {canWrite && v.status === "active" && !v.closing && !v.reversed_by_no && !["sales", "purchase", "credit_note", "debit_note"].includes(v.voucher_type) &&
+                <Button variant="outline" onClick={() => setRev({ date: v.date, reason: "" })} data-testid="dialog-reverse-button"><Undo2 className="h-4 w-4 mr-1" /> Reverse</Button>}
+              {canWrite && v.status === "active" && !v.closing && <>
                 <Button variant="outline" onClick={() => nav(`/voucher/edit/${v.id}`)} data-testid="dialog-edit-button"><Pencil className="h-4 w-4 mr-1" /> Edit</Button>
                 <Button variant="outline" className="text-red-600 hover:text-red-700" onClick={() => setConfirm(true)} data-testid="dialog-cancel-voucher-button"><Ban className="h-4 w-4 mr-1" /> Cancel Voucher</Button>
               </>}

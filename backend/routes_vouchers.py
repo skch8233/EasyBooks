@@ -2,7 +2,7 @@ import re
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 
 from accounting import VoucherIn, VoucherType, VOUCHER_TYPES, ITEM_TYPES, CASH_BANK, D, build_item_entries, validate_entries
@@ -28,7 +28,7 @@ async def _fy_for(date: str, bid: str) -> dict:
     return fy
 
 
-async def _prepare(v: VoucherIn, bid: str) -> dict:
+async def _prepare(v: VoucherIn, bid: str, vid: Optional[str] = None) -> dict:
     ids = {e.ledger_id for e in v.entries} | {v.party_ledger_id, v.account_ledger_id} - {None}
     ledgers = {l["id"]: l for l in await db.ledgers.find({"business_id": bid, "active": True}, NO_ID).to_list(10000) if l["id"] in ids or l.get("system_key") in ("cgst", "sgst", "igst")}
     gst = {l["system_key"]: l["id"] for l in ledgers.values() if l.get("system_key") in ("cgst", "sgst", "igst")}
@@ -47,7 +47,15 @@ async def _prepare(v: VoucherIn, bid: str) -> dict:
                 it.description = it.description.strip() or stock[it.item_id]["name"]
                 it.unit = stock[it.item_id].get("unit", "")
         entries, items, totals = build_item_entries(v, ledgers, gst)
+        if v.cost_centre_id:
+            for e in entries:
+                if e.ledger_id == v.account_ledger_id:
+                    e.cost_centre_id = v.cost_centre_id
     amount = validate_entries(v.voucher_type, entries, ledgers)
+    from ledger_groups import check_centres
+    from billwise import check_refs
+    await check_centres(bid, entries, ledgers)
+    await check_refs(bid, entries, ledgers, vid)
     party_id = v.party_ledger_id if v.voucher_type in ITEM_TYPES else None
     if not party_id:
         non_cash = [e.ledger_id for e in entries if ledgers[e.ledger_id]["group"] not in CASH_BANK]
@@ -64,8 +72,10 @@ async def _prepare(v: VoucherIn, bid: str) -> dict:
         "party_ledger_id": party_id, "party_name": ledgers[party_id]["name"],
         "account_ledger_id": v.account_ledger_id if v.voucher_type in ITEM_TYPES else None,
         "items": items, "totals": totals, "amount": amount,
-        "entries": [{"ledger_id": e.ledger_id, "ledger_name": ledgers[e.ledger_id]["name"],
-                     "debit": float(D(e.debit)), "credit": float(D(e.credit))} for e in entries],
+        "cost_centre_id": v.cost_centre_id if v.voucher_type in ITEM_TYPES else None,
+        "entries": [{"ledger_id": e.ledger_id, "ledger_name": ledgers[e.ledger_id]["name"], "debit": float(D(e.debit)), "credit": float(D(e.credit)),
+                     **({"cost_centre_id": e.cost_centre_id} if e.cost_centre_id else {}),
+                     **({"bill_refs": [r.model_dump() for r in e.bill_refs]} if e.bill_refs else {})} for e in entries],
     }
 
 
@@ -78,7 +88,16 @@ async def next_number(voucher_type: VoucherType, date: str, user=Depends(ANY)):
 
 
 @router.post("")
-async def create_voucher(v: VoucherIn, user=Depends(WRITE)):
+async def create_voucher_route(v: VoucherIn, user=Depends(WRITE)):
+    return await create(v, user)
+
+
+async def create_voucher(v: VoucherIn, user: dict):
+    """Internal callers (ERP, AI, bank, industry modules) have their own approval flows."""
+    return await create(v, user, approved=True)
+
+
+async def create(v: VoucherIn, user: dict, approved: bool = False, extra: Optional[dict] = None):
     fy = await _fy_for(v.date, user["business_id"])
     data = await _prepare(v, user["business_id"])
     from routes_ledgers import ensure_not_blocked
@@ -87,11 +106,18 @@ async def create_voucher(v: VoucherIn, user=Depends(WRITE)):
         import tds as tdsmod
         await tdsmod.validate(user["business_id"], v.tds, data["entries"])
         data["tds"] = {k: v.tds.get(k) for k in ("action", "section", "rate", "tds", "reason")}
+    import approvals
+    if not approved and await approvals.needs_approval(user, v.voucher_type, data["amount"]):
+        return await approvals.submit(user, v, data)
+    return await _insert(v, data, fy, user, extra)
+
+
+async def _insert(v: VoucherIn, data: dict, fy: dict, user: dict, extra: Optional[dict] = None) -> dict:
     c = await db.counters.find_one_and_update({"_id": f"{fy['id']}:{v.voucher_type}"}, {"$inc": {"seq": 1}},
                                               upsert=True, return_document=ReturnDocument.AFTER)
     doc = {**data, "id": new_id(), "business_id": user["business_id"], "fy_id": fy["id"], "seq": c["seq"],
            "voucher_no": f"{VOUCHER_TYPES[v.voucher_type]}/{fy['name']}/{c['seq']:04d}",
-           "status": "active", "created_by": user["name"], "created_at": now_iso(), "updated_at": now_iso()}
+           "status": "active", "created_by": user["name"], "created_at": now_iso(), "updated_at": now_iso(), **(extra or {})}
     await db.vouchers.insert_one(doc)
     doc = clean(doc)
     await audit("voucher", doc["id"], "create", user, after=doc)
@@ -116,7 +142,9 @@ async def update_voucher(vid: str, v: VoucherIn, user=Depends(WRITE)):
     fy = await _fy_for(v.date, user["business_id"])
     if fy["id"] != before["fy_id"]:
         raise HTTPException(400, "Voucher date must stay within its financial year")
-    data = await _prepare(v, user["business_id"])
+    if before.get("closing"):
+        raise HTTPException(400, "The year-end closing entry cannot be edited. Re-open the year instead.")
+    data = await _prepare(v, user["business_id"], vid)
     from routes_ledgers import ensure_not_blocked
     old = {e["ledger_id"] for e in before["entries"]} | {before.get("party_ledger_id")}
     await ensure_not_blocked(user["business_id"], [e["ledger_id"] for e in data["entries"] if e["ledger_id"] not in old])
@@ -131,6 +159,9 @@ async def update_voucher(vid: str, v: VoucherIn, user=Depends(WRITE)):
             data["tds"] = {**(before.get("tds") or {"section": "", "rate": 0, "reason": ""}), "action": "deduct", "tds": line}
         else:
             data["tds"] = None
+    import approvals
+    if await approvals.needs_approval(user, v.voucher_type, data["amount"]):
+        return await approvals.submit(user, v, data, edit_of=before)
     await db.vouchers.update_one({"id": vid}, {"$set": {**data, "updated_at": now_iso(), "updated_by": user["name"]}})
     after = await db.vouchers.find_one({"id": vid}, NO_ID)
     await audit("voucher", vid, "update", user, before=clean(before), after=clean(after))
@@ -147,13 +178,54 @@ async def cancel_voucher(vid: str, body: CancelIn, user=Depends(WRITE)):
         raise HTTPException(404, "Voucher not found")
     if before["status"] == "cancelled":
         raise HTTPException(400, "Voucher already cancelled")
+    if before.get("closing"):
+        raise HTTPException(400, "The year-end closing entry cannot be cancelled. Re-open the year instead.")
     fy = await db.financial_years.find_one({"id": before["fy_id"]}, NO_ID)
     if fy and fy.get("locked"):
         raise HTTPException(400, f"Financial year {fy['name']} is locked")
     upd = {"status": "cancelled", "cancel_reason": body.reason, "cancelled_by": user["name"], "cancelled_at": now_iso()}
     await db.vouchers.update_one({"id": vid}, {"$set": upd})
+    if before.get("reverses"):
+        await db.vouchers.update_one({"id": before["reverses"], "reversed_by": vid}, {"$set": {"reversed_by": None, "reversed_by_no": None}})
     await audit("voucher", vid, "cancel", user, before=clean(before), note=body.reason)
     return {"ok": True}
+
+
+class ReverseIn(BaseModel):
+    date: str
+    reason: str = Field(min_length=3, max_length=300)
+
+
+@router.post("/{vid}/reverse")
+async def reverse_voucher(vid: str, body: ReverseIn, user=Depends(WRITE)):
+    bid = user["business_id"]
+    o = await db.vouchers.find_one({"id": vid, "business_id": bid}, NO_ID)
+    if not o:
+        raise HTTPException(404, "Voucher not found")
+    if o["status"] != "active" or o.get("closing"):
+        raise HTTPException(400, "Only active vouchers can be reversed")
+    if o["voucher_type"] in ITEM_TYPES:
+        raise HTTPException(400, "Sales and purchase invoices are reversed with a credit note / debit note, not a reversing entry")
+    if o.get("reversed_by"):
+        raise HTTPException(400, f"Already reversed by {o.get('reversed_by_no', 'another voucher')}")
+    if body.date < o["date"]:
+        raise HTTPException(400, "The reversal date cannot be before the original voucher date")
+    rv = VoucherIn(voucher_type="journal", date=body.date, narration=f"Reversal of {o['voucher_no']}: {body.reason.strip()}", reference_no=o["voucher_no"],
+                   project_id=o.get("project_id"), entries=[{"ledger_id": e["ledger_id"], "debit": e["credit"], "credit": e["debit"],
+                                                            **({"cost_centre_id": e["cost_centre_id"]} if e.get("cost_centre_id") else {})} for e in o["entries"]])
+    fy = await _fy_for(rv.date, bid)
+    data = await _prepare(rv, bid)
+    claim = await db.vouchers.update_one({"id": vid, "reversed_by": None}, {"$set": {"reversed_by": "pending"}})
+    if not claim.modified_count:
+        raise HTTPException(400, "Already reversed")
+    try:
+        doc = await _insert(rv, data, fy, user, {"reverses": vid, "reverses_no": o["voucher_no"]})
+    except Exception:
+        await db.vouchers.update_one({"id": vid}, {"$set": {"reversed_by": None}})
+        raise
+    await db.vouchers.update_one({"id": vid}, {"$set": {"reversed_by": doc["id"], "reversed_by_no": doc["voucher_no"]}})
+    await audit("voucher", vid, "reverse", user, note=f"Reversed by {doc['voucher_no']} on {body.date}: {body.reason}")
+    return doc
 
 
 @router.get("")

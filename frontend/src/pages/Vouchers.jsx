@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Search, FileSpreadsheet, FileText, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
@@ -25,6 +26,8 @@ export default function Vouchers() {
   const [open, setOpen] = useState(null);
 
   useEffect(() => { api.get("/ledgers").then((r) => setLedgers(r.data)); }, []);
+  const [sp, setSp] = useSearchParams();
+  useEffect(() => { if (sp.get("open")) { setOpen(sp.get("open")); setSp({}, { replace: true }); } }, [sp, setSp]);
   useEffect(() => { if (fy) setFlt((f) => ({ ...f, from: fy.start_date, to: fy.end_date })); }, [fy]);
   const load = useCallback(() => {
     const p = { from_date: flt.from, to_date: flt.to };
