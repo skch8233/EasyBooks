@@ -1,7 +1,10 @@
 import os
 import uuid
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from motor.motor_asyncio import AsyncIOMotorClient
+
+TEST_RUN: ContextVar[str] = ContextVar("TEST_RUN", default="")
 
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]

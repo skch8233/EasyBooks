@@ -1,5 +1,8 @@
 import secrets
 from datetime import date, timedelta
+
+import msg_accounts as msg
+from emailer import site_url
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -75,19 +78,29 @@ async def overdue(as_of: Optional[str] = None, user=Depends(ANY)):
 
 
 @router.post("/reminders/{ledger_id}/send")
-async def send_reminder(ledger_id: str, user=Depends(WRITE)):
+async def send_reminder(ledger_id: str, body: Optional[msg.ShareIn] = None, user=Depends(WRITE)):
     bid = user["business_id"]
     rows = await outstanding_bills(bid, date.today().isoformat(), ledger_id)
     if not rows or rows[0]["overdue_amount"] <= 0:
         raise HTTPException(400, "This customer has no overdue bills")
     r = rows[0]
     token = secrets.token_urlsafe(16)
-    await db.reminders.insert_one({"id": new_id(), "business_id": bid, "ledger_id": ledger_id, "token": token, "amount": r["overdue_amount"],
-                                   "bills": [b["voucher_no"] for b in r["bills"] if b["overdue"]], "sent_by": user["email"], "created_at": now_iso()})
-    await audit("reminder", ledger_id, "send", user, note=f"₹{r['overdue_amount']} overdue")
     s = await db.settings.find_one({"business_id": bid}, NO_ID) or {}
-    return {"token": token, "phone": r["phone"], "customer": r["name"], "overdue_amount": r["overdue_amount"],
-            "bills": [b for b in r["bills"] if b["overdue"]], "company_name": s.get("company_name", ""), "upi_id": s.get("upi_id", "")}
+    led = await db.ledgers.find_one({"id": ledger_id, "business_id": bid}, {"_id": 0, "email": 1}) or {}
+    od = [b for b in r["bills"] if b["overdue"]]
+    f = lambda n: f"{n:,.2f}"
+    lines = [f"Dear {r['name']},", f"This is a friendly reminder from *{s.get('company_name', '')}*. Payment of *₹{f(r['overdue_amount'])}* is overdue:"]
+    lines += [f"• {b['voucher_no']}{' (due ' + '-'.join(reversed(b['due_date'].split('-'))) + ')' if b.get('due_date') else ''}: ₹{f(b['pending'])}" for b in od[:5]]
+    lines += [f"...and {len(od) - 5} more"] if len(od) > 5 else []
+    link = f"{site_url()}/pay/{token}"
+    lines += [f"Pay instantly by UPI: {link}" if s.get("upi_id") else f"View details: {link}", "Please ignore if already paid. Thank you!"]
+    out = await msg.share(bid, body, r["phone"], led.get("email", ""), f"Payment reminder from {s.get('company_name', '')}", "\n".join(lines))
+    await db.reminders.insert_one({"id": new_id(), "business_id": bid, "ledger_id": ledger_id, "token": token, "amount": r["overdue_amount"],
+                                   "bills": [b["voucher_no"] for b in od], "sent_by": user["email"], "created_at": now_iso(),
+                                   "channel": out["channel"], "mode": out["mode"], "to": out["to"]})
+    await audit("reminder", ledger_id, "send", user, note=f"₹{r['overdue_amount']} overdue ({out['channel']}, {'sent from own account' if out['mode'] == 'sent' else 'one-tap'})")
+    return {"token": token, "customer": r["name"], "overdue_amount": r["overdue_amount"], "bills": od, "company_name": s.get("company_name", ""),
+            "upi_id": s.get("upi_id", ""), **out}
 
 
 @router.get("/reminders/history")

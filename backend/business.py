@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
-from db import db, NO_ID, new_id, now_iso
+from db import db, NO_ID, TEST_RUN, new_id, now_iso
 from licensing import OFFLINE, offline_status
 
 TRIAL_DAYS = 30
@@ -143,6 +143,8 @@ async def create_business(name: str, owner_email: str, phone: str = "", state: s
     ind, mode = industry_of({"industry_type": industry_type, "industry_mode": industry_mode})
     b = {"id": new_id(), "name": name.strip(), "owner_email": owner_email, "phone": phone, "plan": "trial", "industry_type": ind, "industry_mode": mode, "demo": demo,
          "trial_ends": trial_ends, "subscription_ends": None, "created_at": now_iso()}
+    if TEST_RUN.get():
+        b["test_run"] = TEST_RUN.get()
     await db.businesses.insert_one(b)
     await seed_business(b["id"], {"name": name.strip(), "state": state, "gstin": gstin, "phone": phone, "email": owner_email})
     b.pop("_id", None)

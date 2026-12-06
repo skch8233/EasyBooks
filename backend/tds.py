@@ -166,6 +166,10 @@ async def record(v_doc: dict, d: dict, user: dict):
 async def validate(bid: str, d: dict, entries: list):
     if d["action"] == "skip" and len((d.get("reason") or "").strip()) < 5:
         raise HTTPException(400, "Give a reason for proceeding without TDS")
+    if d["action"] == "skip":
+        tl = await tds_ledger(bid)
+        if any(e["ledger_id"] == tl["id"] and e["credit"] > 0 for e in entries):
+            raise HTTPException(400, f"This payment credits {tl['name']}, so TDS is being deducted. Choose Deduct TDS, or remove the {tl['name']} line to proceed without TDS.")
     if d["action"] == "deduct":
         if (d.get("tds") or 0) <= 0:
             raise HTTPException(400, "TDS amount must be above zero")

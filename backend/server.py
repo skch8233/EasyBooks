@@ -12,7 +12,8 @@ import jwt
 from pymongo import ASCENDING, DESCENDING
 from starlette.middleware.cors import CORSMiddleware
 
-from db import db, client
+import re
+from db import TEST_RUN, db, client
 from emailer import REQUEST_ORIGIN
 import auth
 import routes_ledgers
@@ -44,6 +45,9 @@ import mfg
 import analysis
 import ai_acct
 import tds
+import msg_accounts
+import client_reports
+import asyncio
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -52,8 +56,18 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router):
     app.include_router(r)
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
+@app.get("/api/health")
+async def api_health():
+    return {"status": "ok"}
 
 
 @app.get("/api/")
@@ -68,6 +82,8 @@ BILLING_BLOCK = ("/api/reports/", "/api/depreciation", "/api/tax-provision", "/a
 async def billing_only_guard(request, call_next):
     o = urlparse(request.headers.get("origin") or request.headers.get("referer") or "")
     REQUEST_ORIGIN.set(f"{o.scheme}://{o.netloc}" if o.scheme == "https" and o.netloc and o.hostname not in ("localhost", "127.0.0.1") else "")
+    tr = request.headers.get("x-test-run", "")
+    TEST_RUN.set(tr if re.fullmatch(r"[a-z0-9]{12,40}", tr) else "")
     p = request.url.path
     sales_reg = p == "/api/reports/register" and request.query_params.get("voucher_type", "sales") == "sales"
     if p.startswith(BILLING_BLOCK) and not sales_reg and p != "/api/reports/dashboard":
@@ -150,6 +166,12 @@ async def startup():
             await db[c].create_index("business_id")
         await db.payroll_runs.create_index([("business_id", ASCENDING), ("month", ASCENDING)], unique=True)
         await db.erp_vendor_quotes.create_index([("rfq_id", ASCENDING), ("vendor_id", ASCENDING)], unique=True)
+        await db.report_links.create_index("token", unique=True)
+        if "expires_at_1" in await db.report_links.index_information():
+            await db.report_links.drop_index("expires_at_1")
+        await db.report_history.create_index([("business_id", ASCENDING), ("at", DESCENDING)])
+        await db.report_schedules.create_index([("active", ASCENDING), ("next_run", ASCENDING)])
+        await db.msg_accounts.create_index([("business_id", ASCENDING), ("kind", ASCENDING)], unique=True)
     except Exception as exc:
         logger.error("index creation: %s", exc)
     await business.migrate_legacy()
@@ -160,6 +182,7 @@ async def startup():
     except Exception as exc:
         logger.error("AI credit migration: %s", exc)
     await auth.seed_admin()
+    asyncio.create_task(client_reports.scheduler())
     try:
         routes_admin.init_storage()
     except Exception as exc:

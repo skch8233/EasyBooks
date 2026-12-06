@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from accounting import CASH_BANK, GROUP_MAP, VoucherIn, Entry
 from auth import ANY
 from bank_parse import BANKS, bank_list, read_statement
+import bank_instr
 from db import db, NO_ID, new_id, now_iso, audit, clean
 
 router = APIRouter(prefix="/api/ca")
@@ -223,6 +224,27 @@ async def profile(ctx=Depends(client_ctx)):
             "auto_ledgers": [clean(x) for x in led if x.get("auto_from_bank")]}
 
 
+@router.get("/clients/{bid}/bank/instructions")
+async def saved_instructions(ctx=Depends(client_ctx)):
+    s = await db.bank_instructions.find_one({"business_id": ctx["business_id"]}, NO_ID) or {}
+    return {"text": s.get("text", ""), "examples": bank_instr.EXAMPLES}
+
+
+@router.delete("/clients/{bid}/bank/instructions")
+async def clear_instructions(ctx=Depends(client_ctx)):
+    _w(ctx)
+    await db.bank_instructions.delete_one({"business_id": ctx["business_id"]})
+    await audit("bank_instructions", ctx["business_id"], "clear", ctx)
+    return {"ok": True}
+
+
+@router.post("/clients/{bid}/bank/instructions/preview")
+async def preview_instructions(body: dict, ctx=Depends(client_ctx)):
+    p = bank_instr.parse(str(body.get("text", ""))[:4000])
+    return {"rules": [{k: r.get(k) for k in ("line", "action", "keyword", "side", "ledger", "group")} for r in p["rules"]], "match_days": p["date_days"],
+            "not_understood": p["not_understood"]}
+
+
 @router.get("/clients/{bid}/bank/ledgers")
 async def client_ledgers(ctx=Depends(client_ctx)):
     return [{"id": x["id"], "name": x["name"], "group": x["group"], "group_name": GROUP_MAP.get(x["group"], {}).get("name", x["group"]), "auto": bool(x.get("auto_from_bank"))}
@@ -230,11 +252,16 @@ async def client_ledgers(ctx=Depends(client_ctx)):
 
 
 @router.post("/clients/{bid}/bank/statements")
-async def upload(file: UploadFile = File(...), bank_key: str = Form(...), bank_ledger_id: str = Form(""), ctx=Depends(client_ctx)):
+async def upload(file: UploadFile = File(...), bank_key: str = Form(...), bank_ledger_id: str = Form(""), instructions: str = Form(""), save_instructions: bool = Form(False),
+                 ctx=Depends(client_ctx)):
     _w(ctx)
     bid = ctx["business_id"]
     if bank_key not in BANKS:
         raise HTTPException(400, "Select the bank first")
+    if len(instructions) > 4000:
+        raise HTTPException(400, "Keep the instructions under 4000 characters")
+    ins = bank_instr.parse(instructions)
+    tol = 3 if ins["date_days"] is None else ins["date_days"]
     data = await file.read()
     if len(data) > 15 * 1024 * 1024:
         raise HTTPException(400, "Statement file must be under 15 MB")
@@ -264,8 +291,8 @@ async def upload(file: UploadFile = File(...), bank_key: str = Form(...), bank_l
     inv, bills = await _open_docs(bid)
     seen = {}
     book = await db.vouchers.find({"business_id": bid, "status": "active", "entries.ledger_id": bank_led["id"],
-                                   "date": {"$gte": (date.fromisoformat(rows[0]["date"]) - timedelta(days=3)).isoformat(),
-                                            "$lte": (date.fromisoformat(rows[-1]["date"]) + timedelta(days=3)).isoformat()}}, NO_ID).to_list(20000)
+                                   "date": {"$gte": (date.fromisoformat(rows[0]["date"]) - timedelta(days=tol)).isoformat(),
+                                            "$lte": (date.fromisoformat(rows[-1]["date"]) + timedelta(days=tol)).isoformat()}}, NO_ID).to_list(20000)
     docs = []
     for i, r in enumerate(rows):
         h = _hash(bid, r)
@@ -273,23 +300,31 @@ async def upload(file: UploadFile = File(...), bank_key: str = Form(...), bank_l
         utr, chq = _utr(r["description"], r.get("ref", ""))
         amt, inflow = r["credit"] or r["debit"], r["credit"] > 0
         bm = next((v for v in book if not v.get("bank_txn_id") and any(e["ledger_id"] == bank_led["id"] and abs((e["debit"] if inflow else e["credit"]) - amt) < 0.01 for e in v["entries"])
-                   and abs((date.fromisoformat(v["date"]) - date.fromisoformat(r["date"])).days) <= 3), None)
+                   and abs((date.fromisoformat(v["date"]) - date.fromisoformat(r["date"])).days) <= tol), None)
         t = {"id": new_id(), "business_id": bid, "statement_id": sid, "seq": i + 1, **r, "ref": r.get("ref", ""), "utr": utr, "cheque": chq,
              "direction": "in" if inflow else "out", "hash": h, "duplicate_of": (prev or {}).get("id") if isinstance(prev, dict) else prev,
              "book_match_voucher_id": bm["id"] if bm else None, "book_match_no": bm["voucher_no"] if bm else "", "status": "pending", "notes": "", "docs": [],
              "confirmed": False, "history": [], "voucher_id": None, "created_at": now_iso()}
         t["suggestion"] = await _suggest(bid, t, ledgers, maps, inv, bills, bank_led["id"])
+        rule = bank_instr.apply(t, ins["rules"], ledgers, _find)
+        if rule:
+            t["instruction"] = rule["line"]
         t["original"] = {k: r[k] for k in ("date", "description", "debit", "credit", "balance")}
         seen[h] = t["id"]
         docs.append(t)
     st = {"id": sid, "business_id": bid, "bank_key": bank_key, "bank_name": BANKS[bank_key][0], "bank_ledger_id": bank_led["id"], "bank_ledger_name": bank_led["name"],
           "file_name": file.filename, "layout": res["layout"], "method": res["method"], **{k: res["meta"].get(k, "") for k in ("account_no", "ifsc", "holder")},
           "period_from": rows[0]["date"], "period_to": rows[-1]["date"], "count": len(rows), "validation": val,
-          "duplicates": sum(bool(d["duplicate_of"]) for d in docs), "uploaded_by": ctx["name"], "created_at": now_iso()}
+          "duplicates": sum(bool(d["duplicate_of"]) for d in docs), "uploaded_by": ctx["name"], "created_at": now_iso(),
+          "instructions": {"text": instructions.strip(), "rules": [{k: r[k] for k in ("line", "action", "count")} for r in ins["rules"]],
+                           "not_understood": ins["not_understood"], "match_days": tol}}
     await db.bank_statements.insert_one({**st})
     if docs:
         await db.bank_txns.insert_many([{**d} for d in docs])
-    await audit("bank_statement", sid, "upload", ctx, note=f"{st['bank_name']} {file.filename}: {len(rows)} rows via {res['method']} ({res['layout']})")
+    if save_instructions and instructions.strip():
+        await db.bank_instructions.update_one({"business_id": bid}, {"$set": {"business_id": bid, "text": instructions.strip(), "by": ctx["name"], "at": now_iso()}}, upsert=True)
+    await audit("bank_statement", sid, "upload", ctx, note=f"{st['bank_name']} {file.filename}: {len(rows)} rows via {res['method']} ({res['layout']})"
+                + (f"; {len(ins['rules'])} instruction(s)" if ins["rules"] else ""))
     return clean(st)
 
 

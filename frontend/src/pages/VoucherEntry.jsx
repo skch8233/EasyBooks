@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { TdsDialog, stripTds, withTds } from "@/components/TdsDialog";
+import { TdsDialog, TdsRemoveDialog, stripTds, withTds } from "@/components/TdsDialog";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Loader2, Printer, Save, CheckCircle2 } from "lucide-react";
@@ -51,6 +51,7 @@ export default function VoucherEntry() {
   const [vno, setVno] = useState("");
   const [busy, setBusy] = useState(false);
   const [tdsAsk, setTdsAsk] = useState(null);
+  const [tdsDrop, setTdsDrop] = useState(null);
   const [last, setLast] = useState(null);
   const [stock, setStock] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -83,8 +84,9 @@ export default function VoucherEntry() {
         const gross = stripTds(payload, ledgers);
         const { data: chk } = await api.post("/tds/check", { date: gross.date, entries: gross.entries, voucher_id: id || null });
         if (chk.applicable) { setTdsAsk({ payload: gross, chk }); return; }
+        if (id && gross !== payload) { setTdsDrop({ payload, gross, chk }); return; }
       }
-      setTdsAsk(null);
+      setTdsAsk(null); setTdsDrop(null);
       const { data } = id ? await api.put(`/vouchers/${id}`, payload) : await api.post("/vouchers", payload);
       toast.success(`${VT[type].label} ${data.voucher_no} saved${payload.tds?.action === "deduct" ? ` with TDS ₹${payload.tds.tds}` : ""}`);
       const fresh = await api.get("/ledgers");
@@ -159,6 +161,7 @@ export default function VoucherEntry() {
           </Button>
         </div>
       </div>
+      <TdsRemoveDialog drop={tdsDrop} onCancel={() => setTdsDrop(null)} onPick={(p) => save(p)} />
       <TdsDialog ask={tdsAsk} ledgers={ledgers} onCancel={() => setTdsAsk(null)} onPick={(d) => save(withTds(tdsAsk, d, ledgers))} />
     </div>
   );

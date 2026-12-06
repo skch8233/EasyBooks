@@ -6,6 +6,7 @@ import { dmy } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SearchSelect } from "@/components/SearchSelect";
+import { InstructionBox } from "@/components/ca/InstructionBox";
 
 export const useStatements = (bid) => {
   const [rows, setRows] = useState(null);
@@ -27,15 +28,18 @@ export const BankUpload = ({ bid, ro, bankLedgers, onPick, onChange }) => {
   const [led, setLed] = useState("");
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [ins, setIns] = useState({ text: "", save: true });
   const [rows, load] = useStatements(bid);
   useEffect(() => { api.get("/ca/banks").then((r) => setBanks(r.data)); }, []);
   const upload = async () => {
     const fd = new FormData();
     fd.append("file", file); fd.append("bank_key", bank); fd.append("bank_ledger_id", led);
+    fd.append("instructions", ins.text); fd.append("save_instructions", ins.save ? "true" : "false");
     setBusy(true);
     try {
       const { data } = await api.post(`/ca/clients/${bid}/bank/statements`, fd, { timeout: 180000 });
-      toast.success(`${data.count} entries read (${data.layout}, ${data.method === "ocr" ? "OCR" : data.method})`);
+      const used = (data.instructions?.rules || []).reduce((a, r) => a + r.count, 0);
+      toast.success(`${data.count} entries read (${data.layout}, ${data.method === "ocr" ? "OCR" : data.method})${data.instructions?.rules?.length ? ` · instructions applied to ${used} entr${used === 1 ? "y" : "ies"}` : ""}`);
       setFile(null); load(); onChange(); onPick(data.id, "review");
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
@@ -56,6 +60,7 @@ export const BankUpload = ({ bid, ro, bankLedgers, onPick, onChange }) => {
               <Upload className="h-4 w-4" /><span className="truncate">{file ? file.name : bank ? "Choose file..." : "Select the bank first"}</span>
               <input type="file" className="hidden" accept=".pdf,.xlsx,.xls,.csv,.jpg,.jpeg,.png" disabled={!bank} onChange={(e) => setFile(e.target.files[0] || null)} data-testid="bank-file-input" /></label></div>
         </div>
+        <InstructionBox bid={bid} value={ins} onChange={setIns} />
         <Button onClick={upload} disabled={!bank || !file || busy} data-testid="bank-upload-button"><Upload className="h-4 w-4 mr-1" />{busy ? "Reading statement..." : "Upload & read"}</Button>
       </div>}
       <div className="rounded-2xl border bg-white overflow-x-auto" data-testid="statements-table">
@@ -68,7 +73,9 @@ export const BankUpload = ({ bid, ro, bankLedgers, onPick, onChange }) => {
               <td className="p-3 text-xs">{r.layout}<div className="uppercase text-slate-500">{r.method}</div></td>
               <td className="p-3 font-mono text-xs">{dmy(r.period_from)} - {dmy(r.period_to)}</td><td className="p-3">{r.count}</td>
               <td className="p-3">{r.validation.ok ? <span className="text-emerald-700 font-semibold">Balances OK</span> : <span className="text-amber-700 font-semibold">{r.validation.issues.length} issue(s)</span>}
-                {r.duplicates > 0 && <div className="text-xs text-red-600">{r.duplicates} possible duplicate(s)</div>}</td>
+                {r.duplicates > 0 && <div className="text-xs text-red-600">{r.duplicates} possible duplicate(s)</div>}
+                {r.instructions?.rules?.length > 0 && <div className="text-xs text-sky-700" data-testid={`statement-instructions-${r.id}`} title={r.instructions.rules.map((x) => `${x.line} (${x.count})`).join("\n")}>
+                  {r.instructions.rules.length} instruction(s), {r.instructions.rules.reduce((a, x) => a + x.count, 0)} entries</div>}</td>
               <td className="p-3 font-mono">{r.by_status.pending} / {r.by_status.posted} / {r.by_status.rejected}</td>
               <td className="p-3 whitespace-nowrap space-x-1"><Button size="sm" onClick={() => onPick(r.id, "review")} data-testid={`statement-review-${r.id}`}>Review</Button>
                 <Button size="sm" variant="outline" onClick={() => onPick(r.id, "recon")} data-testid={`statement-recon-${r.id}`}>Reconcile</Button>

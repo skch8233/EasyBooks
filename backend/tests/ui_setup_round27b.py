@@ -22,7 +22,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "cleanup":
     sys.exit()
 
 em, acc = f"t1r27b{uuid.uuid4().hex[:6]}@test.in", f"t1r27bacc{uuid.uuid4().hex[:6]}@test.in"
-r = requests.post(f"{API}/auth/signup", json={"business_name": "TEST_R27B", "name": "Owner", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "services"}).json()
+r = requests.post(f"{API}/auth/signup", json={"business_name": "QA_TEST_R27B", "name": "Owner", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "services"}).json()
 H, bid = {"Authorization": f"Bearer {r['token']}"}, r["user"]["business_id"]
 requests.post(f"{API}/users", headers=H, json={"name": "Acc", "email": acc, "password": "Test@1234", "role": "accountant"})
 A = {"Authorization": "Bearer " + requests.post(f"{API}/auth/login", json={"email": acc, "password": "Test@1234"}).json()["token"]}

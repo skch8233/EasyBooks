@@ -3,7 +3,11 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
+from typing import Optional
+
 from auth import ANY
+from emailer import site_url
+import msg_accounts as msg
 from billing import _rzp
 from business import PLANS, OFFLINE_PLANS, TRIAL_DAYS, TRIAL_USERS
 from db import db, NO_ID, clean
@@ -22,7 +26,7 @@ async def public_plans():
 
 
 @router.post("/vouchers/{vid}/share")
-async def share_voucher(vid: str, user=Depends(ANY)):
+async def share_voucher(vid: str, body: Optional[msg.ShareIn] = None, user=Depends(ANY)):
     v = await db.vouchers.find_one({"id": vid, "business_id": user["business_id"]}, NO_ID)
     if not v:
         raise HTTPException(404, "Voucher not found")
@@ -32,7 +36,13 @@ async def share_voucher(vid: str, user=Depends(ANY)):
     if not v.get("share_token"):
         await db.vouchers.update_one({"id": vid}, {"$set": {"share_token": token}})
     party = await db.ledgers.find_one({"id": v["party_ledger_id"], "business_id": user["business_id"]}, NO_ID) or {}
-    return {"token": token, "phone": party.get("phone", "")}
+    s = await db.settings.find_one({"business_id": user["business_id"]}, NO_ID) or {}
+    total = f"{(v.get('totals') or {}).get('total') or v.get('amount') or 0:,.2f}"
+    lines = [f"Dear {v.get('party_name') or 'Customer'},", f"Please find your invoice *{v['voucher_no']}* dated {'-'.join(reversed(v['date'].split('-')))} from *{s.get('company_name', '')}*.",
+             f"Amount: *₹{total}*", f"View / download: {site_url()}/i/{token}", f"Pay by UPI: {s['upi_id']}" if s.get("upi_id") else "", "Thank you for your business!"]
+    r = await msg.share(user["business_id"], body, party.get("phone", ""), party.get("email", ""), f"Invoice {v['voucher_no']} from {s.get('company_name', '')}",
+                        "\n".join(l for l in lines if l))
+    return {"token": token, **r}
 
 
 async def _shared(token: str) -> dict:

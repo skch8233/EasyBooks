@@ -61,3 +61,21 @@ export const TdsDialog = ({ ask, onCancel, onPick }) => {
     </Dialog>
   );
 };
+
+export const TdsRemoveDialog = ({ drop, onCancel, onPick }) => {
+  if (!drop) return null;
+  const line = drop.payload.entries.filter((e) => !drop.gross.entries.some((g) => g.ledger_id === e.ledger_id)).reduce((a, e) => a + (Number(e.credit) || 0), 0);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onCancel()}>
+      <DialogContent data-testid="tds-remove-dialog">
+        <DialogHeader><DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-600" />TDS no longer applies</DialogTitle></DialogHeader>
+        <p className="text-sm text-slate-700" data-testid="tds-remove-message">After your change, TDS is not required on this payment ({drop.chk.message}). This payment still has a TDS Payable line of <b data-testid="tds-remove-amount">₹{amt(line)}</b>. Remove it and pay the full amount to the party?</p>
+        <DialogFooter className="gap-2">
+          <Button variant="ghost" onClick={onCancel} data-testid="tds-remove-cancel">Cancel</Button>
+          <Button variant="outline" onClick={() => onPick(drop.payload)} data-testid="tds-remove-keep">Keep TDS line</Button>
+          <Button onClick={() => onPick(drop.gross)} data-testid="tds-remove-confirm">Remove TDS line</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};

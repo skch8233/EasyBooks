@@ -1,33 +1,33 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { BellRing, ChevronDown, ChevronRight, MessageCircle, AlertTriangle } from "lucide-react";
+import { BellRing, ChevronDown, ChevronRight, MessageCircle, AlertTriangle, Mail } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { amt, dmy, dmyTime } from "@/lib/format";
-import { sendReminder } from "@/lib/whatsapp";
+import { doneMessage, sendReminder } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
 
 const Row = ({ c, canWrite, onSent }) => {
-  const { settings } = useApp();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const send = async () => {
+  const send = (channel) => async () => {
     setBusy(true);
-    try { await sendReminder(c.ledger_id, settings); toast.success(`Reminder opened in WhatsApp for ${c.name}`); onSent(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+    try { const d = await sendReminder(c.ledger_id, channel); toast.success(doneMessage(d, c.name)); onSent(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   const slug = c.name.toLowerCase().replace(/\s+/g, "-");
   return (
     <>
       <tr data-testid={`reminder-row-${slug}`}>
         <td><button className="flex items-center gap-2 font-medium" onClick={() => setOpen(!open)} data-testid={`reminder-expand-${slug}`}>{open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}{c.name}</button>
-          <div className="text-xs text-slate-500 ml-6">{c.phone || <span className="text-amber-700">No phone, choose contact in WhatsApp</span>} · {c.credit_days} days credit</div></td>
+          <div className="text-xs text-slate-500 ml-6">{c.phone || <span className="text-amber-700">No phone, choose contact in WhatsApp</span>} · {c.credit_days} {c.credit_days === 1 ? "day" : "days"} credit</div></td>
         <td className="text-right num">{amt(c.outstanding)}</td>
         <td className="text-right num font-semibold text-red-600" data-testid="reminder-overdue-amount">{amt(c.overdue_amount)}</td>
         <td className="text-right num">{c.max_days_overdue ? `${c.max_days_overdue} days` : "-"}</td>
         <td className="text-xs text-slate-500">{c.last_reminded_at ? <>{dmyTime(c.last_reminded_at)}<div>{c.reminder_count} sent</div></> : "Never"}</td>
         <td className="text-right">{canWrite && c.overdue_amount > 0 && (
-          <Button size="sm" onClick={send} disabled={busy} className="bg-[#25D366] hover:bg-[#1ebe5b] text-white" data-testid={`send-reminder-${slug}`}><MessageCircle className="h-4 w-4 mr-1" /> Remind</Button>)}</td>
+          <span className="inline-flex gap-1"><Button size="sm" onClick={send("whatsapp")} disabled={busy} className="bg-[#25D366] hover:bg-[#1ebe5b] text-white" data-testid={`send-reminder-${slug}`}><MessageCircle className="h-4 w-4 mr-1" /> Remind</Button>
+            <Button size="sm" variant="outline" onClick={send("email")} disabled={busy} title="Remind by email" data-testid={`email-reminder-${slug}`}><Mail className="h-4 w-4" /></Button></span>)}</td>
       </tr>
       {open && c.bills.map((b, i) => (
         <tr key={i} className="bg-slate-50/80 text-sm">
