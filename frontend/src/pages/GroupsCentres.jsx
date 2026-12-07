@@ -15,7 +15,7 @@ const Subgroups = ({ groups, canWrite }) => {
   const load = useCallback(() => api.get("/subgroups").then((r) => setRows(r.data)), []);
   useEffect(() => { load(); }, [load]);
   const add = async () => {
-    try { await api.post("/subgroups", { ...f, parent_id: f.parent_id || null }); toast.success(`Subgroup "${f.name}" created`); setF({ ...f, name: "" }); load(); } catch (e) { toast.error(errMsg(e)); }
+    try { await api.post("/subgroups", { ...f, parent_id: f.parent_id || null }); toast.success(`Subgroup "${f.name}" created`); setF({ ...f, name: "", parent_id: "" }); load(); } catch (e) { toast.error(errMsg(e)); }
   };
   const del = async (s) => { if (!window.confirm(`Delete subgroup "${s.name}"?`)) return; try { await api.delete(`/subgroups/${s.id}`); load(); } catch (e) { toast.error(errMsg(e)); } };
   return (

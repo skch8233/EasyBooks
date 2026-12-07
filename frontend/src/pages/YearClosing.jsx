@@ -46,6 +46,8 @@ export default function YearClosing() {
             {admin && <Button size="sm" variant="outline" className="ml-3" onClick={reopen} data-testid="year-reopen"><Unlock className="h-4 w-4 mr-1" />Re-open year</Button>}</div> : <>
             <div className="max-h-72 overflow-y-auto rounded border"><table className="w-full eb-table"><thead><tr><th>Ledger</th><th>Group</th><th className="!text-right">Dr</th><th className="!text-right">Cr</th></tr></thead>
               <tbody>{p.lines.map((l) => <tr key={l.ledger_id}><td>{l.ledger}</td><td className="text-slate-500">{l.group}</td><td className="text-right num">{l.debit ? amt(l.debit) : ""}</td><td className="text-right num">{l.credit ? amt(l.credit) : ""}</td></tr>)}
+                {Math.abs(p.net_profit) >= 0.005 && <tr className="font-semibold bg-slate-50" data-testid="year-capital-line"><td>{p.capital_ledgers.find((l) => l.id === cap)?.name || "Capital ledger"}</td><td className="text-slate-500">Capital Account — {p.net_profit >= 0 ? "profit" : "loss"} transferred</td>
+                  <td className="text-right num">{p.net_profit < 0 ? amt(-p.net_profit) : ""}</td><td className="text-right num">{p.net_profit > 0 ? amt(p.net_profit) : ""}</td></tr>}
                 {!p.lines.length && <tr><td colSpan={4} className="text-center text-slate-500 py-4">No income or expense in this year.</td></tr>}</tbody></table></div>
             {admin ? <div className="flex flex-wrap items-end gap-3">
               <div className="space-y-1.5 min-w-[260px]"><Label>Transfer profit / loss to (capital ledger)</Label><select className="h-11 w-full rounded-md border bg-white px-3 text-sm" value={cap} onChange={(e) => setCap(e.target.value)} data-testid="year-capital-ledger">

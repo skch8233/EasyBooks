@@ -44,6 +44,7 @@ import CaClients from "@/pages/CaClients";
 import ClientProfile from "@/pages/ca/ClientProfile";
 import TdsRules from "@/pages/TdsRules";
 import Approvals from "@/pages/Approvals";
+import AiBooks from "@/pages/AiBooks";
 import GroupsCentres from "@/pages/GroupsCentres";
 import YearClosing from "@/pages/YearClosing";
 import Pricing from "@/pages/Pricing";
@@ -117,6 +118,7 @@ function App() {
             <Route path="reports/analysis" element={<FinancialAnalysis />} />
             <Route path="tds-rules" element={<TdsRules />} />
             <Route path="approvals" element={<Approvals />} />
+            <Route path="ai-books" element={<AiBooks />} />
             <Route path="groups-centres" element={<GroupsCentres />} />
             <Route path="year-closing" element={<YearClosing />} />
             <Route path="reports/:report" element={<Reports />} />

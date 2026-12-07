@@ -45,7 +45,7 @@ export default function ClientProfile() {
       </div>
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="h-auto bg-slate-100 p-1 flex-wrap">
-          {[["ai", "AI Accounting Assistant", Sparkles], ["bank", "Bank Statement Upload", Banknote], ["review", "Review & post", BookOpen], ["ledgers", "Ledgers & rules", BookOpen], ["recon", "Reconciliation", Scale], ["reports", "Reports & sharing", BarChart3]].map(([v, l, I]) =>
+          {[["ai", "Smart Accounting Assistant", Sparkles], ["bank", "Bank Statement Upload", Banknote], ["review", "Review & post", BookOpen], ["ledgers", "Ledgers & rules", BookOpen], ["recon", "Reconciliation", Scale], ["reports", "Reports & sharing", BarChart3]].map(([v, l, I]) =>
             <TabsTrigger key={v} value={v} className="px-4 py-2" data-testid={`client-tab-${v}`}><I className="h-4 w-4 mr-1.5" />{l}</TabsTrigger>)}
         </TabsList>
         <TabsContent value="ai" className="mt-5"><AiAssistant bid={bid} ro={ro} role={p.role} openBooks={open} toBank={(t) => setTab(t || "bank")} /></TabsContent>

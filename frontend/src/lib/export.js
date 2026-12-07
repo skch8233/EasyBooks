@@ -2,6 +2,8 @@ import * as XLSX from "xlsx";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
+export const fileBase = (t) => t.replace(/\s*&\s*/g, " and ").replace(/[^A-Za-z0-9-]+/g, "_").replace(/^_+|_+$/g, "");
+
 // sections: [{ title, columns: [{key,label,num}], rows: [{...}], footer: {...} }]
 const cell = (v, num) => (num ? (v === "" || v == null ? "" : Number(v)) : v ?? "");
 const pdfCell = (v, num) =>
@@ -20,7 +22,7 @@ export function exportExcel(title, subtitle, sections) {
   ws["!cols"] = Array(8).fill({ wch: 20 });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Report");
-  XLSX.writeFile(wb, `${title.replace(/\s+/g, "_")}.xlsx`);
+  XLSX.writeFile(wb, `${fileBase(title)}.xlsx`);
 }
 
 export function exportPdf(title, subtitle, sections, company) {
@@ -49,5 +51,5 @@ export function exportPdf(title, subtitle, sections, company) {
     });
     y = doc.lastAutoTable.finalY + 20;
   });
-  doc.save(`${title.replace(/\s+/g, "_")}.pdf`);
+  doc.save(`${fileBase(title)}.pdf`);
 }

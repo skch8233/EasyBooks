@@ -6,7 +6,6 @@ import logging
 import math
 import os
 import re
-import tempfile
 from typing import List, Literal, Optional
 
 from dotenv import load_dotenv
@@ -22,9 +21,7 @@ load_dotenv()
 log = logging.getLogger("ai_acct")
 router = APIRouter(prefix="/api")
 GST_RATE = 18
-DEFAULTS = {"credits_per_page": 1, "instruction_credits": 3, "packs": [{"key": "p500", "credits": 500, "price": 499}, {"key": "p2000", "credits": 2000, "price": 1499}]}
-READER = ("gemini", "gemini-3-flash-preview")
-THINKER = ("anthropic", "claude-sonnet-5-5")
+DEFAULTS = {"credits_per_page": 1, "instruction_credits": 3, "chat_credits": 1, "packs": [{"key": "p500", "credits": 500, "price": 499}, {"key": "p2000", "credits": 2000, "price": 1499}]}
 SLABS = (0, 0.25, 3, 5, 12, 18, 28, 40)
 MAX_PAGES = 50
 JOURNAL_ACCOUNTS = {"purchase": ("direct_expense", "indirect_expense", "fixed_assets", "current_assets"), "sales": ("direct_income", "indirect_income", "fixed_assets", "current_assets")}
@@ -43,7 +40,24 @@ async def ai_settings() -> dict:
 
 
 def _home(user) -> str:
-    return user.get("home_business_id") or user["business_id"]
+    return user.get("wallet") or user.get("home_business_id") or user["business_id"]
+
+
+async def wallet_key(bid: str) -> str:
+    """CA firms and standalone businesses use their own id; a CA client's own-books wallet is 'own:<id>' so it is never moved to the firm."""
+    if any(f["id"] == bid for f in await ca_firms()):
+        return bid
+    return f"own:{bid}" if await firms_of(bid) else bid
+
+
+async def ai_ctx(bid: str, user=Depends(ANY)) -> dict:
+    """'own' = the business's own books (Round 28 Phase 3); anything else = a CA client profile."""
+    if bid != "own":
+        return await client_ctx(bid, user)
+    b = await db.businesses.find_one({"id": user["business_id"]}, {"_id": 0, "industry_mode": 1}) or {}
+    if b.get("industry_mode") == "billing":
+        raise HTTPException(403, "AI accounting is available with full accounting. Billing Only businesses can switch in Settings > Business type.")
+    return {**user, "home_business_id": user["business_id"], "wallet": await wallet_key(user["business_id"]), "own_books": True}
 
 
 async def _balance(home: str) -> float:
@@ -57,7 +71,28 @@ async def _credit(home: str, credits: float, kind: str, user: dict, note: str = 
                                        "by": user.get("name"), "at": now_iso()})
 
 
+async def _remember(bid: str, t: dict) -> dict:
+    """Vendor -> ledger memory: reuse the account and GST treatment of this party's last approved bill."""
+    if not t.get("party") or t.get("account_ledger"):
+        return t
+    q = {"business_id": bid, "status": "posted", "$or": [{"source.party": {"$regex": f"^{re.escape(t['party'])}$", "$options": "i"}}] +
+         ([{"source.party_gstin": t["party_gstin"]}] if t.get("party_gstin") else [])}
+    prev = await db.ai_entries.find_one(q, {"_id": 0, "plan": 1, "gst": 1}, sort=[("created_at", -1)])
+    if prev and (prev["plan"].get("account") or {}).get("name"):
+        t["account_ledger"], t["account_group"] = prev["plan"]["account"]["name"], prev["plan"]["account"].get("group")
+        t["type"] = "expense" if t["account_group"] not in ("purchase", "sales") and t.get("type") == "purchase" else t.get("type")
+        t["remembered"] = True
+        if (prev.get("gst") or {}).get("confirmed"):
+            t["gst"] = {**(t.get("gst") or {}), "hsn": (t.get("gst") or {}).get("hsn") or prev["gst"].get("hsn"), "prev_itc": prev["gst"].get("itc")}
+    return t
+
+
 async def _charge(ctx: dict, credits: float, note: str):
+    """Free system: no credits are charged any more (past credit records are kept untouched)."""
+    return
+
+
+async def _old_charge(ctx: dict, credits: float, note: str):
     home = _home(ctx)
     w = await db.ai_wallets.find_one_and_update({"business_id": home, "balance": {"$gte": credits}}, {"$inc": {"balance": -credits}})
     if not w:
@@ -68,6 +103,10 @@ async def _charge(ctx: dict, credits: float, note: str):
 
 
 async def _refund(ctx: dict, credits: float, note: str):
+    return
+
+
+async def _old_refund(ctx: dict, credits: float, note: str):
     await _credit(_home(ctx), credits, "refund", ctx, note, ctx["business_id"])
 
 
@@ -89,10 +128,8 @@ def _json(text: str):
         return json.loads(m.group(0))
 
 
-async def _ask(model, system: str, text: str, files=None) -> dict:
-    from emergentintegrations.llm.chat import LlmChat, UserMessage
-    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=new_id(), system_message=system).with_model(*model)
-    return _json(await chat.send_message(UserMessage(text=text, file_contents=files or [])))
+async def _ask(*_a, **_k) -> dict:
+    raise HTTPException(410, "AI models are switched off - this system is fully free and rule-based")
 
 
 GROUP_KEYS = ", ".join(f"{k} ({g['name']})" for k, g in GROUP_MAP.items())
@@ -103,7 +140,8 @@ READ_PROMPT = """Return JSON: {"doc_type": "sales_invoice|purchase_invoice|expen
 "summary": "one line", "transactions": [{"date": "YYYY-MM-DD", "type": "sales|purchase|expense|payment|receipt|journal|contra",
 "party": "other party name", "party_gstin": "", "invoice_no": "", "narration": "short", "taxable": 0, "cgst": 0, "sgst": 0, "igst": 0, "total": 0,
 "paid_by": "cash|bank|credit|unknown", "seller": "", "seller_gstin": "", "buyer": "", "buyer_gstin": "", "account_ledger": "sales/purchase/expense/income/asset ledger name e.g. Purchase, Rent, Electricity, Furniture",
-"account_group": "one key from the list", "lines": [{"ledger": "", "group": "", "debit": 0, "credit": 0}], "confidence": 0.0, "question": "ask the CA only if something is unclear"}]}
+"account_group": "one key from the list", "lines": [{"ledger": "", "group": "", "debit": 0, "credit": 0}], "confidence": 0.0, "question": "ask the CA only if something is unclear",
+"gst": {"hsn": "HSN/SAC printed or most likely", "rcm": false, "rcm_reason": "only if the bill says reverse charge or it is GTA/legal/security"}}]}
 Rules: 'type' is from the books' owner's view ({owner}{owner_gstin}). Always fill seller and buyer as printed. If the owner is neither the seller
 nor the buyer, do not guess: put your best guess in 'type' but ask in 'question' whether this document belongs in the owner's books. Sales = owner sold; purchase = owner bought goods for resale/production; expense = bill for a service or
 running cost; asset purchases are type purchase with account_group fixed_assets. Fill 'lines' only for journal/contra. Group keys: {groups}.
@@ -280,7 +318,10 @@ async def _save_entry(bid, doc_id, t, ledgers, eid=None, by="AI", confirmed=Fals
     eid = eid or new_id()
     plan = _propose(t, ledgers)
     issues = await _issues(bid, plan, t, eid)
-    e = {"id": eid, "business_id": bid, "doc_id": doc_id, "source": t, "plan": plan, "issues": issues, "status": _status(issues, confirmed), "confirmed": confirmed,
+    import ai_gst
+    st = await db.settings.find_one({"business_id": bid}, {"_id": 0, "state": 1}) or {}
+    gst = ai_gst.suggest(t, plan, await _owner(bid), st.get("state", "")) if plan["voucher_type"] in ("sales", "purchase") else None
+    e = {"id": eid, "business_id": bid, "doc_id": doc_id, "source": t, "plan": plan, "issues": issues, "status": _status(issues, confirmed), "confirmed": confirmed, "gst": gst,
          "created_by": by, "created_at": now_iso(), "history": [{"at": now_iso(), "by": by, "action": "created"}]}
     await db.ai_entries.replace_one({"id": eid}, e, upsert=True)
     return e
@@ -347,18 +388,9 @@ async def _process(doc_id: str, ctx: dict, data: bytes, kind: str, text: Optiona
     prompt = READ_PROMPT.replace("{owner}", biz["name"] or "the client").replace("{owner_gstin}", f", GSTIN {biz['gstin']}" if biz["gstin"] else "").replace("{groups}", GROUP_KEYS).replace("{rules}", rule_txt)
     path = None
     try:
-        from emergentintegrations.llm.chat import FileContentWithMimeType
-        files = []
-        if kind == "sheet":
-            prompt += "\n\nSpreadsheet / CSV content:\n" + text
-        else:
-            suffix = ".pdf" if kind == "pdf" else "." + (doc["type"].split("/")[-1] if doc.get("type") in IMAGE_TYPES else "png")
-            fd, path = tempfile.mkstemp(suffix=suffix)
-            with os.fdopen(fd, "wb") as f:
-                f.write(data)
-            files = [FileContentWithMimeType(file_path=path, mime_type="application/pdf" if kind == "pdf" else doc.get("type") or "image/png")]
-        res = await _ask(READER, READ_SYS, prompt, files)
-        txns = [_party_check(_apply_rules(t, rules), biz) for t in (res.get("transactions") or []) if isinstance(t, dict)][:500]
+        import doc_reader
+        res = await asyncio.to_thread(doc_reader.read, data, kind, text or "", biz)
+        txns = [_party_check(await _remember(bid, _apply_rules(t, rules)), biz) for t in (res.get("transactions") or []) if isinstance(t, dict)][:500]
         ledgers = await _ledger_list(bid)
         n = 0
         for t in txns:
@@ -377,7 +409,7 @@ async def _process(doc_id: str, ctx: dict, data: bytes, kind: str, text: Optiona
 
 
 @router.post("/ca/clients/{bid}/ai/docs")
-async def upload_docs(files: List[UploadFile] = File(...), note: str = Form(""), ctx=Depends(client_ctx)):
+async def upload_docs(files: List[UploadFile] = File(...), note: str = Form(""), ctx=Depends(ai_ctx)):
     _w(ctx)
     if not files or len(files) > 20:
         raise HTTPException(400, "Upload 1 to 20 files at a time")
@@ -399,7 +431,7 @@ async def upload_docs(files: List[UploadFile] = File(...), note: str = Form(""),
         if pages > MAX_PAGES:
             raise HTTPException(400, f"{name} has {pages} pages - split it into files of up to {MAX_PAGES} pages")
         prepared.append((f, data, name, kind, pages, text))
-    need = sum(p[4] for p in prepared) * st["credits_per_page"]
+    need = 0
     await _charge(ctx, need, f"Read {len(prepared)} document(s), {sum(p[4] for p in prepared)} page(s)")
     out = []
     from routes_admin import APP_NAME, _storage
@@ -410,7 +442,7 @@ async def upload_docs(files: List[UploadFile] = File(...), note: str = Form(""),
                               headers={"Content-Type": f.content_type or "application/octet-stream"}).json().get("path")
         except Exception:
             stored = None
-        doc = {"id": did, "business_id": ctx["business_id"], "name": name, "type": f.content_type, "kind": kind, "pages": pages, "credits": pages * st["credits_per_page"],
+        doc = {"id": did, "business_id": ctx["business_id"], "name": name, "type": f.content_type, "kind": kind, "pages": pages, "credits": 0,
                "note": note[:300], "path": stored, "status": "processing", "entries": 0, "by": ctx["name"], "at": now_iso()}
         await db.ai_docs.insert_one({**doc})
         task = asyncio.create_task(_process(did, ctx, data, kind, text))
@@ -421,12 +453,12 @@ async def upload_docs(files: List[UploadFile] = File(...), note: str = Form(""),
 
 
 @router.get("/ca/clients/{bid}/ai/docs")
-async def list_docs(ctx=Depends(client_ctx)):
+async def list_docs(ctx=Depends(ai_ctx)):
     return [clean(d) for d in await db.ai_docs.find({"business_id": ctx["business_id"]}, NO_ID).sort("at", -1).to_list(500)]
 
 
 @router.delete("/ca/clients/{bid}/ai/docs/{did}")
-async def delete_doc(did: str, ctx=Depends(client_ctx)):
+async def delete_doc(did: str, ctx=Depends(ai_ctx)):
     _w(ctx)
     if await db.ai_entries.find_one({"business_id": ctx["business_id"], "doc_id": did, "status": "approved"}):
         raise HTTPException(400, "Entries from this document are already posted - reverse them first")
@@ -440,7 +472,7 @@ async def delete_doc(did: str, ctx=Depends(client_ctx)):
 
 # ---------- entries ----------
 @router.get("/ca/clients/{bid}/ai/entries")
-async def list_entries(status: str = "", ctx=Depends(client_ctx)):
+async def list_entries(status: str = "", ctx=Depends(ai_ctx)):
     q = {"business_id": ctx["business_id"], **({"status": status} if status else {})}
     return [clean(d) for d in await db.ai_entries.find(q, {"_id": 0, "source": 0}).sort([("plan.date", 1), ("created_at", 1)]).to_list(3000)]
 
@@ -492,7 +524,7 @@ async def _entry(eid, ctx):
 
 
 @router.put("/ca/clients/{bid}/ai/entries/{eid}")
-async def edit_entry(eid: str, body: EntryEdit, ctx=Depends(client_ctx)):
+async def edit_entry(eid: str, body: EntryEdit, ctx=Depends(ai_ctx)):
     _w(ctx)
     e = await _entry(eid, ctx)
     if e["status"] == "approved":
@@ -547,7 +579,10 @@ async def _bill_journal(p, ids, bid):
     gst = await _gst_ids(bid)
     split = {"igst": tax} if p.get("gst_type") == "inter" else {"cgst": D(tax / 2), "sgst": tax - D(tax / 2)}
     buy = p["voucher_type"] == "purchase"
-    lines = [(ids["account"], taxable)]
+    if p.get("itc") == "blocked" and buy:
+        lines, split = [(ids["account"], taxable + tax)], {}
+    else:
+        lines = [(ids["account"], taxable)]
     for k, v in split.items():
         if v > 0:
             if k not in gst:
@@ -615,8 +650,31 @@ async def _approve(eid, ctx):
     return v
 
 
+class GstIn(BaseModel):
+    supply: Literal["intra", "inter", "none"]
+    itc: Literal["eligible", "blocked", "check", "not_applicable"] = "not_applicable"
+    hsn: str = Field("", max_length=10)
+    rcm: bool = False
+
+
+@router.put("/ca/clients/{bid}/ai/entries/{eid}/gst")
+async def confirm_gst(eid: str, body: GstIn, ctx=Depends(ai_ctx)):
+    _w(ctx)
+    e = await _entry(eid, ctx)
+    if e["status"] in ("posted", "rejected"):
+        raise HTTPException(400, "This entry is already " + e["status"])
+    g = {**(e.get("gst") or {}), **body.model_dump(), "confirmed": True, "confirmed_by": ctx["name"], "confirmed_at": now_iso()}
+    plan = {**e["plan"], "itc": body.itc, "hsn": body.hsn, "rcm": body.rcm}
+    if (plan.get("tax") or 0) > 0 and body.supply in ("intra", "inter"):
+        plan["gst_type"] = body.supply
+    await db.ai_entries.update_one({"id": eid}, {"$set": {"gst": g, "plan": plan}, "$push": {"history": {"at": now_iso(), "by": ctx["name"], "action": "gst_confirmed",
+                                                                                                         "note": f"{body.supply} ITC {body.itc}{' RCM' if body.rcm else ''} HSN {body.hsn}"}}})
+    await audit("ai_entry", eid, "gst_confirm", ctx, after=g)
+    return clean(await db.ai_entries.find_one({"id": eid}, NO_ID))
+
+
 @router.post("/ca/clients/{bid}/ai/entries/{eid}/approve")
-async def approve(eid: str, ctx=Depends(client_ctx)):
+async def approve(eid: str, ctx=Depends(ai_ctx)):
     _w(ctx)
     v = await _approve(eid, ctx)
     return {"ok": True, "voucher_no": v["voucher_no"]}
@@ -627,7 +685,7 @@ class IdsIn(BaseModel):
 
 
 @router.post("/ca/clients/{bid}/ai/entries/approve")
-async def approve_many(body: IdsIn, ctx=Depends(client_ctx)):
+async def approve_many(body: IdsIn, ctx=Depends(ai_ctx)):
     _w(ctx)
     done, failed = [], []
     for i in body.ids:
@@ -643,7 +701,7 @@ class ReasonIn(BaseModel):
 
 
 @router.post("/ca/clients/{bid}/ai/entries/{eid}/reject")
-async def reject(eid: str, body: ReasonIn, ctx=Depends(client_ctx)):
+async def reject(eid: str, body: ReasonIn, ctx=Depends(ai_ctx)):
     _w(ctx)
     e = await _entry(eid, ctx)
     if e["status"] in ("approved", "posting"):
@@ -655,7 +713,7 @@ async def reject(eid: str, body: ReasonIn, ctx=Depends(client_ctx)):
 
 
 @router.post("/ca/clients/{bid}/ai/entries/{eid}/reverse")
-async def reverse(eid: str, body: ReasonIn, ctx=Depends(client_ctx)):
+async def reverse(eid: str, body: ReasonIn, ctx=Depends(ai_ctx)):
     _w(ctx)
     e = await _entry(eid, ctx)
     if e["status"] != "approved":
@@ -699,40 +757,54 @@ Reply JSON: {{"explanation": "plain-English summary of what you changed and why"
 Only include keys you need. Use new_entries for year-end adjustments (outstanding/prepaid expenses, accrued income, provisions) when asked."""
 
 
+@router.post("/ca/clients/{bid}/ai/instruct/preview")
+async def instruct_preview(body: InstructIn, ctx=Depends(ai_ctx)):
+    import bank_instr
+    p = bank_instr.parse(body.text)
+    return {"rules": [{k: r.get(k) for k in ("line", "action", "keyword", "side", "ledger", "group")} for r in p["rules"]], "not_understood": p["not_understood"]}
+
+
 @router.post("/ca/clients/{bid}/ai/instruct")
-async def instruct(body: InstructIn, ctx=Depends(client_ctx)):
+async def instruct(body: InstructIn, ctx=Depends(ai_ctx)):
+    """Free, rule-based instructions (same simple forms as the bank instruction box) applied to draft entries."""
+    import bank_instr
     _w(ctx)
     bid = ctx["business_id"]
-    st = await ai_settings()
-    await _charge(ctx, st["instruction_credits"], f"AI instruction: {body.text[:60]}")
+    parsed = bank_instr.parse(body.text)
+    if not parsed["rules"]:
+        raise HTTPException(400, "No instruction understood. Use forms like 'ZOMATO = Staff Welfare (expense)', 'Treat AMAZON as Office Expenses' or 'Ignore SWEEP'.")
     ledgers = await _ledger_list(bid)
     drafts = await db.ai_entries.find({"business_id": bid, "status": {"$in": ["review", "ready"]}}, NO_ID).to_list(400)
-    biz = await db.businesses.find_one({"id": bid}, {"_id": 0, "name": 1, "business_type": 1})
-    prompt = THINK_PROMPT.format(text=body.text, client=f"{biz.get('name')} ({biz.get('business_type') or 'business'})", groups=GROUP_KEYS,
-                                 ledgers="; ".join(f"{l['id']} | {l['name']} | {l['group']}" for l in ledgers[:600]),
-                                 entries=json.dumps([_brief(e) for e in drafts], ensure_ascii=False))
-    try:
-        res = await _ask(THINKER, THINK_SYS, prompt)
-    except Exception:
-        log.exception("AI instruction failed")
-        await _refund(ctx, st["instruction_credits"], "Refund: AI instruction failed")
-        raise HTTPException(502, "The AI could not complete this instruction just now. Credits refunded - please try again.")
-    try:
-        changes = await _apply_instruction(res, ctx, ledgers, {e["id"]: e for e in drafts})
-    except Exception:
-        log.exception("Applying AI instruction failed")
-        await _refund(ctx, st["instruction_credits"], "Refund: AI instruction could not be applied")
-        raise HTTPException(502, "The AI's changes could not be applied. Credits refunded - please rephrase and try again.")
-    rule = res.get("rule") or {}
-    if body.remember or (rule.get("party_contains") and (rule.get("type") or rule.get("account_ledger"))):
-        await db.ai_rules.insert_one({"id": new_id(), "business_id": bid, "text": body.text, **{k: rule.get(k, "") for k in ("party_contains", "type", "account_ledger", "account_group")},
-                                      "by": ctx["name"], "at": now_iso()})
-        changes.append("Saved as a standing rule for future documents")
-    rec = {"id": new_id(), "business_id": bid, "text": body.text, "explanation": (res.get("explanation") or "")[:2000], "changes": changes,
-           "questions": [q[:300] for q in (res.get("questions") or [])][:10], "credits": st["instruction_credits"], "by": ctx["name"], "at": now_iso()}
+    res, changes = {"entry_updates": []}, []
+    for e in drafts:
+        t = e["source"]
+        text = " ".join(str(x or "") for x in (t.get("party"), t.get("narration"), (e["plan"].get("party") or {}).get("name"), e["plan"].get("narration")))
+        for r in parsed["rules"]:
+            if not bank_instr.hit({**r, "side": "both"}, text, True):
+                continue
+            r["count"] = r.get("count", 0) + 1
+            if r["action"] == "ignore":
+                await db.ai_entries.update_one({"id": e["id"]}, {"$set": {"status": "rejected", "reject_reason": f"Instruction: {r['line']}"},
+                                                                 "$push": {"history": {"at": now_iso(), "by": ctx["name"], "action": "rejected by instruction"}}})
+                changes.append(f"Entry {e['plan'].get('date')} {e['plan'].get('amount') or 0:,.2f}: skipped ({r['line']})")
+            elif r.get("group") in ("sundry_debtors", "sundry_creditors"):
+                res["entry_updates"].append({"id": e["id"], "party_name": r["ledger"], "party_group": r["group"]})
+            else:
+                res["entry_updates"].append({"id": e["id"], "account_name": r["ledger"], "account_group": r.get("group") or e["plan"].get("account", {}).get("group") or ""})
+            break
+    changes += await _apply_instruction(res, ctx, ledgers, {e["id"]: e for e in drafts})
+    if body.remember:
+        for r in parsed["rules"]:
+            if r["action"] == "map":
+                await db.ai_rules.insert_one({"id": new_id(), "business_id": bid, "text": r["line"], "party_contains": r["keyword"], "type": "",
+                                              "account_ledger": r["ledger"], "account_group": r.get("group") or "", "by": ctx["name"], "at": now_iso()})
+        changes.append("Saved as standing rules for future documents")
+    rec = {"id": new_id(), "business_id": bid, "text": body.text, "explanation": f"{len(parsed['rules'])} rule(s) understood, {sum(r.get('count', 0) for r in parsed['rules'])} draft(s) matched",
+           "changes": changes or ["No draft entries matched these rules"], "questions": [f"Not understood: {l}" for l in parsed["not_understood"]], "credits": 0,
+           "by": ctx["name"], "at": now_iso()}
     await db.ai_instructions.insert_one({**rec})
     await audit("ai_instruction", rec["id"], "apply", ctx, after={"text": body.text, "changes": changes})
-    return {**rec, "balance": await _balance(_home(ctx))}
+    return clean(rec)
 
 
 def _src_of(e) -> dict:
@@ -786,8 +858,8 @@ async def _apply_instruction(res, ctx, ledgers, drafts) -> list:
             t["party_group"] = u["party_group"]
         t["confidence"] = max(_num(t.get("confidence")), 0.8)
         t.pop("question", None)
-        await _save_entry(bid, e["doc_id"], t, ledgers, eid=e["id"], by="AI instruction")
-        await db.ai_entries.update_one({"id": e["id"]}, {"$set": {"history": e["history"] + [{"at": now_iso(), "by": ctx["name"], "action": "changed by AI instruction"}]}})
+        await _save_entry(bid, e["doc_id"], t, ledgers, eid=e["id"], by="Instruction")
+        await db.ai_entries.update_one({"id": e["id"]}, {"$set": {"history": e["history"] + [{"at": now_iso(), "by": ctx["name"], "action": "changed by instruction"}]}})
         out.append(f"Entry {e['plan'].get('date')} {e['plan'].get('amount'):,.2f}: updated")
     for n in (res.get("new_entries") or [])[:50]:
         t = {"type": n.get("type") or "journal", "date": n.get("date"), "narration": n.get("narration"), "lines": n.get("lines") or [], "confidence": 0.75,
@@ -798,17 +870,17 @@ async def _apply_instruction(res, ctx, ledgers, drafts) -> list:
 
 
 @router.get("/ca/clients/{bid}/ai/instructions")
-async def instructions(ctx=Depends(client_ctx)):
+async def instructions(ctx=Depends(ai_ctx)):
     return [clean(d) for d in await db.ai_instructions.find({"business_id": ctx["business_id"]}, NO_ID).sort("at", -1).to_list(100)]
 
 
 @router.get("/ca/clients/{bid}/ai/rules")
-async def rules(ctx=Depends(client_ctx)):
+async def rules(ctx=Depends(ai_ctx)):
     return [clean(d) for d in await db.ai_rules.find({"business_id": ctx["business_id"]}, NO_ID).to_list(200)]
 
 
 @router.delete("/ca/clients/{bid}/ai/rules/{rid}")
-async def delete_rule(rid: str, ctx=Depends(client_ctx)):
+async def delete_rule(rid: str, ctx=Depends(ai_ctx)):
     _w(ctx)
     await db.ai_rules.delete_one({"id": rid, "business_id": ctx["business_id"]})
     return {"ok": True}
@@ -821,7 +893,7 @@ class MergeIn(BaseModel):
 
 
 @router.post("/ca/clients/{bid}/ai/ledgers/merge")
-async def merge(body: MergeIn, ctx=Depends(client_ctx)):
+async def merge(body: MergeIn, ctx=Depends(ai_ctx)):
     _w(ctx)
     bid = ctx["business_id"]
     a = await db.ledgers.find_one({"id": body.from_id, "business_id": bid, "active": True}, NO_ID)
@@ -860,7 +932,7 @@ class LedgerEdit(BaseModel):
 
 
 @router.put("/ca/clients/{bid}/ai/ledgers/{lid}")
-async def edit_ledger(lid: str, body: LedgerEdit, ctx=Depends(client_ctx)):
+async def edit_ledger(lid: str, body: LedgerEdit, ctx=Depends(ai_ctx)):
     _w(ctx)
     from routes_ledgers import LedgerIn, update_ledger
     l = await db.ledgers.find_one({"id": lid, "business_id": ctx["business_id"]}, NO_ID)
@@ -873,7 +945,7 @@ async def edit_ledger(lid: str, body: LedgerEdit, ctx=Depends(client_ctx)):
 
 
 @router.delete("/ca/clients/{bid}/ai/ledgers/{lid}")
-async def remove_ledger(lid: str, ctx=Depends(client_ctx)):
+async def remove_ledger(lid: str, ctx=Depends(ai_ctx)):
     _w(ctx)
     from routes_ledgers import deactivate_ledger
     await deactivate_ledger(lid, user=ctx)
@@ -881,7 +953,7 @@ async def remove_ledger(lid: str, ctx=Depends(client_ctx)):
 
 
 @router.get("/ca/clients/{bid}/ai/ledgers")
-async def ai_ledgers(ctx=Depends(client_ctx)):
+async def ai_ledgers(ctx=Depends(ai_ctx)):
     bid = ctx["business_id"]
     rows = await db.vouchers.aggregate([{"$match": {"business_id": bid, "status": "active"}}, {"$unwind": "$entries"}, {"$group": {"_id": "$entries.ledger_id", "n": {"$sum": 1}}}]).to_list(None)
     used = {r["_id"]: r["n"] for r in rows}
@@ -912,7 +984,7 @@ async def _fy(bid, fy_id=None):
 
 
 @router.get("/ca/clients/{bid}/ai/summary")
-async def summary(fy_id: str = "", ctx=Depends(client_ctx)):
+async def summary(fy_id: str = "", ctx=Depends(ai_ctx)):
     from routes_reports import closing_signed
     bid = ctx["business_id"]
     fy = await _fy(bid, fy_id or None)
@@ -947,7 +1019,7 @@ class FinalIn(BaseModel):
 
 
 @router.post("/ca/clients/{bid}/ai/final/approve")
-async def approve_final(body: FinalIn, ctx=Depends(client_ctx)):
+async def approve_final(body: FinalIn, ctx=Depends(ai_ctx)):
     if ctx["role"] != "admin":
         raise HTTPException(403, "Only the CA admin can approve final accounts")
     s = await summary(body.fy_id, ctx)
@@ -962,7 +1034,7 @@ async def approve_final(body: FinalIn, ctx=Depends(client_ctx)):
 
 
 @router.post("/ca/clients/{bid}/ai/final/reopen")
-async def reopen_final(body: FinalIn, ctx=Depends(client_ctx)):
+async def reopen_final(body: FinalIn, ctx=Depends(ai_ctx)):
     if ctx["role"] != "admin":
         raise HTTPException(403, "Only the CA admin can reopen final accounts")
     r = await db.ai_finals.update_one({"business_id": ctx["business_id"], "fy_id": body.fy_id, "status": "approved"},
@@ -977,7 +1049,7 @@ async def reopen_final(body: FinalIn, ctx=Depends(client_ctx)):
 # ---------- wallet & top-up ----------
 @router.get("/ai/wallet")
 async def wallet(user=Depends(ANY)):
-    home = _home(user)
+    home = await wallet_key(_home(user))
     usage = await db.ai_credit_log.aggregate([{"$match": {"business_id": home, "kind": {"$in": ["usage", "refund"]}}}, {"$group": {"_id": "$client_bid", "used": {"$sum": "$credits"}}}]).to_list(None)
     names = {b["id"]: b["name"] for b in await db.businesses.find({"id": {"$in": [u["_id"] for u in usage]}}, {"_id": 0, "id": 1, "name": 1}).to_list(1000)}
     from billing import _rzp
@@ -1007,8 +1079,8 @@ async def topup_order(body: PackIn, user=Depends(ANY)):
     client, kid = _rzp()
     if not client:
         raise HTTPException(503, "Online top-up is not switched on yet. Pay by bank transfer or cash and support will add the credits for you.")
-    order = client.order.create({"amount": int(round(pack["total"] * 100)), "currency": "INR", "payment_capture": 1, "notes": {"business_id": _home(user), "ai_pack": pack["key"]}})
-    await db.ai_payments.insert_one({"id": new_id(), "business_id": _home(user), "order_id": order["id"], "pack": pack, "status": "created", "at": now_iso()})
+    order = client.order.create({"amount": int(round(pack["total"] * 100)), "currency": "INR", "payment_capture": 1, "notes": {"business_id": (await wallet_key(_home(user))), "ai_pack": pack["key"]}})
+    await db.ai_payments.insert_one({"id": new_id(), "business_id": (await wallet_key(_home(user))), "order_id": order["id"], "pack": pack, "status": "created", "at": now_iso()})
     return {"order_id": order["id"], "amount": order["amount"], "currency": "INR", "key_id": kid, "pack": pack}
 
 
@@ -1029,13 +1101,13 @@ async def topup_verify(body: VerifyIn, user=Depends(ANY)):
         client.utility.verify_payment_signature(body.model_dump())
     except Exception:
         raise HTTPException(400, "Payment verification failed")
-    pay = await db.ai_payments.find_one_and_update({"order_id": body.razorpay_order_id, "business_id": _home(user), "status": "created"},
+    pay = await db.ai_payments.find_one_and_update({"order_id": body.razorpay_order_id, "business_id": (await wallet_key(_home(user))), "status": "created"},
                                                    {"$set": {"status": "paid", "payment_id": body.razorpay_payment_id, "paid_at": now_iso()}})
     if not pay:
-        return {"ok": True, "already": True, "balance": await _balance(_home(user))}
-    await _credit(_home(user), pay["pack"]["credits"], "topup", user, f"Online top-up {pay['pack']['credits']} credits", ref=body.razorpay_payment_id)
-    await audit("ai_credits", _home(user), "topup", user, note=f"{pay['pack']['credits']} credits, Rs {pay['pack']['total']}")
-    return {"ok": True, "balance": await _balance(_home(user))}
+        return {"ok": True, "already": True, "balance": await _balance((await wallet_key(_home(user))))}
+    await _credit((await wallet_key(_home(user))), pay["pack"]["credits"], "topup", user, f"Online top-up {pay['pack']['credits']} credits", ref=body.razorpay_payment_id)
+    await audit("ai_credits", (await wallet_key(_home(user))), "topup", user, note=f"{pay['pack']['credits']} credits, Rs {pay['pack']['total']}")
+    return {"ok": True, "balance": await _balance((await wallet_key(_home(user))))}
 
 
 # ---------- super admin ----------
@@ -1048,6 +1120,7 @@ class PackDef(BaseModel):
 class AiSettingsIn(BaseModel):
     credits_per_page: float = Field(gt=0, le=100)
     instruction_credits: float = Field(ge=2, le=5)
+    chat_credits: float = Field(1, gt=0, le=20)
     packs: List[PackDef] = Field(min_length=1, max_length=10)
 
 
@@ -1056,7 +1129,8 @@ async def super_ai(user=Depends(SUPER)):
     firms = await ca_firms()
     fids = {f["id"] for f in firms}
     ws = await db.ai_wallets.find({}, NO_ID).to_list(2000)
-    names = {b["id"]: b for b in await db.businesses.find({"id": {"$in": [w["business_id"] for w in ws]}}, {"_id": 0, "id": 1, "name": 1, "owner_email": 1}).to_list(2000)}
+    names = {b["id"]: b for b in await db.businesses.find({"id": {"$in": [w["business_id"].removeprefix("own:") for w in ws]}}, {"_id": 0, "id": 1, "name": 1, "owner_email": 1}).to_list(2000)}
+    names.update({f"own:{k}": {**v, "name": f"{v['name']} (own books)"} for k, v in list(names.items())})
     used = {r["_id"]: -r["n"] for r in await db.ai_credit_log.aggregate([{"$match": {"kind": {"$in": ["usage", "refund"]}}}, {"$group": {"_id": "$business_id", "n": {"$sum": "$credits"}}}]).to_list(None)}
     stranded = []
     for w in ws:
@@ -1163,6 +1237,7 @@ class GrantIn(BaseModel):
     amount: float = Field(0, ge=0)
     note: str = ""
     firm_id: str = ""
+    own_books: bool = False
 
 
 @router.get("/super/ai/target")
@@ -1175,6 +1250,14 @@ async def super_target(business_id: str, firm_id: str = "", user=Depends(SUPER))
 
 @router.post("/super/ai/credits")
 async def super_grant(body: GrantIn, user=Depends(SUPER)):
+    if body.own_books:
+        b = await db.businesses.find_one({"id": body.business_id}, {"_id": 0, "id": 1, "name": 1})
+        if not b:
+            raise HTTPException(404, "Organization not found")
+        key = await wallet_key(b["id"])
+        await _credit(key, body.credits, "manual", user, f"Added by support for own books: {body.note or 'payment received'} (Rs {body.amount:g})", ref=body.reference)
+        await audit("ai_credits", b["id"], "manual_add_own", user, after={**body.model_dump(), "wallet": key})
+        return {"ok": True, "credited_business_id": key, "credited_name": f"{b['name']} (own books)", "redirected_from": None, "balance": await _balance(key)}
     t = await credit_target(body.business_id, body.firm_id)
     if not t["target"]:
         raise HTTPException(409, f"{t['client']['name']} is managed by {len(t['firms'])} CA firms - choose which firm gets the credits")

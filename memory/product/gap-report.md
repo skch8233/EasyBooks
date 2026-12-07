@@ -266,3 +266,11 @@ Paths: `B:` = /app/backend, `F:` = /app/frontend/src.
   - **Phase 10 (security and testing):** login history, automatic backups and monitoring, per-user permissions, performance tests.
   - **Section 10 (industries):** real estate, transport and hospitality packs.
 - Open items carried from Round 27 Phase B (paused at a stable point): final testing-agent pass, full serial regression re-run, and a deployment check that MSG_ENCRYPTION_KEY reaches production.
+
+## Update — Round 28 Phase 3 (Dec 2026)
+- Document reading (PDF/scan/photo/Excel/CSV, multi-bill): BUILT, free (backend/doc_reader.py)
+- Instructions: BUILT, rule-based (ai_acct.py instruct + bank_instr.parse)
+- GST suggestions: BUILT, rules (backend/ai_gst.py, GstPanel.jsx)
+- Ask Your Books → Quick Answers: BUILT (backend/ai_chat.py, components/ai/AskBooks.jsx)
+- Credit screens: HIDDEN (records kept)
+- Bulk bill processing: MISSING → Phase 3b

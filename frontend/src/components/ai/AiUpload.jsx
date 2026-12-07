@@ -20,7 +20,7 @@ export const AiUpload = ({ bid, ro, docs, onChange, toBank }) => {
     setBusy(true);
     try {
       const { data } = await api.post(`/ca/clients/${bid}/ai/docs`, fd);
-      toast.success(`${data.docs.length} document(s) sent to AI · ${data.credits_used} credits used`);
+      toast.success(`${data.docs.length} document(s) sent for reading (free)`);
       setFiles([]); setNote(""); if (ref.current) ref.current.value = ""; onChange();
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
@@ -29,10 +29,10 @@ export const AiUpload = ({ bid, ro, docs, onChange, toBank }) => {
     <div className="grid gap-4 lg:grid-cols-5">
       <Card className="lg:col-span-2 space-y-3" data-testid="ai-upload-card">
         <div className="font-semibold">Upload documents</div>
-        <p className="text-sm text-slate-500">Invoices, bills, receipts, vouchers, handwritten notes, scans, Excel or CSV. Up to 20 files at a time, 1 credit per page.</p>
+        <p className="text-sm text-slate-500">Invoices, bills, receipts, vouchers, handwritten notes, scans, Excel or CSV. Up to 20 files at a time.</p>
         {!ro && <>
           <input ref={ref} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv" onChange={(e) => setFiles([...e.target.files])} className="block w-full text-sm" data-testid="ai-upload-input" />
-          <Input placeholder="Note for the AI (optional), e.g. all bills are for the Pune branch" value={note} onChange={(e) => setNote(e.target.value)} data-testid="ai-upload-note" />
+          <Input placeholder="Note (optional), e.g. all bills are for the Pune branch" value={note} onChange={(e) => setNote(e.target.value)} data-testid="ai-upload-note" />
           <Button onClick={send} disabled={!files.length || busy} data-testid="ai-upload-submit"><FileUp className="h-4 w-4 mr-1" />{busy ? "Uploading..." : `Read ${files.length || ""} file(s) with AI`}</Button>
         </>}
         <p className="text-xs text-slate-500">Bank statements? Use <button className="text-primary font-semibold underline" onClick={toBank} data-testid="ai-to-bank">Bank Statement Upload</button> - it reads every bank's layout for free and feeds reconciliation here.</p>

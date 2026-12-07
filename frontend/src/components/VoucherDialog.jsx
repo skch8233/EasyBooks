@@ -20,7 +20,7 @@ export const VoucherDialog = ({ id, onClose, onChanged }) => {
   const reverse = async () => {
     try {
       const { data } = await api.post(`/vouchers/${id}/reverse`, rev);
-      toast.success(`Reversed by ${data.voucher_no}`);
+      toast.success(data.pending_approval ? data.message : `Reversed by ${data.voucher_no}`);
       onChanged?.();
       onClose();
     } catch (e) { toast.error(errMsg(e)); }
@@ -95,7 +95,7 @@ export const VoucherDialog = ({ id, onClose, onChanged }) => {
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <WhatsAppButton voucher={v} testid="dialog-whatsapp-button" />
               <Button variant="outline" onClick={() => printVoucher(v, settings)} data-testid="dialog-print-button"><Printer className="h-4 w-4 mr-1" /> Print</Button>
-              {canWrite && v.status === "active" && !v.closing && !v.reversed_by_no && !["sales", "purchase", "credit_note", "debit_note"].includes(v.voucher_type) &&
+              {canWrite && v.status === "active" && !v.closing && !v.reversed_by_no && !v.reverses && !["sales", "purchase", "credit_note", "debit_note"].includes(v.voucher_type) &&
                 <Button variant="outline" onClick={() => setRev({ date: v.date, reason: "" })} data-testid="dialog-reverse-button"><Undo2 className="h-4 w-4 mr-1" /> Reverse</Button>}
               {canWrite && v.status === "active" && !v.closing && <>
                 <Button variant="outline" onClick={() => nav(`/voucher/edit/${v.id}`)} data-testid="dialog-edit-button"><Pencil className="h-4 w-4 mr-1" /> Edit</Button>

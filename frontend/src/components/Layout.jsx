@@ -31,6 +31,7 @@ const NAV = [
   { to: "/eway-bill", label: "E-way Bill", icon: Package, id: "eway" },
   { to: "/tds-rules", label: "TDS Rules & Warnings", icon: Receipt, id: "tds-rules" },
   { to: "/reports/gstr-3b", label: "GST Returns", icon: Landmark, id: "gst", match: (p) => p.startsWith("/reports/gstr") },
+  { to: "/ai-books", label: "Smart Accounting", icon: BarChart3, id: "ai-books" },
   { to: "/approvals", label: "Approvals", icon: ShieldCheck, id: "approvals" },
   { to: "/groups-centres", label: "Groups & Cost Centres", icon: BookUser, id: "groups-centres" },
   { to: "/year-closing", label: "Year-end Closing", icon: BarChart3, id: "year-closing" },
@@ -61,7 +62,7 @@ const MFG_NAV = [
 ];
 
 const GROUPS = [
-  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers"] },
+  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers", "ai-books"] },
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "groups-centres", "stock", "reminders", "erp"] },
   { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "tds-rules", "eway"] },

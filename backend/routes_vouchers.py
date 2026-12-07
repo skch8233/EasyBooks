@@ -198,6 +198,10 @@ class ReverseIn(BaseModel):
 
 @router.post("/{vid}/reverse")
 async def reverse_voucher(vid: str, body: ReverseIn, user=Depends(WRITE)):
+    return await do_reverse(vid, body, user)
+
+
+async def do_reverse(vid: str, body: ReverseIn, user: dict, _approved: bool = False):
     bid = user["business_id"]
     o = await db.vouchers.find_one({"id": vid, "business_id": bid}, NO_ID)
     if not o:
@@ -208,6 +212,8 @@ async def reverse_voucher(vid: str, body: ReverseIn, user=Depends(WRITE)):
         raise HTTPException(400, "Sales and purchase invoices are reversed with a credit note / debit note, not a reversing entry")
     if o.get("reversed_by"):
         raise HTTPException(400, f"Already reversed by {o.get('reversed_by_no', 'another voucher')}")
+    if o.get("reverses"):
+        raise HTTPException(400, f"This is the reversal of {o.get('reverses_no', 'another voucher')} - a reversal cannot be reversed. Cancel it instead.")
     if body.date < o["date"]:
         raise HTTPException(400, "The reversal date cannot be before the original voucher date")
     rv = VoucherIn(voucher_type="journal", date=body.date, narration=f"Reversal of {o['voucher_no']}: {body.reason.strip()}", reference_no=o["voucher_no"],
@@ -215,6 +221,9 @@ async def reverse_voucher(vid: str, body: ReverseIn, user=Depends(WRITE)):
                                                             **({"cost_centre_id": e["cost_centre_id"]} if e.get("cost_centre_id") else {})} for e in o["entries"]])
     fy = await _fy_for(rv.date, bid)
     data = await _prepare(rv, bid)
+    import approvals
+    if not _approved and await approvals.needs_approval(user, "reversal", data["amount"]):
+        return await approvals.submit(user, rv, data, reverse_of=o)
     claim = await db.vouchers.update_one({"id": vid, "reversed_by": None}, {"$set": {"reversed_by": "pending"}})
     if not claim.modified_count:
         raise HTTPException(400, "Already reversed")

@@ -87,13 +87,14 @@ async def close_year(fid: str, body: CloseIn, user=Depends(ADMIN)):
         vid = None
         if entries:
             vid = new_id()
-            doc = {"id": vid, "business_id": bid, "fy_id": fid, "seq": 0, "voucher_no": f"JV/{fy['name']}/CLOSING", "voucher_type": "journal", "date": fy["end_date"],
+            n = await db.vouchers.count_documents({"business_id": bid, "fy_id": fid, "closing": True})
+            doc = {"id": vid, "business_id": bid, "fy_id": fid, "seq": 0, "voucher_no": f"JV/{fy['name']}/CLOSING" + (f"-{n + 1}" if n else ""), "voucher_type": "journal", "date": fy["end_date"],
                    "narration": f"Year-end closing {fy['name']}: income and expenses transferred to {cap['name']} ({'profit' if net >= 0 else 'loss'} {abs(net):,.2f})",
                    "reference_no": "YEAR-END", "gst_type": "none", "party_ledger_id": cap["id"], "party_name": cap["name"], "account_ledger_id": None,
                    "items": [], "totals": {}, "amount": round(sum(e["debit"] for e in entries), 2), "entries": entries, "project_id": None, "project_code": "", "project_name": "",
                    "invoice_format": "goods", "gst_meta": {}, "status": "active", "closing": True, "created_by": user["name"], "created_at": now_iso(), "updated_at": now_iso()}
             await db.vouchers.insert_one({**doc})
-        closing = {"voucher_id": vid, "net_profit": net, "transfer_ledger_id": cap["id"], "transfer_ledger": cap["name"], "closed_by": user["name"], "closed_at": now_iso()}
+        closing = {"voucher_id": vid, "was_locked": bool(fy.get("locked")), "net_profit": net, "transfer_ledger_id": cap["id"], "transfer_ledger": cap["name"], "closed_by": user["name"], "closed_at": now_iso()}
         nxt = None
         if not p["next_year"]:
             from business import fy_doc
@@ -127,6 +128,7 @@ async def reopen(fid: str, body: ReopenIn, user=Depends(ADMIN)):
     if vid:
         await db.vouchers.update_one({"id": vid, "closing": True}, {"$set": {"status": "cancelled", "cancel_reason": f"Year re-opened: {body.reason.strip()}",
                                                                            "cancelled_by": user["name"], "cancelled_at": now_iso()}})
-    await db.financial_years.update_one({"id": fid}, {"$set": {"closed": False, "locked": False, "closing": None}})
+    was_locked = bool((fy.get("closing") or {}).get("was_locked"))
+    await db.financial_years.update_one({"id": fid}, {"$set": {"closed": False, "locked": was_locked, "closing": None}})
     await audit("financial_year", fid, "year_end_reopen", user, before=fy.get("closing"), note=body.reason)
     return {"ok": True}

@@ -220,3 +220,13 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Small fixes: balance check before TDS prompt; clean report file names; instruction-skipped bank rows show only the reason.
 - Tests: test_round28_p2 (7) + extra (9) pass; full serial regression 58 files, 0 failures; testing iteration_46.
 - Backlog: reversal by accountant via approval / block reversing a reversal; frontend export file names '&'; closing preview shows capital line; reset nested-subgroup parent after add; search box placeholder wrap; reopen keeps manual lock; unique closing voucher no after re-close.
+
+## Round 28 Phase 3 — Free Smart Accounting (Dec 2026)
+- No LLM calls. Smart Accounting Assistant (CA) / Smart Accounting (own books, /ai-books) use doc_reader.py: PDF text layer, local OCR (RapidOCR), Excel/CSV column mapping, page-wise multi-bill split, rule-based extraction; handwritten/unclear bills go to review.
+- Rule-based instructions (bank_instr parser): "X = Ledger (group)", "Treat X as Y", "Ignore X"; unknown lines listed as Not understood.
+- GST suggestions (ai_gst.py, rules): CGST/SGST vs IGST, Sec 17(5) blocked ITC, RCM, HSN; confirmed by the user.
+- Quick Answers (ai_chat.py) replace Ask Your Books; 8 buttons computed from reports with record links.
+- Credit UI hidden (wallet, top-up, Super Admin AI tab); history kept; no signup credits.
+- Phase 2 controls + 4 small fixes done (Profit_and_Loss file name, capital line, subgroup reset, one-line search hint).
+- Tests: test_round28_p3.py 8 passed; legacy AI tests updated for the free engine; full serial regression of 58 suites green; testing agent iteration_47 passed 12 of 13 checks; the remaining credit-text item is now fixed.
+- Backlog: Phase 3b bulk bill processing (same engine); drop "AI" wording left in labels; skip the party from OCR noise on low-confidence bills; hide the GST panel on 0-amount entries.

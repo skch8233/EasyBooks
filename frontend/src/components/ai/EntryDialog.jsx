@@ -5,6 +5,7 @@ import { api, errMsg } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GstPanel } from "@/components/ai/GstPanel";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchSelect } from "@/components/SearchSelect";
 import { DateInput } from "@/components/DateInput";
@@ -87,6 +88,7 @@ export const EntryDialog = ({ bid, e, ledgers, onClose, onDone }) => {
         {cash && <RefPick label="Cash or bank ledger" r={f.cash} set={set("cash")} ledgers={ledgers.filter((l) => ["cash", "bank"].includes(l.group))} groups={groups} testid="ai-edit-cash" />}
         {jl && <Lines lines={f.lines} setLines={set("lines")} ledgers={ledgers} groups={groups} />}
         <div className="space-y-1.5"><Label className="text-xs">Narration</Label><Input value={f.narration} onChange={set("narration")} data-testid="ai-edit-narration" /></div>
+        <GstPanel bid={bid} e={e} onDone={onDone} />
         <DialogFooter><Button variant="outline" onClick={onClose} data-testid="ai-edit-cancel">Cancel</Button><Button onClick={save} disabled={busy} data-testid="ai-edit-save">Save & confirm</Button></DialogFooter>
       </DialogContent>
     </Dialog>

@@ -55,7 +55,7 @@ export default function Approvals() {
           {rows && !rows.length && <tr><td colSpan={7} className="text-center text-slate-500 py-8" data-testid="approvals-empty">Nothing here.</td></tr>}
           {(rows || []).map((d) => <tr key={d.id} className="align-top" data-testid={`approval-row-${d.id}`}>
             <td className="font-mono text-xs">{dmy(d.date)}</td><td>{VT[d.voucher_type]?.label}</td>
-            <td><div className="font-medium">{d.party_name}</div>{d.edit_of_no && <div className="text-xs font-semibold text-amber-700" data-testid={`approval-edit-of-${d.id}`}>Change to {d.edit_of_no}</div>}{d.entries.map((e, i) => <div key={i} className="text-xs text-slate-500">{e.ledger_name} {e.debit ? `Dr ${amt(e.debit)}` : `Cr ${amt(e.credit)}`}</div>)}
+            <td><div className="font-medium">{d.party_name}</div>{d.reverse_of_no && <div className="text-xs font-semibold text-amber-700" data-testid={`approval-reverse-of-${d.id}`}>Reversal of {d.reverse_of_no}</div>}{d.edit_of_no && <div className="text-xs font-semibold text-amber-700" data-testid={`approval-edit-of-${d.id}`}>Change to {d.edit_of_no}</div>}{d.entries.map((e, i) => <div key={i} className="text-xs text-slate-500">{e.ledger_name} {e.debit ? `Dr ${amt(e.debit)}` : `Cr ${amt(e.credit)}`}</div>)}
               {d.narration && <div className="text-xs italic text-slate-500">{d.narration}</div>}</td>
             <td className="text-right num">{amt(d.amount)}</td><td className="text-xs">{d.submitted_by}<div className="text-slate-400">{new Date(d.submitted_at).toLocaleString("en-IN")}</div></td>
             <td><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ST[d.status]}`} data-testid={`approval-status-${d.id}`}>{d.status}</span>

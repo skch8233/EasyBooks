@@ -33,8 +33,8 @@ export const GlobalSearch = () => {
   const pages = PAGES.filter(([l]) => !q || l.toLowerCase().includes(q.toLowerCase())).slice(0, 6);
   return (
     <>
-      <button onClick={() => setOpen(true)} className="hidden md:flex h-10 items-center gap-2 rounded-md border px-3 text-sm text-slate-500 hover:bg-slate-50 w-64" data-testid="global-search-button">
-        <Search className="h-4 w-4" /> Search ledgers, vouchers...<kbd className="ml-auto rounded border bg-slate-50 px-1.5 text-[10px] font-mono">Ctrl K</kbd>
+      <button onClick={() => setOpen(true)} className="hidden md:flex h-10 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-sm text-slate-500 hover:bg-slate-50 w-72" data-testid="global-search-button">
+        <Search className="h-4 w-4 shrink-0" /><span className="truncate">Search ledgers, vouchers...</span><kbd className="ml-auto rounded border bg-slate-50 px-1.5 text-[10px] font-mono">Ctrl K</kbd>
       </button>
       <button onClick={() => setOpen(true)} className="md:hidden p-2 rounded-md hover:bg-slate-100" data-testid="global-search-icon"><Search className="h-5 w-5" /></button>
       <CommandDialog open={open} onOpenChange={setOpen}>

@@ -11,13 +11,13 @@ import { money } from "@/components/ai/common";
 
 const Settings = ({ s, onDone }) => {
   const [f, setF] = useState(null);
-  useEffect(() => { if (s) setF((x) => x || { credits_per_page: s.credits_per_page, instruction_credits: s.instruction_credits, packs: s.packs.map(({ key, credits, price }) => ({ key, credits, price })) }); }, [s]);
+  useEffect(() => { if (s) setF((x) => x || { credits_per_page: s.credits_per_page, instruction_credits: s.instruction_credits, chat_credits: s.chat_credits ?? 1, packs: s.packs.map(({ key, credits, price }) => ({ key, credits, price })) }); }, [s]);
   const reset = () => { setF(null); onDone(); };
   if (!f) return null;
   const setPack = (i, k, v) => setF({ ...f, packs: f.packs.map((p, j) => (j === i ? { ...p, [k]: v } : p)) });
   const save = async () => {
     try {
-      await api.put("/super/ai/settings", { credits_per_page: Number(f.credits_per_page), instruction_credits: Number(f.instruction_credits), packs: f.packs.map((p) => ({ key: p.key, credits: Number(p.credits), price: Number(p.price) })) });
+      await api.put("/super/ai/settings", { credits_per_page: Number(f.credits_per_page), instruction_credits: Number(f.instruction_credits), chat_credits: Number(f.chat_credits), packs: f.packs.map((p) => ({ key: p.key, credits: Number(p.credits), price: Number(p.price) })) });
       toast.success("AI credit settings saved"); reset();
     } catch (e) { toast.error(errMsg(e)); }
   };
@@ -27,6 +27,7 @@ const Settings = ({ s, onDone }) => {
       <div className="grid gap-3 sm:grid-cols-2 max-w-md">
         <div className="space-y-1"><Label className="text-xs">Credits per page read</Label><Input type="number" step="0.5" value={f.credits_per_page} onChange={(e) => setF({ ...f, credits_per_page: e.target.value })} data-testid="super-ai-per-page" /></div>
         <div className="space-y-1"><Label className="text-xs">Credits per AI instruction (2-5)</Label><Input type="number" value={f.instruction_credits} onChange={(e) => setF({ ...f, instruction_credits: e.target.value })} data-testid="super-ai-per-instruction" /></div>
+        <div className="space-y-1"><Label className="text-xs">Credits per Ask Your Books question</Label><Input type="number" value={f.chat_credits} onChange={(e) => setF({ ...f, chat_credits: e.target.value })} data-testid="super-ai-per-chat" /></div>
       </div>
       <table className="text-sm"><thead><tr className="text-left"><Th>Pack key</Th><Th>Credits</Th><Th>Price ₹ (+18% GST)</Th><Th /></tr></thead>
         <tbody>{f.packs.map((p, i) => <tr key={i} data-testid={`super-ai-pack-${i}`}>
@@ -43,7 +44,7 @@ const Settings = ({ s, onDone }) => {
 
 const Grant = ({ firms, onDone }) => {
   const [orgs, setOrgs] = useState([]);
-  const blank = { business_id: "", firm_id: "", credits: "", reference: "", amount: "", note: "" };
+  const blank = { business_id: "", firm_id: "", credits: "", reference: "", amount: "", note: "", own_books: false };
   const [f, setF] = useState(blank);
   const [t, setT] = useState(null);
   const [last, setLast] = useState(null);
@@ -67,7 +68,8 @@ const Grant = ({ firms, onDone }) => {
     <Card className="grid gap-3 md:grid-cols-6 items-end" data-testid="super-ai-grant">
       <div className="md:col-span-6"><div className="font-semibold">Add credits after a cash / bank payment</div>
         <div className="text-xs text-slate-500">Credits belong to the CA firm and are shared by all its clients. Picking a client sends them to the firm that manages it.</div></div>
-      <div className="space-y-1 md:col-span-2"><Label className="text-xs">CA firm (or a client business)</Label><SearchSelect options={opts} value={f.business_id} onChange={(v) => setF({ ...f, business_id: v, firm_id: "" })} testid="super-ai-grant-org" /></div>
+      <div className="space-y-1 md:col-span-2"><Label className="text-xs">CA firm (or a client business)</Label><SearchSelect options={opts} value={f.business_id} onChange={(v) => setF({ ...f, business_id: v, firm_id: "" })} testid="super-ai-grant-org" />
+        <label className="flex items-center gap-2 text-xs text-slate-600 mt-1"><input type="checkbox" checked={f.own_books} onChange={(e) => setF({ ...f, own_books: e.target.checked })} data-testid="super-ai-grant-own" />For this business's own books (owner's AI wallet, not its CA firm)</label></div>
       <div className="space-y-1"><Label className="text-xs">Credits</Label><Input type="number" value={f.credits} onChange={set("credits")} data-testid="super-ai-grant-credits" /></div>
       <div className="space-y-1"><Label className="text-xs">Amount received ₹</Label><Input type="number" value={f.amount} onChange={set("amount")} data-testid="super-ai-grant-amount" /></div>
       <div className="space-y-1"><Label className="text-xs">Payment reference</Label><Input value={f.reference} onChange={set("reference")} data-testid="super-ai-grant-ref" /></div>

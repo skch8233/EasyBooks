@@ -24,19 +24,25 @@ async def _settings(bid) -> dict:
 
 
 async def needs_approval(user: dict, vtype: str, amount: float) -> bool:
+    """Reversals by non-admins always need approval while approvals are on (they undo posted entries)."""
     if user["role"] == "admin":
         return False
     s = await _settings(user["business_id"])
+    if vtype == "reversal":
+        return s["enabled"]
     return s["enabled"] and vtype in s["types"] and amount >= s["min_amount"]
 
 
-async def submit(user: dict, v: VoucherIn, data: dict, edit_of: Optional[dict] = None) -> dict:
-    d = {"id": new_id(), **({"edit_of": edit_of["id"], "edit_of_no": edit_of["voucher_no"]} if edit_of else {}), "business_id": user["business_id"], "status": "pending", "payload": v.model_dump(), "voucher_type": v.voucher_type,
+async def submit(user: dict, v: VoucherIn, data: dict, edit_of: Optional[dict] = None, reverse_of: Optional[dict] = None) -> dict:
+    if reverse_of and await db.voucher_drafts.find_one({"business_id": user["business_id"], "status": "pending", "reverse_of": reverse_of["id"]}):
+        raise HTTPException(400, f"A reversal of {reverse_of['voucher_no']} is already waiting for approval")
+    d = {"id": new_id(), **({"edit_of": edit_of["id"], "edit_of_no": edit_of["voucher_no"]} if edit_of else {}),
+         **({"reverse_of": reverse_of["id"], "reverse_of_no": reverse_of["voucher_no"], "reason": v.narration} if reverse_of else {}), "business_id": user["business_id"], "status": "pending", "payload": v.model_dump(), "voucher_type": v.voucher_type,
          "date": v.date, "amount": data["amount"], "party_name": data["party_name"], "narration": data["narration"], "entries": data["entries"],
          "submitted_by": user["name"], "submitted_by_id": user["id"], "submitted_at": now_iso()}
     await db.voucher_drafts.insert_one({**d})
     await audit("voucher_draft", d["id"], "submit", user, note=f"{v.voucher_type} {data['amount']:,.2f} sent for approval")
-    what = f"this change to {edit_of['voucher_no']}" if edit_of else f"this {v.voucher_type}"
+    what = f"this change to {edit_of['voucher_no']}" if edit_of else f"the reversal of {reverse_of['voucher_no']}" if reverse_of else f"this {v.voucher_type}"
     return {"pending_approval": True, "draft": clean(d), "message": f"Sent for approval - an admin must approve {what} before it is posted"}
 
 
@@ -82,7 +88,11 @@ async def approve(did: str, user=Depends(ADMIN)):
         raise HTTPException(400, "This request is being processed")
     from routes_vouchers import create, update_voucher
     try:
-        if d.get("edit_of"):
+        if d.get("reverse_of"):
+            from routes_vouchers import ReverseIn, do_reverse
+            doc = await do_reverse(d["reverse_of"], ReverseIn(date=d["date"], reason=(d.get("narration") or "approved reversal").split(": ", 1)[-1][:300] or "approved"), user, _approved=True)
+            await db.vouchers.update_one({"id": doc["id"]}, {"$set": {"maker": d["submitted_by"], "approved_by": user["name"], "approved_at": now_iso()}})
+        elif d.get("edit_of"):
             doc = await update_voucher(d["edit_of"], VoucherIn(**d["payload"]), user=user)
             await db.vouchers.update_one({"id": d["edit_of"]}, {"$set": {"maker": d["submitted_by"], "approved_by": user["name"], "approved_at": now_iso()}})
         else:
