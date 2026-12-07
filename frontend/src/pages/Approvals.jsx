@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ClientApprovals } from "@/components/ClientApprovals";
 
 const ST = { pending: "bg-amber-50 text-amber-700", approved: "bg-emerald-50 text-emerald-700", rejected: "bg-red-50 text-red-700", withdrawn: "bg-slate-100 text-slate-600" };
 
@@ -35,18 +36,20 @@ export default function Approvals() {
   const admin = user?.role === "admin";
   const [status, setStatus] = useState("pending");
   const [rows, setRows] = useState(null);
+  const [tick, setTick] = useState(0);
   const load = useCallback(() => api.get("/approvals", { params: { status } }).then((r) => setRows(r.data)), [status]);
   useEffect(() => { load(); }, [load]);
   const act = async (d, what) => {
     let body = {};
     if (what === "reject") { const reason = window.prompt("Reason for rejecting"); if (!reason) return; body = { reason }; }
-    try { const { data } = await api.post(`/approvals/${d.id}/${what}`, body); toast.success(what === "approve" ? `Approved and posted as ${data.voucher_no}` : what === "reject" ? "Rejected" : "Withdrawn"); load(); }
+    try { const { data } = await api.post(`/approvals/${d.id}/${what}`, body); toast.success(what === "approve" ? `Approved and posted as ${data.voucher_no}` : what === "reject" ? "Rejected" : "Withdrawn"); load(); setTick((t) => t + 1); }
     catch (e) { toast.error(errMsg(e)); }
   };
   return (
     <div className="space-y-6" data-testid="approvals-page">
-      <div><h1 className="font-heading text-3xl font-extrabold tracking-tight">Voucher Approvals</h1><p className="text-slate-500 mt-1">Maker-checker control for accounting vouchers.</p></div>
+      <div><h1 className="font-heading text-3xl font-extrabold tracking-tight">Voucher Approvals</h1><p className="text-slate-500 mt-1">Maker-checker control for accounting vouchers, including bills and ITC holds from GSTR-2A/2B reconciliation.</p></div>
       {admin && <Rules />}
+      <ClientApprovals onChange={load} tick={tick} />
       <div className="flex gap-2">{["pending", "approved", "rejected", ""].map((s) => <button key={s || "all"} onClick={() => setStatus(s)} data-testid={`approvals-filter-${s || "all"}`}
         className={`rounded-full border px-4 py-1.5 text-sm ${status === s ? "bg-primary text-white border-primary" : "bg-white"}`}>{s ? s[0].toUpperCase() + s.slice(1) : "All"}</button>)}</div>
       <div className="rounded-xl border bg-white overflow-x-auto"><table className="w-full eb-table min-w-[900px]">
@@ -55,7 +58,7 @@ export default function Approvals() {
           {rows && !rows.length && <tr><td colSpan={7} className="text-center text-slate-500 py-8" data-testid="approvals-empty">Nothing here.</td></tr>}
           {(rows || []).map((d) => <tr key={d.id} className="align-top" data-testid={`approval-row-${d.id}`}>
             <td className="font-mono text-xs">{dmy(d.date)}</td><td>{VT[d.voucher_type]?.label}</td>
-            <td><div className="font-medium">{d.party_name}</div>{d.reverse_of_no && <div className="text-xs font-semibold text-amber-700" data-testid={`approval-reverse-of-${d.id}`}>Reversal of {d.reverse_of_no}</div>}{d.edit_of_no && <div className="text-xs font-semibold text-amber-700" data-testid={`approval-edit-of-${d.id}`}>Change to {d.edit_of_no}</div>}{d.entries.map((e, i) => <div key={i} className="text-xs text-slate-500">{e.ledger_name} {e.debit ? `Dr ${amt(e.debit)}` : `Cr ${amt(e.credit)}`}</div>)}
+            <td><div className="font-medium">{d.party_name}{d.source === "gst_recon" && <span className="ml-2 rounded bg-sky-50 px-1.5 text-[10px] font-bold text-sky-700" data-testid={`approval-gst-${d.id}`}>{d.recon_label}</span>}</div>{d.reverse_of_no && <div className="text-xs font-semibold text-amber-700" data-testid={`approval-reverse-of-${d.id}`}>Reversal of {d.reverse_of_no}</div>}{d.edit_of_no && <div className="text-xs font-semibold text-amber-700" data-testid={`approval-edit-of-${d.id}`}>Change to {d.edit_of_no}</div>}{d.entries.map((e, i) => <div key={i} className="text-xs text-slate-500">{e.ledger_name} {e.debit ? `Dr ${amt(e.debit)}` : `Cr ${amt(e.credit)}`}</div>)}
               {d.narration && <div className="text-xs italic text-slate-500">{d.narration}</div>}</td>
             <td className="text-right num">{amt(d.amount)}</td><td className="text-xs">{d.submitted_by}<div className="text-slate-400">{new Date(d.submitted_at).toLocaleString("en-IN")}</div></td>
             <td><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ST[d.status]}`} data-testid={`approval-status-${d.id}`}>{d.status}</span>

@@ -33,13 +33,13 @@ async def needs_approval(user: dict, vtype: str, amount: float) -> bool:
     return s["enabled"] and vtype in s["types"] and amount >= s["min_amount"]
 
 
-async def submit(user: dict, v: VoucherIn, data: dict, edit_of: Optional[dict] = None, reverse_of: Optional[dict] = None) -> dict:
+async def submit(user: dict, v: VoucherIn, data: dict, edit_of: Optional[dict] = None, reverse_of: Optional[dict] = None, extra: Optional[dict] = None) -> dict:
     if reverse_of and await db.voucher_drafts.find_one({"business_id": user["business_id"], "status": "pending", "reverse_of": reverse_of["id"]}):
         raise HTTPException(400, f"A reversal of {reverse_of['voucher_no']} is already waiting for approval")
     d = {"id": new_id(), **({"edit_of": edit_of["id"], "edit_of_no": edit_of["voucher_no"]} if edit_of else {}),
          **({"reverse_of": reverse_of["id"], "reverse_of_no": reverse_of["voucher_no"], "reason": v.narration} if reverse_of else {}), "business_id": user["business_id"], "status": "pending", "payload": v.model_dump(), "voucher_type": v.voucher_type,
          "date": v.date, "amount": data["amount"], "party_name": data["party_name"], "narration": data["narration"], "entries": data["entries"],
-         "submitted_by": user["name"], "submitted_by_id": user["id"], "submitted_at": now_iso()}
+         "submitted_by": user["name"], "submitted_by_id": user["id"], "submitted_at": now_iso(), **(extra or {})}
     await db.voucher_drafts.insert_one({**d})
     await audit("voucher_draft", d["id"], "submit", user, note=f"{v.voucher_type} {data['amount']:,.2f} sent for approval")
     what = f"this change to {edit_of['voucher_no']}" if edit_of else f"the reversal of {reverse_of['voucher_no']}" if reverse_of else f"this {v.voucher_type}"
@@ -103,16 +103,22 @@ async def approve(did: str, user=Depends(ADMIN)):
         raise
     await db.voucher_drafts.update_one({"id": did}, {"$set": {"status": "approved", "decided_by": user["name"], "decided_at": now_iso(),
                                                               "voucher_id": doc["id"], "voucher_no": doc["voucher_no"]}})
+    if d.get("source") == "gst_recon":
+        import gst_recon
+        await gst_recon.on_decided(d, "approved", doc["voucher_no"])
     await audit("voucher_draft", did, "approve", user, note=f"Posted as {doc['voucher_no']}")
     return doc
 
 
 @router.post("/approvals/{did}/reject")
 async def reject(did: str, body: DecideIn, user=Depends(ADMIN)):
-    await _draft(did, user)
+    d = await _draft(did, user)
     if len(body.reason.strip()) < 3:
         raise HTTPException(400, "Give a reason for rejecting")
     await db.voucher_drafts.update_one({"id": did}, {"$set": {"status": "rejected", "decided_by": user["name"], "decided_at": now_iso(), "reason": body.reason.strip()}})
+    if d.get("source") == "gst_recon":
+        import gst_recon
+        await gst_recon.on_decided(d, "rejected")
     await audit("voucher_draft", did, "reject", user, note=body.reason)
     return {"ok": True}
 
@@ -123,5 +129,47 @@ async def withdraw(did: str, user=Depends(WRITE)):
     if d["submitted_by_id"] != user["id"] and user["role"] != "admin":
         raise HTTPException(403, "Only the person who submitted it can withdraw it")
     await db.voucher_drafts.update_one({"id": did}, {"$set": {"status": "withdrawn", "decided_at": now_iso()}})
+    if d.get("source") == "gst_recon":
+        import gst_recon
+        await gst_recon.on_decided(d, "withdrawn")
     await audit("voucher_draft", did, "withdraw", user)
     return {"ok": True}
+
+
+async def _client_admin(bid: str, user: dict) -> dict:
+    from bank_stmt import client_ctx
+    home = user.get("home_business_id") or user["business_id"]
+    ctx = {**user, "home_business_id": home} if bid == user["business_id"] else await client_ctx(bid, user)
+    if ctx["role"] != "admin":
+        raise HTTPException(403, "Only an admin of this business can approve")
+    return ctx
+
+
+@router.get("/approvals/clients")
+async def client_wise(user=Depends(ANY)):
+    """Pending approvals grouped per business the user belongs to (CA view). 2A/2B items are tagged with source gst_recon."""
+    ms = await db.memberships.find({"user_id": user["id"]}, NO_ID).to_list(1000)
+    roles = {m["business_id"]: m["role"] for m in ms}
+    roles.setdefault(user["business_id"], user["role"])
+    bs = {b["id"]: b["name"] for b in await db.businesses.find({"id": {"$in": list(roles)}}, {"_id": 0, "id": 1, "name": 1}).to_list(1000)}
+    ds = await db.voucher_drafts.find({"business_id": {"$in": list(roles)}, "status": "pending"}, {**NO_ID, "payload": 0}).sort("submitted_at", -1).to_list(2000)
+    out = {}
+    grp = lambda b: out.setdefault(b, {"business_id": b, "name": bs.get(b, ""), "role": roles[b], "own": b == user["business_id"], "gst_recon": 0, "drafts": []})
+    for b in roles:
+        if b != user["business_id"]:
+            grp(b)
+    for d in ds:
+        g = grp(d["business_id"])
+        g["drafts"].append(d)
+        g["gst_recon"] += d.get("source") == "gst_recon"
+    return clean(sorted(out.values(), key=lambda g: (not g["own"], g["name"].lower())))
+
+
+@router.post("/approvals/clients/{bid}/{did}/approve")
+async def client_approve(bid: str, did: str, user=Depends(ANY)):
+    return await approve(did, user=await _client_admin(bid, user))
+
+
+@router.post("/approvals/clients/{bid}/{did}/reject")
+async def client_reject(bid: str, did: str, body: DecideIn, user=Depends(ANY)):
+    return await reject(did, body, user=await _client_admin(bid, user))

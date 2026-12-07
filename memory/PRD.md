@@ -230,3 +230,11 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Phase 2 controls + 4 small fixes done (Profit_and_Loss file name, capital line, subgroup reset, one-line search hint).
 - Tests: test_round28_p3.py 8 passed; legacy AI tests updated for the free engine; full serial regression of 58 suites green; testing agent iteration_47 passed 12 of 13 checks; the remaining credit-text item is now fixed.
 - Backlog: Phase 3b bulk bill processing (same engine); drop "AI" wording left in labels; skip the party from OCR noise on low-confidence bills; hide the GST panel on 0-amount entries.
+
+## Round 29 — GSTR-2A / 2B Reconciliation (Dec 2026)
+- backend/gst_recon.py: upload portal JSON (2A/2B, b2b + cdnr) or Excel (portal 2-row header layout, B2B/CDNR sheets) / CSV per month or quarter; matching by GSTIN + normalised invoice no, fuzzy number match on amount; statuses matched / mismatch (amount, tax, date, number) / missing in books / not in portal / duplicate; ITC summary (portal, claimed, matched, to hold, held, claimable not booked); supplier-wise summary; manual link, accept, flag supplier, history, delete; audit logged.
+- Book missing bill / hold ITC (journal to "ITC on Hold") go to voucher_drafts (approval); no double hold/book across re-uploaded runs.
+- Approvals: client-wise section (/api/approvals/clients) for CAs with approve/reject per client; GSTR-2A/2B badges.
+- UI: /gst-recon page (Reports & year end menu), CA client profile tab "GSTR-2A/2B", Excel/PDF export. Billing Only hidden.
+- Tests: tests/test_round29_gst_recon.py (7 pass); testing agent iteration_48 all flows pass.
+- Next: Phase 3b bulk bill processing.

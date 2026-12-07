@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api")
 rupee = lambda x: int(Decimal(str(x)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 r2 = lambda x: round(x or 0, 2)
 SYS = {"depreciation": ("Depreciation", "indirect_expense"), "income_tax": ("Income Tax Expense", "indirect_expense"),
-       "tax_provision": ("Provision for Income Tax", "current_liabilities")}
+       "tax_provision": ("Provision for Income Tax", "current_liabilities"), "itc_hold": ("ITC on Hold", "current_assets")}
 TAX_PRESETS = {
     "company": [("Domestic company u/s 115BAA (22% + 10% surcharge + 4% cess)", 25.168), ("Domestic company, turnover up to Rs 400 crore (25% + 4% cess)", 26.0),
                 ("Domestic company, other (30% + 4% cess)", 31.2)],
@@ -27,7 +27,7 @@ TAX_PRESETS = {
 
 async def ensure_ledger(bid: str, key: str) -> dict:
     name, group = SYS[key]
-    ok = {"indirect_expense", "direct_expense"} if group.endswith("expense") else {"current_liabilities", "duties_taxes"}
+    ok = {"indirect_expense", "direct_expense"} if group.endswith("expense") else {"current_assets"} if group == "current_assets" else {"current_liabilities", "duties_taxes"}
     led = await db.ledgers.find_one({"business_id": bid, "system_key": key}, NO_ID)
     if led and led["group"] in ok:
         return led

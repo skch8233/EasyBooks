@@ -53,6 +53,7 @@ import approvals
 import yearend
 import search_prefs
 import ai_chat
+import gst_recon
 import asyncio
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -62,7 +63,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router):
     app.include_router(r)
 
 
@@ -180,6 +181,8 @@ async def startup():
         await db.user_prefs.create_index([("user_id", ASCENDING), ("business_id", ASCENDING), ("key", ASCENDING)], unique=True)
         await db.voucher_drafts.create_index([("business_id", ASCENDING), ("status", ASCENDING)])
         await db.msg_accounts.create_index([("business_id", ASCENDING), ("kind", ASCENDING)], unique=True)
+        await db.gst_recon_runs.create_index([("business_id", ASCENDING), ("uploaded_at", DESCENDING)])
+        await db.gst_recon_flags.create_index([("business_id", ASCENDING), ("gstin", ASCENDING)], unique=True)
     except Exception as exc:
         logger.error("index creation: %s", exc)
     await business.migrate_legacy()

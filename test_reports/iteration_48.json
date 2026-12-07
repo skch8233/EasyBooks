@@ -1,0 +1,36 @@
+{
+  "summary": "Round 29 GSTR-2A/2B Reconciliation - frontend E2E (backend skipped per request). Seeded with tests/ui_setup_r29.py. Tested: sidebar link -> /gst-recon, upload JSON (toast '5 documents read and matched', new history chip), summary cards (3,870/3,600/3,060/540 red/0/720) + counts (1/2/1/1/1), filters (Needs action hides matched: 5 vs 6 rows), Link dialog (same-supplier first) -> 'manual link', Accept as is with note -> 'Accepted by Owner', Book D9 (Purchase GST account) -> 'Bill pending', Hold C1 -> 'ITC hold pending', Approvals page GSTR-2B badges, approve bill -> PUR/0005 and D9 row Matched, approve hold -> JRN/0001 and Held 540 / To hold 0, client-wise section (groups per client, gst count, GSTR-only filter, approve posts in client books -> client tab Held 540), CA client profile tab client-tab-gst2b, supplier Flag/Unflag + FLAGGED badge, Excel (GSTR-2B_Reconciliation.xlsx) and PDF downloads, delete blocked while pending then delete works, viewer read-only (no upload/actions/delete/flag, export visible), billing-only business has no sidebar link and /gst-recon redirects to /. All requested flows PASS. One logic gap and a few minor UX issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/gst-recon/{bid}/runs/{id}/propose (action=hold)", "issue": "You can hold the same ITC twice. If two runs cover the same period (e.g. the 2B is re-uploaded) and the C1 hold was approved in run #2, run #1 still shows To hold 540 and offers 'Hold ITC (for approval)' for C1. The API accepts the propose (200, creates a pending JRN), which would reverse the ITC a second time. Verified via API, then rejected the draft. Fix: before proposing a hold or book, check for existing pending or approved gst_recon drafts for the same voucher_id or portal doc in this business. Or mark the older run as superseded on re-upload."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Approvals.jsx main table vs ClientApprovals", "issue": "Approving or rejecting in the main pending table does not refresh the 'Client-wise pending approvals' section. The own-business group keeps showing the already approved items ('2 pending'), and clicking Approve there would fail. The main act() should trigger a reload of ClientApprovals (e.g. a key or refresh counter).", "selector": "[data-testid^=approval-approve-] / [data-testid^=client-approvals-]", "priority": "LOW"},
+      {"component": "ClientApprovals", "issue": "Once all client items are approved, the whole section disappears and 'client-approvals-empty' ('Nothing pending for your clients') is never shown. The cause is the early return when no non-own groups exist, because the API only returns groups that have pending items.", "selector": "[data-testid=client-approvals-empty]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/gst-recon upload", "issues": ["From/To month default to last calendar month (Nov 2026) rather than a month with data or the active FY period. Minor.", "After a successful upload the file state is cleared but the native file input still shows 'gstr2b.json', while 'Upload & match' looks disabled. The input is not reset (needs a key or ref reset).", "Own business also appears inside 'Client-wise pending approvals' as '(your business)', duplicating the main table right below it. Consider hiding own there or collapsing."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Stop duplicate ITC hold or bill booking across runs of the same period: server-side check for existing pending/approved gst_recon drafts on the same voucher/portal doc, and hide the menu item in the UI",
+    "Refresh ClientApprovals after approve/reject/withdraw actions in the main Approvals table",
+    "Show the client-approvals empty state (or keep the section) when all client items are cleared",
+    "Reset the file input after a successful upload"
+  ],
+  "critical_code_review_comments": [
+    "RowActions 'busy' only checks r.draft on the current run. Drafts from other runs of the same period are invisible, which is the root cause of the double hold.",
+    "Hold confirm and accept/reject prompts use window.confirm/prompt. This works, but it is inconsistent with the shadcn dialogs used elsewhere."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% of requested flows passed; 1 logic gap + 2 minor UI bugs"},
+  "seed_data_creation": "Ran tests/ui_setup_r29.py (own bid 2b34952d..., client bid 76f29e0a...), plus a TEST_viewer user and a billing-only business 6a9daf28... (/tmp/r29/mk.py). All deleted by business_id at the end (/tmp/r29/cleanup.py). Admin data not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Seed: python tests/ui_setup_r29.py (needs REACT_APP_BACKEND_URL env). Row keys look like 'p:<gstin>|inv|<num>|1' or 'b:<voucher_id>', so use attribute selectors. Approve buttons: approval-approve-<id> (own) and client-approval-approve-<id>. Viewer is created via POST /api/users role=viewer. Billing-only is signup with industry_mode=billing. Retest the double hold across two runs of the same period."
+}

@@ -408,3 +408,29 @@ User's words: "Also add gstr 2A, 2b reconciliation"
 - Match against purchase vouchers/bills by supplier GSTIN + invoice number + date + taxable/tax amounts, with small tolerance; results: matched, mismatched (amount/date/number), in 2A/2B but not in books, in books but not in 2A/2B, duplicates.
 - Show ITC available vs claimed, ITC to reverse/defer, supplier-wise summary; actions to link manually, accept, flag supplier for follow-up; Excel/PDF export; history per period; audit trail. Never change posted entries silently.
 - Available on full-accounting plans and CA client profiles. Online only.
+
+---
+## Round 29 — GSTR-2A / GSTR-2B Reconciliation (START NOW)
+User's words: "Also add gstr 2A, 2b reconciliation" and "Start 2A 2b reconciliation also add in approval section client wise also"
+
+Agreed scope (online first; offline stays frozen standalone, no sync; fully free, no paid AI):
+- Upload GSTR-2A or 2B downloaded from the GST portal (JSON or Excel) per month/quarter.
+- Auto-match against existing purchase bills/vouchers by supplier GSTIN, invoice number, date, taxable value and tax. Status per bill: matched, mismatched (amount/date/number), in 2A/2B but missing in books, in books but missing in 2A/2B (supplier not filed), duplicate.
+- ITC summary: available vs claimed, to reverse/hold; supplier-wise summary for follow-up.
+- Actions: manual link, accept, flag supplier, export Excel/PDF, history per period. Audit logged.
+- Available for full-accounting plans and in CA Clients → Client Profile.
+- NEW: Add 2A/2B reconciliation items into the Approval section, client wise — a CA sees pending 2A/2B approvals grouped per client business. Reuse existing approval workflow; nothing posts to books without approval.
+- Reuse existing accounting, purchase, GST and ITC data; do not duplicate; preserve existing records. Light theme only.
+- Bulk bill processing (Phase 3b) comes after this round.
+
+---
+## Round 30 (NEXT ROUND — after Round 29) — Stock movement between locations
+User's words: "Also add in stock, movement of stock recording in factory to godown vise versa"
+- Record stock transfers between locations (factory → godown and godown → factory) inside the existing Stock module; integrate with existing inventory, manufacturing and reports; do not duplicate; preserve existing records. Online first.
+- User decision: "Option to add many places with name" — businesses can add any number of named locations (factories, godowns, etc.); transfers record from-location → to-location.
+
+---
+## Round 31 (AFTER Rounds 29 & 30 are tested online) — Offline software update
+User's words: "Also update all changes in offline software also"
+- Bring all new online changes into the standalone offline Windows app (still no sync, works fully offline, free/local only): free Smart Accounting (local OCR/rules, Quick Answers, manual review queue), GSTR-2A/2B reconciliation with client-wise approvals, multi-location stock transfers, and other online rounds since offline-final-v1.0.29.
+- Preserve existing offline licences, data, trial and optional password. Build a new release offline-final-v1.0.30+ via the existing GitHub workflow; test offline with outside internet blocked.

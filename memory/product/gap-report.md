@@ -274,3 +274,6 @@ Paths: `B:` = /app/backend, `F:` = /app/frontend/src.
 - Ask Your Books → Quick Answers: BUILT (backend/ai_chat.py, components/ai/AskBooks.jsx)
 - Credit screens: HIDDEN (records kept)
 - Bulk bill processing: MISSING → Phase 3b
+
+## Update — Round 29 (Dec 2026)
+- GSTR-2A/2B reconciliation: BUILT (backend/gst_recon.py, frontend/src/components/gst/*), client-wise approvals BUILT (approvals.py, ClientApprovals.jsx)
