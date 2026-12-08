@@ -267,3 +267,8 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - UI: /migration ("Import from Tally / others" in side menu, admin), export guides, column mapper, review/result screens; home page banner "SWITCH TO OUR SOFTWARE…" (user: not on the dashboard, side menu only).
 - Tests: tests/test_round32c_migration.py (5 pass); regression 63 suites green; testing agent iteration_52 all flows pass.
 - Next: registration security (email OTP), then Share & Earn.
+
+## Round 33 — Client deletion approved by firm Admin with password (Dec 2026)
+- client_deletion.py: approve/reject/restore moved to /api/ca/deletion-requests/{rid}/(approve|reject|restore); only the CA firm's own Admin (home role admin) of the owning firm, after re-entering login password; wrong password = 400, nothing changes, audited (deletion_password_failed); 5 wrong in 15 min = 429. Super Admin list read-only (/api/super/deletion-requests); super approve/reject/restore removed.
+- UI: FirmDecide password dialog; CA Clients deletion list shows Approve/Reject/Restore to firm Admin only; Super Admin tab read-only. Toast shows whether requester email was sent.
+- Tests: test_round32a (updated + staff/admin + lockout), test_round32b updated, test_round33_firm_admin_edge; iteration_53 all pass.

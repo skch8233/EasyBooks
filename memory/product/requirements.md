@@ -499,3 +499,33 @@ B. Switch to Our Software — "Already using Tally, BUSY or other accounting sof
 C. Share & Earn — "Refer new paid subscribers and earn 100 credits worth ₹1,000 for every successful referral." with a Join Share & Earn button.
 "Public visitors can see the programme, but only eligible logged-in members can access their wallet and referral earning features."
 - USER CORRECTION (migration banner): "remove it from the dashboard keep it only side column". Remove the big "SWITCH TO OUR SOFTWARE – IMPORT YOUR COMPLETE ACCOUNTING DATA IN ONE CLICK" banner from the software dashboard. Keep the import option only in the side menu (sidebar). The website home page section stays as planned.
+
+---
+## Round 33 — START NOW. Change who approves client deletion
+User's words: "client deletion request should be approve by admin of that account not by superadmin by usng its login password"
+- Change Round 32 Phase A: a client deletion request is approved or rejected by the Admin of that CA account (the CA firm's own admin user), NOT by the Super Admin.
+- The Admin confirms by re-entering their own login password before approving. A wrong password means no approval.
+- Remove the Super Admin approve/reject step for client deletions. The Super Admin may still see the list read-only for audit.
+- Keep everything else: Archive or Permanent delete, the 8-year retention copy, Restore for archived clients, audit logs, notice to the requester, and the client staying usable until approval.
+- If the requester is the Admin themselves, they confirm with their password.
+
+### Round 32 Phase D-1 (queued after Round 33) — Share & Earn referral programme + wallet (user re-sent verbatim)
+Where: main website home page, online software dashboard, offline software dashboard ("with online synchronisation when connected" — see the open decision below).
+Eligibility: "Only verified registered CA members and active subscribed users can access the referral earning facility. Free trial users cannot earn or redeem referral rewards. Five-year free CA members may access the referral facility, but their referrals must qualify through paid subscription conversion."
+Features: unique referral code, unique referral link, QR code, WhatsApp sharing, email sharing, social media sharing, copy referral link, referral tracking.
+Reward: 100 credits per successful referral; 1 credit = ₹10; 100 credits = ₹1,000.
+Strict conditions:
+1. Credits only when a new referred user purchases and activates a PAID subscription.
+2. This applies to both online and offline paid software.
+3. Free trial registration earns zero.
+4. Using a 30-day trial earns zero.
+5. Receiving the five-year free plan earns zero.
+6. If a trial user later buys a paid plan, the original referrer gets 100 credits.
+7. Failed, pending, cancelled, refunded or disputed payments don't qualify.
+8. Refunds reverse or adjust the reward.
+9. Only one reward per unique new membership.
+10. Extra companies, clients or installations earn nothing.
+11. Self-referrals and duplicate referrals are blocked.
+12. The original referral attribution is kept permanently.
+Payments counted as "paid": Razorpay is not configured yet, so manual payments recorded by Super Admin (Extend / offline licence sale) count as paid activation; Razorpay payments count once it's enabled.
+Dashboard and wallet: referral code, referral link, total referrals, successful, pending, paid conversions, total credits earned, total amount earned, redeemed credits, available credits, redemption history. Total Reward Value = Total Credits × ₹10. A credit wallet with full transaction history; "Users cannot edit their own credit balance."

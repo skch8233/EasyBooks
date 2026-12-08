@@ -1,4 +1,4 @@
-"""Round 32 Phase A: CA client deletion requests. CAs only request; Super Admin approves (archive or permanent delete) or rejects.
+"""Round 32A/33: CA client deletion requests. Approved or rejected by the CA firm's own Admin with their login password; Super Admin is read-only.
 The client stays fully accessible until approval. Permanent delete keeps a retention copy of every record (8 years, Companies Act s.128 /
 GST s.36 72 months) in archive_records before removing live data. Audit logs are never deleted."""
 import logging
@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 
-from auth import ANY, SUPER
+from auth import ANY, SUPER, verify_password
 from db import NO_ID, audit, clean, db, new_id, now_iso
 
 router = APIRouter(prefix="/api")
@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 RETENTION_YEARS = 8
 KEEP = {"audit_logs", "client_deletion_requests", "archive_records", "deleted_clients"}
 Action = Literal["archive", "delete"]
+MAX_FAILS, FAIL_WINDOW = 5, 900
 
 
 def _home(user):
@@ -57,7 +58,7 @@ async def request_deletion(bid: str, body: RequestIn, user=Depends(ANY)):
     if await db.users.find_one({"business_id": bid}) or m.get("added_by") != user["id"]:
         raise HTTPException(400, "This client gave you access from their own account, so only the client can close it. You can ask them to remove your access.")
     if await db.client_deletion_requests.find_one({"client_id": bid, "status": "pending"}):
-        raise HTTPException(400, "A deletion request for this client is already waiting for Super Admin approval")
+        raise HTTPException(400, "A deletion request for this client is already waiting for your firm Admin's approval")
     s = await db.settings.find_one({"business_id": bid}, NO_ID) or {}
     firm = await db.settings.find_one({"business_id": home}, NO_ID) or {}
     c = await db.counters.find_one_and_update({"_id": "client_deletion"}, {"$inc": {"seq": 1}}, upsert=True, return_document=ReturnDocument.AFTER)
@@ -74,10 +75,10 @@ async def request_deletion(bid: str, body: RequestIn, user=Depends(ANY)):
 
 @router.get("/ca/deletion-requests")
 async def my_requests(user=Depends(ANY)):
-    home, _ = _home(user)
+    home, role = _home(user)
     firm = await db.settings.find_one({"business_id": home}, {"_id": 0, "ca_membership_no": 1}) or {}
     rs = await db.client_deletion_requests.find({"ca_business_id": home}, NO_ID).sort("requested_at", -1).to_list(500)
-    return {"requests": clean(rs), "ca_membership_no": firm.get("ca_membership_no", "")}
+    return {"requests": clean(rs), "ca_membership_no": firm.get("ca_membership_no", ""), "can_decide": role == "admin" and not user.get("support_view")}
 
 
 @router.post("/ca/deletion-requests/{rid}/withdraw")
@@ -94,6 +95,7 @@ async def withdraw(rid: str, user=Depends(ANY)):
 
 @router.get("/super/deletion-requests")
 async def list_requests(status: Optional[str] = None, user=Depends(SUPER)):
+    """Read-only audit list. Decisions are made by each CA firm's own Admin (Round 33)."""
     q = {"status": status} if status else {}
     rs = await db.client_deletion_requests.find(q, NO_ID).sort("requested_at", -1).to_list(2000)
     counts = {s: await db.client_deletion_requests.count_documents({"status": s}) for s in ("pending", "approved", "rejected", "withdrawn")}
@@ -101,14 +103,34 @@ async def list_requests(status: Optional[str] = None, user=Depends(SUPER)):
 
 
 class DecideIn(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
     note: str = Field("", max_length=500)
     action: Optional[Action] = None
 
 
-async def _pending(rid):
-    r = await db.client_deletion_requests.find_one({"id": rid}, NO_ID)
+class PasswordIn(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
+async def _admin_check(rid: str, user: dict, password: str, what: str) -> dict:
+    """Only the Admin of the CA firm that owns the request, after re-entering their own login password."""
+    home, role = _home(user)
+    r = await db.client_deletion_requests.find_one({"id": rid, "ca_business_id": home}, NO_ID)
     if not r:
         raise HTTPException(404, "Request not found")
+    if role != "admin" or user.get("support_view"):
+        raise HTTPException(403, "Only the Admin of your firm's account can approve or reject client deletions")
+    since = datetime.fromtimestamp(datetime.now(timezone.utc).timestamp() - FAIL_WINDOW, timezone.utc).isoformat()
+    if await db.audit_logs.count_documents({"user_id": user["id"], "action": "deletion_password_failed", "timestamp": {"$gte": since}}) >= MAX_FAILS:
+        raise HTTPException(429, "Too many wrong passwords. Please wait 15 minutes and try again.")
+    doc = await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 1})
+    if not doc or not verify_password(password, doc["password_hash"]):
+        await audit("business", r["client_id"], "deletion_password_failed", {**user, "business_id": r["client_id"]}, note=f"{r['number']} {what}")
+        raise HTTPException(400, "Wrong password. Nothing was changed.")
+    return r
+
+
+def _pending(r):
     if r["status"] != "pending":
         raise HTTPException(400, f"This request is already {r['status']}")
     return r
@@ -147,9 +169,9 @@ async def _delete(r, admin) -> dict:
     return {"archive_id": aid, "retain_until": until, "records": sum(counts.values())}
 
 
-@router.post("/super/deletion-requests/{rid}/approve")
-async def approve(rid: str, body: DecideIn, user=Depends(SUPER)):
-    r = await _pending(rid)
+@router.post("/ca/deletion-requests/{rid}/approve")
+async def approve(rid: str, body: DecideIn, user=Depends(ANY)):
+    r = _pending(await _admin_check(rid, user, body.password, "approve"))
     action = body.action or r["action"]
     lock = await db.client_deletion_requests.update_one({"id": rid, "status": "pending"}, {"$set": {"status": "processing"}})
     if not lock.modified_count:
@@ -159,36 +181,36 @@ async def approve(rid: str, body: DecideIn, user=Depends(SUPER)):
     except Exception:
         await db.client_deletion_requests.update_one({"id": rid}, {"$set": {"status": "pending"}})
         raise
-    dec = {"by": user["name"], "email": user["email"], "at": now_iso(), "note": body.note.strip(), "action_taken": action, **result}
+    dec = {"by": user["name"], "email": user["email"], "role": "firm_admin", "password_confirmed": True, "at": now_iso(), "note": body.note.strip(), "action_taken": action, **result}
     await db.client_deletion_requests.update_one({"id": rid}, {"$set": {"status": "approved", "decision": dec}})
     await audit("business", r["client_id"], f"deletion_approved_{action}", {**user, "business_id": r["client_id"]}, note=f"{r['number']} {body.note}".strip())
     what = "archived. Its data is kept but no longer accessible" if action == "archive" else f"permanently deleted. A retention copy is kept until {dmy(result['retain_until'])} as required by law"
-    sent = await _notify(r, f"Client deletion approved: {r['client_name']}", f"Your request to remove {escape(r['client_name'])} was approved. The client has been {what}."
-                         + (f" Note from admin: {escape(body.note.strip())}" if body.note.strip() else ""))
+    sent = await _notify(r, f"Client deletion approved: {r['client_name']}", f"Your request to remove {escape(r['client_name'])} was approved by {escape(user['name'])} (firm Admin). The client has been {what}."
+                         + (f" Note: {escape(body.note.strip())}" if body.note.strip() else ""))
     await db.client_deletion_requests.update_one({"id": rid}, {"$set": {"decision.notified": sent}})
     return clean(await db.client_deletion_requests.find_one({"id": rid}, NO_ID))
 
 
-@router.post("/super/deletion-requests/{rid}/reject")
-async def reject(rid: str, body: DecideIn, user=Depends(SUPER)):
-    r = await _pending(rid)
+@router.post("/ca/deletion-requests/{rid}/reject")
+async def reject(rid: str, body: DecideIn, user=Depends(ANY)):
     if len(body.note.strip()) < 3:
         raise HTTPException(400, "Give a reason for rejecting")
-    dec = {"by": user["name"], "email": user["email"], "at": now_iso(), "note": body.note.strip(), "action_taken": None}
+    r = _pending(await _admin_check(rid, user, body.password, "reject"))
+    dec = {"by": user["name"], "email": user["email"], "role": "firm_admin", "password_confirmed": True, "at": now_iso(), "note": body.note.strip(), "action_taken": None}
     upd = await db.client_deletion_requests.update_one({"id": rid, "status": "pending"}, {"$set": {"status": "rejected", "decision": dec}})
     if not upd.modified_count:
         raise HTTPException(409, "This request was just decided")
     await audit("business", r["client_id"], "deletion_rejected", {**user, "business_id": r["client_id"]}, note=f"{r['number']} {body.note}")
-    sent = await _notify(r, f"Client deletion rejected: {r['client_name']}", f"Your request to remove {escape(r['client_name'])} was rejected. Reason: {escape(body.note.strip())}. The client stays active in your CA Clients list.")
+    sent = await _notify(r, f"Client deletion rejected: {r['client_name']}", f"Your request to remove {escape(r['client_name'])} was rejected by {escape(user['name'])} (firm Admin). Reason: {escape(body.note.strip())}. The client stays active in your CA Clients list.")
     await db.client_deletion_requests.update_one({"id": rid}, {"$set": {"decision.notified": sent}})
     return clean(await db.client_deletion_requests.find_one({"id": rid}, NO_ID))
 
 
-@router.post("/super/deletion-requests/{rid}/restore")
-async def restore(rid: str, user=Depends(SUPER)):
-    """Undo an archive: give the CA access back."""
-    r = await db.client_deletion_requests.find_one({"id": rid, "status": "approved", "decision.action_taken": "archive"}, NO_ID)
-    b = await db.businesses.find_one({"id": (r or {}).get("client_id"), "archived.request_id": rid}, NO_ID) if r else None
+@router.post("/ca/deletion-requests/{rid}/restore")
+async def restore(rid: str, body: PasswordIn, user=Depends(ANY)):
+    """Undo an archive: give the CA access back. Firm Admin with password."""
+    r = await _admin_check(rid, user, body.password, "restore")
+    b = await db.businesses.find_one({"id": r["client_id"], "archived.request_id": rid}, NO_ID) if r["status"] == "approved" and (r.get("decision") or {}).get("action_taken") == "archive" else None
     if not b:
         raise HTTPException(400, "Only an archived client can be restored")
     ms = b["archived"].get("memberships", [])

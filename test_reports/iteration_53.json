@@ -1,0 +1,33 @@
+{
+  "summary": "Round 33 (firm Admin approves CA client deletion with own password; Super Admin read-only). Backend: 13/13 existing pytest pass (test_round32a + test_round32b) + new edge test (staff switched into own client still 403 on approve/reject; staff cannot restore; super /approve|/reject|/restore 404/405) passes. UI: staff sees DEL/0043 'Waiting for firm Admin', staff hint, no Approve/Reject, Withdraw present, delete-request dialog mentions firm Admin. Firm admin: Approve/Reject shown; reject needs >=3 char reason + password (button disabled otherwise); wrong password -> toast 'Wrong password. Nothing was changed.', password cleared, request stays pending (1 wrong attempt used); correct password Archive -> Approved by CA ui33, Restore button -> restored, staff gets client back. Admin requested Alpha deletion and self-approved with 'Delete permanently' (red warning + red button) -> Alpha gone, retention copy until 08-12-2034, 14 archive_records. Beta requested+rejected -> stays. Super Admin 'Client deletions' tab: read-only note, column 'Decided by (firm Admin)', zero buttons in table, all filters correct.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/ca/deletion-requests/{rid}/restore", "issue": "A user whose current session is switched into the client that gets archived receives 401 (membership gone) instead of a clean 403/redirect - acceptable but UX may log them out."},
+    {"endpoint": "POST /api/ca/deletion-requests/{rid}/approve", "issue": "If the process crashes after setting status 'processing' the request is stuck in 'processing' forever (no timeout/recovery). _delete is also non-transactional (partial delete possible on error after copy)."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FirmDecide toast", "issue": "Reject success toast read 'Rejectd - requester notified' (TITLE[mode]+'d'). FIXED by tester.", "selector": "firm-deletion-confirm", "priority": "LOW"},
+      {"component": "FirmDecide toast", "issue": "Toast always says 'requester notified' even when decision.notified is false (emails to @test.in fail with 502 from Resend). Should use response decision.notified.", "selector": "[data-sonner-toast]", "priority": "LOW"},
+      {"component": "SuperDeletions filters", "issue": "No stale-response guard: clicking 'All' immediately after the tab opens showed only pending rows (initial pending response landed after the All response). Works when waiting.", "selector": "super-deletion-filter-all", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Super Admin > Client deletions", "issues": ["Withdrawn rows show the requester + 'Withdrawn by CA' under the column 'Decided by (firm Admin)' - slightly misleading label"]}]
+  },
+  "test_report_links": ["/app/backend/tests/test_round32a_client_deletion.py", "/app/backend/tests/test_round32b_membership.py", "/app/backend/tests/test_round33_firm_admin_edge.py", "/app/test_reports/pytest/r33.xml"],
+  "action_items": [
+    "Use response.data.decision.notified to show 'requester notified' vs 'email could not be sent' in FirmDecide toast",
+    "Optional: guard SuperDeletions load against stale responses (ignore out-of-order responses)",
+    "Optional: recover requests stuck in 'processing'"
+  ],
+  "critical_code_review_comments": [
+    "client_deletion.py: lockout counts audit_logs failures per user (5 in 15 min) - OK and covered by pytest",
+    "_admin_check uses home_role so a staff who is admin of a client membership cannot decide - verified",
+    "Firm Admin can approve deletion of a client they have no membership in (staff-created) - by design per requirement"
+  ],
+  "updated_files": ["/app/frontend/src/components/ca/FirmDecide.jsx (toast typo 'Rejectd')", "/app/backend/tests/test_round33_firm_admin_edge.py (new)"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100% of requested flows; 3 low-priority cosmetic issues"},
+  "seed_data_creation": "Used seed from ui_setup_r33.py. UI run changed it: DEL/0043 approved(archive)+restored; DEL/0054 created and approved as permanent delete of Alpha (117448c8...); DEL/0055 created and rejected for Beta (23db1f8a...). One wrong-password audit entry for admin t32ui330e8257. Edge test data cleaned by its own ids.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin page route is /super-admin, CA Clients route is /ca. Seed admin now has only Beta client left; staff client restored. Emails to @test.in fail (502) -> decision.notified false is expected."
+}

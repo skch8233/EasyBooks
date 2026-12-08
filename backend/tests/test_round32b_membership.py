@@ -86,7 +86,7 @@ def test_one_trial_for_many_clients(ca):
 def test_delete_and_recreate_keeps_trial(ca, sup):
     s = ca["s"]
     req = s.post(f"{API}/ca/clients/{ca['clients'][0]}/deletion-request", json={"reason": "Testing recreate of client", "action": "delete", "ca_membership_no": "111111"}).json()
-    assert sup.post(f"{API}/super/deletion-requests/{req['id']}/approve", json={}).status_code == 200
+    assert s.post(f"{API}/ca/deletion-requests/{req['id']}/approve", json={"password": "Test@1234"}).status_code == 200
     new = client(s, "Again")
     assert biz(new)["trial_ends"] == ca["m"]["trial_ends"] and biz(new)["membership_id"] == ca["m"]["id"]
 

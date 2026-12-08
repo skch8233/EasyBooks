@@ -12,7 +12,7 @@ export const DeleteRequestDialog = ({ client, membershipNo, onClose, onDone }) =
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
-    try { const { data } = await api.post(`/ca/clients/${client.id}/deletion-request`, f); toast.success(`${data.number} sent to Super Admin for approval`); onDone(); }
+    try { const { data } = await api.post(`/ca/clients/${client.id}/deletion-request`, f); toast.success(`${data.number} sent to your firm Admin for approval`); onDone(); }
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   return (
@@ -20,7 +20,7 @@ export const DeleteRequestDialog = ({ client, membershipNo, onClose, onDone }) =
       <DialogContent className="max-w-lg" data-testid="ca-delete-dialog">
         <DialogHeader><DialogTitle className="font-heading text-xl">Request deletion of {client.name}</DialogTitle></DialogHeader>
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">Super Admin must approve this request. Until then the client stays fully available to you. You will get an email with the decision.</p>
+          <p className="text-sm text-slate-600">Your firm's Admin must approve this request with their login password (if you are the Admin, you approve it yourself below). Until then the client stays fully available to you. You will get an email with the decision.</p>
           <div className="space-y-2">{[["archive", "Archive", "Hide the client and stop access. All data is kept and can be restored."],
             ["delete", "Delete permanently", "Remove the client's books. A legal retention copy is kept for 8 years and is not accessible to you."]].map(([k, l, d]) =>
             <label key={k} className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors ${f.action === k ? "border-primary bg-primary/5" : ""}`} data-testid={`ca-delete-action-${k}`}>

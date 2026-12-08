@@ -145,7 +145,7 @@ export default function CaClients() {
           </table>)}
         {list && list.length < 2 && <p className="mt-4 text-sm text-slate-500" data-testid="ca-empty-hint">No client businesses yet. {OFFLINE ? "Add one here. Each client gets its own separate books on this PC." : "Add one here, or ask a client to give your email access from their own CA Clients page."}</p>}
       </div>
-      {!OFFLINE && <DeletionRequests requests={dreq.requests} reload={loadReq} />}
+      {!OFFLINE && <DeletionRequests requests={dreq.requests} canDecide={dreq.can_decide} reload={() => { loadReq(); load(); }} />}
       {isAdmin && !OFFLINE && <AccessCard />}
       {del && <DeleteRequestDialog client={del} membershipNo={dreq.ca_membership_no} onClose={() => setDel(null)} onDone={() => { setDel(null); loadReq(); }} />}
       <AddClient open={add} onClose={() => setAdd(false)} onDone={() => { setAdd(false); load(); window.dispatchEvent(new Event("eb-businesses")); }} />
