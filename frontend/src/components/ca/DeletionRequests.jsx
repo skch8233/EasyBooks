@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
+import { OFFLINE } from "@/lib/offline";
 import { dmy } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { FirmDecide } from "@/components/ca/FirmDecide";
@@ -18,7 +19,7 @@ export const DeletionRequests = ({ requests, reload, canDecide }) => {
   return (
     <div className="rounded-xl border bg-white" data-testid="ca-deletion-requests">
       <div className="border-b p-4"><h2 className="font-heading text-lg font-bold">Client deletion requests</h2>
-        <p className="text-xs text-slate-500" data-testid="ca-deletion-hint">{canDecide ? "You are this firm's Admin. Approve or reject with your login password." : "Your firm's Admin approves or rejects these with their login password."}</p></div>
+        <p className="text-xs text-slate-500" data-testid="ca-deletion-hint">{OFFLINE ? "Approve or reject these with the start-up password set on the Licence page." : canDecide ? "You are this firm's Admin. Approve or reject with your login password." : "Your firm's Admin approves or rejects these with their login password."}</p></div>
       <div className="divide-y">{requests.map((r) => { const [l, c] = DEL_STATUS[r.status]; return (
         <div key={r.id} className="flex flex-wrap items-start gap-3 px-4 py-3" data-testid={`ca-deletion-${r.number}`}>
           <div className="mr-auto text-sm"><div className="font-medium">{r.number} · {r.client_name} · {r.action === "delete" ? "Delete permanently" : "Archive"}</div>

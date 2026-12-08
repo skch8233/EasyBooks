@@ -254,8 +254,10 @@ class TestOffline:
     def test_build_files(self):
         wf = open("/app/.github/workflows/build-windows.yml").read()
         bat = open("/app/offline/server/build_server.bat").read()
+        assert "Get-ChildItem ../../backend -Filter *.py" in wf and "OFFLINE_PATCH" not in wf  # every backend module is bundled (Round 31)
+        assert r"for %%f in (..\..\backend\*.py)" in bat
         for m in ("erp_core", "erp_sales", "erp_purchase", "erp_reports"):
-            assert f'"{m}"' in wf and f"--hidden-import {m}" in bat, m
+            assert os.path.exists(f"/app/backend/{m}.py"), m
         r = subprocess.run(["git", "check-ignore", "backend/erp_core.py", "backend/erp_sales.py", "backend/erp_purchase.py", "backend/erp_reports.py",
                             "frontend/src/pages/erp/ErpReports.jsx"], cwd="/app", capture_output=True, text=True)
         assert r.returncode == 1 and not r.stdout.strip(), r.stdout

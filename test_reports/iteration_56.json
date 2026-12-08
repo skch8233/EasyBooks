@@ -1,0 +1,38 @@
+{
+  "summary": "Round 31 offline-final-v1.0.30 UI test (frontend only). OFFLINE app at http://127.0.0.1:8770 (upgraded v1.0.29 data, internet blocked): unlock screen, wrong password error, dashboard, 4 sidebar groups, Licence page + start-up password card, global search, New quick-create, Settings Industry tab (switch Wholesale->Retail adds POS to sidebar, reverted back), Stock > Locations, Migration, Smart Accounting, GSTR-2A/2B recon, Share & Earn offline variant (ETABC123 -> QR + https://hannusoft.com/signup?ref=ETABC123 + Open my online wallet -> https://hannusoft.com/share-earn), CA Clients (UPG Client Pvt Ltd, Client profile with 7 tabs incl. Bank Statement Upload / Smart Accounting / GSTR-2A/2B), deletion request DEL/0001 (Archive) -> wrong password shows 'Wrong password. Nothing was changed.' -> approve with Start@2026 -> client gone -> Restore with Start@2026 -> client back. Online-only things are hidden offline: /signup and /super-admin redirect to /, no Super Admin/Subscription nav, no CA membership card, no AccessCard, no Email & WhatsApp tab, no logout. ONLINE preview smoke: admin login, sidebar (incl. Subscription + Super Admin), CA Clients with membership card + AccessCard, Settings tabs incl. Industry + Email & WhatsApp, online Share & Earn variant, signup Send code returns 200/400 and never 5xx. Everything passed except one failed expectation: the Licence page shows a 30-day FREE TRIAL, not ACTIVE until 08-12-2031.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Offline Licence page / plan banner", "issue": "The brief says the Licence page shows an ACTIVE 5-year CA licence until 08-12-2031. It actually shows 'Free trial: 30 days left (until 07-01-2027)'. /api/billing/status returns licence:null and status:'trial'. Collections licences and offline_licences in DB eb_off_upg have 0 documents, and /tmp/ebdata_upg/licence.json holds only a trial token. /tmp/offline_upgrade_state.json also saved status 'trial' before the upgrade. So no 5-year key was ever activated in this test setup (offline_upgrade_check.py only checks that the licence state is unchanged). The 5-year CA key flow on offline was NOT verified.", "selector": "[data-testid='offline-licence-status']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Offline CA Clients > deletion texts", "issues": [
+        "DeletionRequests hint says 'Approve or reject with your login password'. Offline it should say 'start-up password' (components/ca/DeletionRequests.jsx line 21).",
+        "DeleteRequestDialog says 'Your firm's Admin must approve this request with their login password ... You will get an email with the decision.' This is wrong for offline, which has no login and no email.",
+        "After an offline approve, the toast reads 'Approved - email to requester could not be sent'. Offline should just say 'Approved'.",
+        "The DEL request toast says 'sent to your firm Admin for approval'. Offline has only one user, so this is confusing."
+      ]},
+      {"screen": "Offline /subscription (direct URL)", "issues": ["It is hidden from the nav, but typing the URL still opens the online Subscription & Licence page. Consider redirecting to /licence when OFFLINE."]},
+      {"screen": "Offline Settings > Industry", "issues": ["Online prices (e.g. ₹5,000 + GST / yr) and the 'new industry's price applies from your next renewal' note appear offline. Minor."]},
+      {"screen": "Client profile > Smart Accounting Assistant (offline)", "issues": ["The 'Read file(s) with AI' button is shown offline even though internet is blocked. It uses the browser's default 'Choose Files' input. Check that it fails gracefully or label it as needing internet."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Activate a 5-year CA offline key (EBOL1 activation code) in the 8770 test instance, or fix the upgrade path if a key activated in v1.0.29 should have carried over. Then re-verify that /licence shows Active until 08-12-2031.",
+    "Make the offline deletion-request texts (hint, dialog text, toasts) say 'start-up password' and drop the email wording when OFFLINE.",
+    "Optional: redirect /subscription to /licence when OFFLINE."
+  ],
+  "critical_code_review_comments": [
+    "DeletionRequests.jsx and DeleteRequestDialog.jsx do not check OFFLINE for their copy. Only FirmDecide.jsx switches the label to 'Start-up password'.",
+    "The start-up password lock counter (offline_lock.fails) went back to 0 after a correct unlock, and the wrong deletion password did not leave it raised. Good."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "95% (1 failed expectation: licence ACTIVE)"},
+  "seed_data_creation": "Offline DB eb_off_upg: created deletion request DEL/0001 for UPG Client Pvt Ltd (approved as archive, then restored; the client is active again). Industry was switched to Retail and back to Wholesale · Complete. Preview DB: 2 signup OTP records + captchas for test_r31_*@undeliverable-domain-xyz.in and test_r31_*@example.com (they expire on their own). Wrong start-up passwords used: 1 at unlock + 1 at deletion approve.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "In offline mode every page reload shows the unlock screen again. Navigate with sidebar clicks (sidebar-nav-*) after one unlock. UPG client id 0fa5756c-515d-4854-9491-cf4b0b7c1518. Deletion testids: ca-delete-{id}, ca-deletion-approve-DEL/0001, firm-deletion-password, firm-deletion-confirm, ca-deletion-restore-DEL/0001. Online signup CAPTCHA can be bypassed in a Playwright script: catch the /api/auth/captcha id, then set db.captchas.answer_hash = HMAC(JWT_SECRET,'cap:{id}:ABCDE') with mongosh via subprocess (pymongo is not available in the browser tool). On 2026-12-08 15:48 the email provider returned 202 for @example.com and a made-up domain, so the 'undeliverable' 400 path ('Couldn't send the code to this email...') could not be triggered live. Backend logs from 15:31 show the 422 -> 400 handling worked.",
+  "rca of the issue": "Licence not ACTIVE: the test instance was built by run_offline.sh + offline_upgrade_check.py, which only creates a trial install and checks that the licence state stays the same across the upgrade. No offline licence was activated before or after the upgrade (no rows in offline_licences, and licence.json has only a 'trial' key). So this is a gap in the test setup or claim, not a proven code bug. It still needs the 5-year key activation to be run and checked."
+}

@@ -1,3 +1,18 @@
+# Build offline-final-v1.0.30 (Round 31): what to do now
+
+This installer is built from **today's code**, so the offline app gets every online feature that works without internet. Existing installations keep their data, licence key, remaining trial days and start-up password; install the new version over the old one.
+
+1. In Emergent, click **Save to GitHub** (top right) and save to your repository (`skch8233/EasyBooks`).
+2. Open `https://github.com/skch8233/EasyBooks/actions`, click **Build Windows installer** on the left, then **Run workflow** -> branch **main** -> **Run workflow**. (A plain Save to GitHub does not build, because an offline release already exists; the manual run always builds.)
+3. Wait 20-30 minutes for the **green tick**. A red cross: open it, click **Re-run all jobs**; if it fails again send a screenshot of the red step.
+4. Open **Releases**: the newest release **offline-final-v1.0.30** (if that tag already exists, the same name plus a date-time stamp) is marked **Latest** and has **EasyBooksSetup.exe** under Assets.
+5. The Download page on hannusoft.com already points at `releases/latest/download/EasyBooksSetup.exe`, so it serves the new installer straight away. Nothing changes on the website.
+6. On a PC with the old version: download, double-click EasyBooksSetup.exe, install over it, open EASYTALLY BOOKS. Enter the start-up password if you set one. Your books, CA clients and licence are all still there.
+
+The version number comes from `offline/VERSION.txt` (now `1.0.30`). For a later offline release, change that line (e.g. `1.0.31`) before Save to GitHub and run the workflow again.
+
+---
+
 # Get your Windows installer from GitHub: simple steps
 
 You don't need a Windows PC or any software. GitHub builds the installer for you, for free.

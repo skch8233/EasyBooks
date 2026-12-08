@@ -22,3 +22,5 @@ pypdfium2==5.15.2
 onnxruntime
 rapidocr_onnxruntime==1.4.4
 opencv-python
+pymupdf
+reportlab
