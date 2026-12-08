@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SwitchBanner } from "@/components/SwitchBanner";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowRight, BarChart3, FileText, Landmark, Package, Scale, ShieldCheck, Truck, Users } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -62,6 +63,7 @@ export default function Landing() {
     <PublicShell>
       <div data-testid="landing-page">
         <Hero />
+        <div className="max-w-6xl mx-auto px-5 pt-10"><SwitchBanner to="/signup" testid="landing-switch-banner" /></div>
         <section className="max-w-6xl mx-auto px-5 py-20" data-testid="landing-industries">
           <h2 className="font-heading text-3xl font-bold tracking-tight">One core engine. Five industry workspaces.</h2>
           <p className="text-slate-500 mt-2 max-w-2xl">Your ledger, GST, final accounts and e-way bill engine stays the same. Labels, bill formats and modules adapt to your sector.</p>

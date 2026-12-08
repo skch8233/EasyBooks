@@ -260,3 +260,10 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Super Admin tab "CA memberships": filters with counts, search, manage dialog (businesses, trial history, audit), extend trial, manual offline memberships, 5-year offline key (1 PC / multi).
 - Tests: tests/test_round32b_membership.py (7 pass); regression 62 suites (3 flaky failures passed on re-run); testing agent iteration_51 7/7.
 - Next: registration security (email OTP, CAPTCHA, rate limit, duplicate detection), then migration, Share & Earn.
+
+## Round 32 Phase C — Data migration (Dec 2026)
+- backend/migration_parse.py + migration.py: Tally official XML (All Masters + Day Book, UTF-16 safe; raw Tally folder refused with export guide), BUSY/Marg exports and any Excel/CSV/XML/JSON via column mapping (auto-suggest, saved per header for reuse). Free rule-based mapping of groups (Tally reserved + parent chain + keywords), voucher types (skip memorandum/orders/stock journals), missing ledgers.
+- Flow: analyse → map/recheck → Import All Data (confirm) → report; backup of all business collections first; opening balance conflicts only replaced with explicit tick; duplicates skipped (in file and already in books); Dr≠Cr vouchers skipped and listed; FYs created as needed; godowns → Stock Locations; stock lines → stock moves; opening difference → "Opening Balance Difference"; trial balance check per ledger; rollback (blocked if newer entries use created ledgers); history.
+- UI: /migration ("Import from Tally / others" in side menu, admin), export guides, column mapper, review/result screens; home page banner "SWITCH TO OUR SOFTWARE…" (user: not on the dashboard, side menu only).
+- Tests: tests/test_round32c_migration.py (5 pass); regression 63 suites green; testing agent iteration_52 all flows pass.
+- Next: registration security (email OTP), then Share & Earn.

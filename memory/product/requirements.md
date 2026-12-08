@@ -484,3 +484,18 @@ After Phase A is tested, continue with the other Round 32 items in phases (trial
   - Build ready-made importers for each one's official exports: Tally (XML), BUSY (Excel/XML export), Marg (Excel export).
   - For ANY other software, provide a generic Excel/CSV/XML/JSON importer with column mapping: auto-detect and suggest column matches, the user confirms or edits, and the mapping is saved for reuse.
   - Show export guides on the migration screen for Tally, BUSY and Marg.
+- START NOW, user request: "Data Migration: Build one-click import from Tally, BUSY, Marg and Excel with backup and rollback". Build Round 32 Phase C (the migration section above, including all the user clarifications). Registration security comes after this.
+
+### Round 32 Phase D (after Phase C migration and registration security) — Share & Earn Super Admin payouts + home page (user re-sent verbatim)
+SUPER ADMIN – separate dashboard "SHARE & EARN – CREDIT CLAIMS & PAYOUT MANAGEMENT".
+- Columns: 1 Redemption Request ID, 2 User Name, 3 CA/User Membership ID, 4 Registered Email, 5 Registered Mobile, 6 Total Credits Available, 7 Credits Requested, 8 Payable Amount, 9 Account Holder Name, 10 Bank Name, 11 Bank Account Number, 12 IFSC Code, 13 Branch Name, 14 Bank Verification Status, 15 Request Date and Time, 16 Expected 48-Hour Deadline, 17 Redemption Status, 18 Payment Reference/UTR, 19 Actual Payment Date, 20 Responsible Super Admin/Finance Executive.
+- "Only authorised administrators should access full bank account details."
+- Actions: View Claim, Verify Bank Details, Approve Claim, Reject with Reason, Initiate Bank Transfer, Record UTR, Mark Paid after verification, Retry Failed Payment, View Redemption History. Payouts are manual: NEFT/UPI paid by the finance team outside the app, then the UTR is recorded; no payout API.
+- Statuses: Submitted, Verification Pending, Under Review, Approved, Payment Processing, Paid Successfully, Rejected, Payment Failed, Overdue.
+- Filters: user, membership ID, date, amount, status.
+WEBSITE HOME PAGE — three prominent sections:
+A. Start Your Free Trial — new eligible users register and start their applicable trial.
+B. Switch to Our Software — "Already using Tally, BUSY or other accounting software? Import your complete accounting data and switch easily." with a Start Migration button.
+C. Share & Earn — "Refer new paid subscribers and earn 100 credits worth ₹1,000 for every successful referral." with a Join Share & Earn button.
+"Public visitors can see the programme, but only eligible logged-in members can access their wallet and referral earning features."
+- USER CORRECTION (migration banner): "remove it from the dashboard keep it only side column". Remove the big "SWITCH TO OUR SOFTWARE – IMPORT YOUR COMPLETE ACCOUNTING DATA IN ONE CLICK" banner from the software dashboard. Keep the import option only in the side menu (sidebar). The website home page section stays as planned.

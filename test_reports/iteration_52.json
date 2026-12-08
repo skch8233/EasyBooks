@@ -1,0 +1,35 @@
+{
+  "summary": "Round 32C Data Migration frontend E2E (desktop 1920x1080) on seeded TEST_32C business. Tested: landing/dashboard banners, sidebar route, the 4 source guide cards, the Tally XML analyse/review/map/recheck/import flow, the result chips and TB check, checks on the Ledgers/Day Book/Stock pages, history plus Undo import (rollback), the generic CSV ColumnMap flow, saved-mapping reuse, duplicate-safe re-import and the raw Tally zip toast. Found and fixed 1 critical bug: after 'Save mapping & check again' the Import All Data button stayed disabled for good, because the group/vtype/ledger edit state was never cleared. Everything else works as specified after the fix.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/migration/analyse (report.warnings)", "issue": "Re-uploading a file that is already imported shows no 'already in your books' warning, and the summary still says vouchers: 1. The duplicate is only skipped at import time ('1 skipped: already in books'). It would help to warn at analyse time."},
+    {"endpoint": "POST /api/migration/analyse", "issue": "The Tally sample shows 'duplicates in file: 1' in counts but there is no matching warning line in the problems list. Only the J/1 Dr/Cr mismatch warning shows."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MigrationReview save()", "issue": "FIXED by testing agent. After recheck, the g/vt/lg state was not reset (only tables was), so `Object.keys({...g,...vt,...lg,...tables}).length > 0` kept Import All Data disabled even with ready=true and confirm ticked. The only way round it was reloading and pressing 'Continue' from history.", "selector": "[data-testid='migration-import']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Migration result", "issues": ["Zero-value created chips such as '0 stock moves' and '0 financial years' show as green success chips. Hide the zero entries."]},
+      {"screen": "Migration review - Voucher types", "issues": ["Option labels show raw keys in lowercase ('sales', 'journal', 'credit note'). Title-case them."]},
+      {"screen": "Migration history", "issues": ["A Rolled back row still shows '3 vouchers, 11 ledgers, 1 items', which can mislead users. Consider adding 'removed'."]},
+      {"screen": "Vouchers list (imported)", "issues": ["For imported receipts the Party column shows the bank/cash ledger (R/1 shows 'HDFC Bank', CSV receipt shows 'Cash') rather than the debtor. Check how the party is derived for imported vouchers."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Review and keep the fix in MigrationReview.jsx save(): setG({}); setVt({}); setLg({}) after a successful recheck",
+    "Optional: add an analyse-time warning for vouchers already in books and a warning line for in-file duplicates",
+    "Optional: hide zero created chips, title-case voucher type options, check the party column for imported receipts"
+  ],
+  "critical_code_review_comments": [
+    "MigrationReview import gating relies on local edit state being empty. Any future state added to that gate must also be reset in save(), or the review should be keyed by m.updated_at.",
+    "migration_files are kept for migrations that are analysed but never imported (they are only deleted on import). Consider a TTL or deleting them on cancel."
+  ],
+  "updated_files": ["/app/frontend/src/components/migration/MigrationReview.jsx"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% of requested flows after 1 fix (1 critical bug found)"},
+  "seed_data_creation": "Ran tests/ui_setup_r32c.py (business c3b8f26d..., t32cui65229a@test.in). Cleanup done: migration_data/backups by migration_id, all business_id docs, business and user removed; verified 0 left.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login works by setting localStorage+sessionStorage 'eb_token'. Tally flow: map Mystery Group + Electricity to Indirect Expenses, recheck, confirm, import -> 11 ledgers, 1 location, 1 item, 3 vouchers, TB matched. Bhiwandi Godown is on Stock > Locations tab. The CSV 'Walk-in Debtor' is auto-suggested as Sundry Debtors (warning, not error). ColumnMap slug for daybook.csv is 'daybook-csv'."
+}

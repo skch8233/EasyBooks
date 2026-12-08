@@ -280,3 +280,4 @@ Paths: `B:` = /app/backend, `F:` = /app/frontend/src.
 - Stock locations & transfers: BUILT (backend/stock_locations.py, frontend/src/components/stock/*) — Round 30
 - CA client deletion with Super Admin approval: BUILT (backend/client_deletion.py, SuperDeletions.jsx) — Round 32A
 - CA membership: one trial/subscription, 5-year free, Super Admin dashboard: BUILT (backend/ca_membership.py) — Round 32B
+- Data migration (Tally XML / BUSY / Marg / generic): BUILT (backend/migration.py) — Round 32C
