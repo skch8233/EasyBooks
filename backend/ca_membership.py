@@ -71,7 +71,7 @@ async def _create_for_home(home: dict, owner: dict, source: str) -> dict:
     trial_ends = home.get("trial_ends") or _iso(datetime.now(timezone.utc) + timedelta(days=TRIAL_DAYS))
     start = parse_dt(trial_ends) - timedelta(days=TRIAL_DAYS)
     m = {"id": new_id(), "number": await _number(), "owner_user_id": owner["id"], "home_business_id": home["id"], "firm_name": home.get("name", ""),
-         "registered_email": owner["email"].lower(), "phone": home.get("phone", ""), "icai_no": None, "trial_start": _iso(start), "trial_ends": trial_ends,
+         "registered_email": owner["email"].lower(), "phone": owner.get("mobile") or home.get("phone", ""), "icai_no": owner.get("icai_no"), "trial_start": _iso(start), "trial_ends": trial_ends,
          "plan": home.get("plan") if parse_dt(home.get("subscription_ends")) else "trial", "subscription_ends": home.get("subscription_ends"),
          "five_year": {"status": "none"}, "offline_only": False, "source": source, "created_at": now_iso()}
     try:
@@ -198,6 +198,9 @@ async def _icai_free(icai: str, mid: str):
         raise HTTPException(400, f"ICAI membership no. {icai} is already registered with another CA account ({other['number']}). Each number can be used once.")
     if await db.ca_free_claims.find_one({"icai_no": icai, "membership_id": {"$ne": mid}}):
         raise HTTPException(400, f"The 5-year free plan was already given for ICAI membership no. {icai}")
+    u = await db.users.find_one({"icai_no": icai}, {"_id": 0, "id": 1})
+    if u and not (mid and await db.ca_memberships.find_one({"id": mid, "owner_user_id": u["id"]})):
+        raise HTTPException(400, f"ICAI membership no. {icai} is already registered with another account. Each number can be used once.")
 
 
 @router.post("/ca/membership/five-year-apply")
@@ -355,8 +358,13 @@ async def create_manual(body: ManualIn, user=Depends(SUPER)):
     if await db.ca_memberships.find_one({"registered_email": email}):
         raise HTTPException(400, "A CA membership with this email already exists")
     await _icai_free(body.icai_no, "")
+    import regsec
+    mobile = regsec.norm_mobile(body.phone)
+    if mobile and not regsec.MOBILE_RE.match(mobile):
+        raise HTTPException(400, "Enter a valid 10-digit Indian mobile number")
+    await regsec.assert_unique(email, mobile, body.icai_no)
     m = {"id": new_id(), "number": await _number(), "owner_user_id": None, "home_business_id": None, "firm_name": body.firm_name.strip(), "registered_email": email,
-         "phone": body.phone.strip(), "icai_no": body.icai_no, "trial_start": None, "trial_ends": None, "plan": "offline", "subscription_ends": None,
+         "phone": mobile, "icai_no": body.icai_no, "trial_start": None, "trial_ends": None, "plan": "offline", "subscription_ends": None,
          "five_year": {"status": "applied", "icai_no": body.icai_no, "applied_at": now_iso(), "applied_by": user["email"]}, "offline_only": True, "source": "manual",
          "created_by": user["email"], "created_at": now_iso()}
     try:

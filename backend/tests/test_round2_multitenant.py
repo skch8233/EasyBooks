@@ -78,7 +78,7 @@ class TestSignup:
     def test_signup_validation(self):
         r = requests.post(f"{API}/auth/signup", json={"industry_type": "wholesale", "business_name": " ", "name": "x", "email": "test_x@example.com", "password": "secret1"})
         assert r.status_code == 400
-        r = requests.post(f"{API}/auth/signup", json={"industry_type": "wholesale", "business_name": "x", "name": "x", "email": "test_y@example.com", "password": "123"})
+        r = requests.post(f"{API}/auth/signup", headers={"X-Raw": "1"}, json={"industry_type": "wholesale", "business_name": "x", "name": "x", "email": "test_y@example.com", "password": "123"})
         assert r.status_code == 400
 
 

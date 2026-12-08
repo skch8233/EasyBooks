@@ -6,7 +6,7 @@ from typing import Literal, Optional
 import bcrypt
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 from db import db, NO_ID, new_id, now_iso, audit, clean
 from business import get_business, status_of, create_business
@@ -26,8 +26,9 @@ def verify_password(p: str, h: str) -> bool:
 
 
 def create_token(user: dict, bid: Optional[str] = None, support: bool = False) -> str:
-    payload = {"sub": user["id"], "email": user["email"], "type": "access",
-               "exp": datetime.now(timezone.utc) + timedelta(hours=2 if support else 12)}
+    now = datetime.now(timezone.utc)
+    payload = {"sub": user["id"], "email": user["email"], "type": "access", "iat": int(now.timestamp()), "pv": user.get("pw_version", 0),
+               "exp": now + timedelta(hours=2 if support else 12)}
     if bid:
         payload["bid"] = bid
     if support:
@@ -49,6 +50,8 @@ async def get_current_user(request: Request) -> dict:
     user = await db.users.find_one({"id": payload["sub"]}, {**NO_ID, "password_hash": 0})
     if not user or not user.get("active", True):
         raise HTTPException(401, "User not found or disabled")
+    if payload.get("pv", 0) != user.get("pw_version", 0):
+        raise HTTPException(401, "Your password was changed. Please sign in again.")
     bid = payload.get("bid")
     if bid and bid != user["business_id"]:
         m = await db.memberships.find_one({"user_id": user["id"], "business_id": bid}, NO_ID)
@@ -120,6 +123,9 @@ class SignupIn(BaseModel):
     gstin: str = ""
     industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing"]
     industry_mode: Literal["billing", "complete"] = "complete"
+    email_token: str = ""
+    icai_no: str = ""
+    referral_code: str = Field("", max_length=20)
 
 
 class PasswordChange(BaseModel):
@@ -141,31 +147,53 @@ async def login(body: LoginIn, request: Request):
         await db.login_attempts.update_one({"identifier": ident}, {"$set": {"count": count, "locked_until": locked}}, upsert=True)
         raise HTTPException(401, "Invalid email or password")
     await db.login_attempts.delete_many({"identifier": ident})
-    return {"token": create_token(user), "user": clean(user)}
+    return {"token": create_token(user), "user": {k: v for k, v in clean(user).items() if k != "password_hash"}}
 
 
 @router.post("/signup")
-async def signup(body: SignupIn):
-    email = body.email.lower()
+async def signup(body: SignupIn, request: Request):
+    import regsec
+    email, online = body.email.lower(), os.environ.get("OFFLINE_MODE") != "1"
     if not body.business_name.strip() or not body.name.strip():
         raise HTTPException(400, "Business name and your name are required")
-    if len(body.password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters")
+    regsec.check_password(body.password)
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "An account with this email already exists. Please sign in.")
-    if os.environ.get("OFFLINE_MODE") == "1" and await db.users.count_documents({}):
+    if not online and await db.users.count_documents({}):
         raise HTTPException(403, "This offline installation is already set up. Ask the admin to add users.")
     if body.gstin.strip() and not re.match(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$", body.gstin.strip().upper()):
         raise HTTPException(400, "Invalid GSTIN format")
-    biz = await create_business(body.business_name, email, body.phone, body.state, body.gstin.strip().upper(), body.industry_type, body.industry_mode)
+    mobile, icai = regsec.norm_mobile(body.phone), body.icai_no.strip()
+    if online:
+        if not regsec.MOBILE_RE.match(mobile):
+            raise HTTPException(400, "Enter a valid 10-digit Indian mobile number")
+        if icai and not regsec.ICAI_RE.match(icai):
+            raise HTTPException(400, "ICAI membership number must be 6 digits")
+        await regsec.assert_unique(email, mobile, icai)
+        await regsec.use_email_token(body.email_token, email)
+    ua = request.headers.get("user-agent", "")[:300]
+    reg = {"at": now_iso(), "ip": regsec.client_ip(request), "user_agent": ua, "device": regsec.device_of(ua), "email_verified": online}
+    biz = await create_business(body.business_name, email, mobile or body.phone, body.state, body.gstin.strip().upper(), body.industry_type, body.industry_mode)
     import ca_membership
     no_trial = os.environ.get("OFFLINE_MODE") != "1" and await ca_membership.used_trial(email)
     if no_trial:
         await db.businesses.update_one({"id": biz["id"]}, {"$set": {"trial_ends": now_iso(), "trial_blocked": "email already used a CA trial"}})
     user = {"id": new_id(), "business_id": biz["id"], "name": body.name.strip(), "email": email, "role": "admin",
-            "active": True, "password_hash": hash_password(body.password), "created_at": now_iso()}
-    await db.users.insert_one(user)
-    user = clean(user)
+            "active": True, "password_hash": hash_password(body.password), "created_at": now_iso(), "registration": reg,
+            **({"mobile": mobile} if online else {}), **({"icai_no": icai} if online and icai else {})}
+    try:
+        await db.users.insert_one(user)
+    except Exception:
+        await db.businesses.delete_one({"id": biz["id"]})
+        raise HTTPException(400, "This email, mobile or ICAI number was just registered by another account") from None
+    if icai:
+        await db.settings.update_one({"business_id": biz["id"]}, {"$set": {"ca_membership_no": icai}})
+    await db.registration_audit.insert_one({"id": new_id(), "user_id": user["id"], "business_id": biz["id"], "email": email, "mobile": mobile, "icai_no": icai, **reg})
+    if online and body.referral_code.strip():
+        import referrals
+        ref_note = await referrals.attribute(body.referral_code, user, biz["id"], mobile, icai)
+        await audit("business", biz["id"], "referral", {**user, "business_id": biz["id"]}, note=ref_note or f"Referred by code {body.referral_code.strip().upper()}")
+    user = {k: v for k, v in clean(user).items() if k != "password_hash"}
     await audit("business", biz["id"], "signup", user, note="No new trial: this email already used a CA trial" if no_trial else "30-day free trial started")
     return {"token": create_token(user), "user": user}
 
@@ -185,10 +213,11 @@ async def change_password(body: PasswordChange, user=Depends(ANY)):
     doc = await db.users.find_one({"id": user["id"]})
     if not verify_password(body.current_password, doc["password_hash"]):
         raise HTTPException(400, "Current password is incorrect")
-    if len(body.new_password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters")
-    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(body.new_password)}})
-    return {"ok": True}
+    import regsec
+    regsec.check_password(body.new_password)
+    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(body.new_password), "pw_changed_at": now_iso()}, "$inc": {"pw_version": 1}})
+    await audit("user", user["id"], "password_changed", user, note="Other sessions signed out")
+    return {"ok": True, "token": create_token({**doc, "pw_version": doc.get("pw_version", 0) + 1}, None if user["business_id"] == doc["business_id"] else user["business_id"])}
 
 
 @users_router.get("")
@@ -202,8 +231,8 @@ async def create_user(body: UserIn, user=Depends(ADMIN_WRITE)):
     email = body.email.lower()
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "A user with this email already exists")
-    if len(body.password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters")
+    import regsec
+    regsec.check_password(body.password)
     await check_user_limit(user["business_id"])
     doc = {"id": new_id(), "business_id": user["business_id"], "name": body.name, "email": email, "role": body.role, "active": True,
            "password_hash": hash_password(body.password), "created_at": now_iso()}
@@ -223,10 +252,11 @@ async def update_user(uid: str, body: UserUpdate, user=Depends(ADMIN_WRITE)):
         await check_user_limit(user["business_id"])
     upd = {k: v for k, v in body.model_dump().items() if v is not None and k != "password"}
     if body.password:
-        if len(body.password) < 6:
-            raise HTTPException(400, "Password must be at least 6 characters")
+        import regsec
+        regsec.check_password(body.password)
         upd["password_hash"] = hash_password(body.password)
-    await db.users.update_one({"id": uid}, {"$set": upd})
+        upd["pw_changed_at"] = now_iso()
+    await db.users.update_one({"id": uid}, {"$set": upd, **({"$inc": {"pw_version": 1}} if body.password else {})})
     await audit("user", uid, "update", user, before=target, after={k: v for k, v in upd.items() if k != "password_hash"})
     updated = await db.users.find_one({"id": uid}, {**NO_ID, "password_hash": 0})
     return clean(updated)

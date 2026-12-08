@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api, errMsg } from "@/lib/api";
+import { api, errMsg, setToken } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -12,17 +12,19 @@ import { UsersSettings } from "@/components/settings/UsersSettings";
 import { BackupRestore } from "@/components/settings/BackupRestore";
 import { IndustrySettings } from "@/components/settings/IndustrySettings";
 import { OFFLINE } from "@/lib/offline";
+import { PwMeter } from "@/lib/password";
 import { MessagingSettings } from "@/components/settings/MessagingSettings";
 
 const Password = () => {
   const [f, setF] = useState({ current_password: "", new_password: "" });
   const save = async () => {
-    try { await api.post("/auth/change-password", f); toast.success("Password changed"); setF({ current_password: "", new_password: "" }); } catch (e) { toast.error(errMsg(e)); }
+    try { const { data } = await api.post("/auth/change-password", f); if (data.token) setToken(data.token); toast.success("Password changed. Other devices are signed out."); setF({ current_password: "", new_password: "" }); } catch (e) { toast.error(errMsg(e)); }
   };
   return (
     <div className="rounded-xl border bg-white p-6 space-y-3 max-w-md" data-testid="password-settings">
       <Input className="h-11" type="password" placeholder="Current password" value={f.current_password} onChange={(e) => setF({ ...f, current_password: e.target.value })} data-testid="current-password-input" />
-      <Input className="h-11" type="password" placeholder="New password (min 6)" value={f.new_password} onChange={(e) => setF({ ...f, new_password: e.target.value })} data-testid="new-password-input" />
+      <Input className="h-11" type="password" placeholder="New password (8+ chars, A-z, 0-9, symbol)" value={f.new_password} onChange={(e) => setF({ ...f, new_password: e.target.value })} data-testid="new-password-input" />
+      <PwMeter value={f.new_password} />
       <Button className="h-11" onClick={save} data-testid="change-password-button">Change Password</Button>
     </div>
   );

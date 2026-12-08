@@ -529,3 +529,37 @@ Strict conditions:
 12. The original referral attribution is kept permanently.
 Payments counted as "paid": Razorpay is not configured yet, so manual payments recorded by Super Admin (Extend / offline licence sale) count as paid activation; Razorpay payments count once it's enabled.
 Dashboard and wallet: referral code, referral link, total referrals, successful, pending, paid conversions, total credits earned, total amount earned, redeemed credits, available credits, redemption history. Total Reward Value = Total Credits × ₹10. A credit wallet with full transaction history; "Users cannot edit their own credit balance."
+
+---
+## Round 34 — START NOW: Secure CA Registration + Share & Earn (Phases D-1 and D above)
+User's words: "Secure CA Registration: Add email OTP sign-up with CAPTCHA and duplicate email, mobile and ICAI checks" and "Share & Earn: Build referral codes, QR sharing, wallet and NEFT/UPI payout claims for CAs"
+Part 1, registration security (from the Round 32 spec):
+- Email OTP only; mobile OTP comes later, but mobile numbers must be unique.
+- CAPTCHA built into the app, with no outside account needed.
+- Registration rate limiting.
+- Duplicate checks on email, mobile and ICAI number.
+- Strong passwords with secure hashing, secure sessions, and password recovery.
+- Audit of registration date, device and IP.
+- Super Admin's manual offline memberships keep the same duplicate checks.
+Part 2, Share & Earn: build Phase D-1 (referrals and wallet) and Phase D (Super Admin claims and payout dashboard, plus the three home page sections), exactly as written above. Defaults, since the user did not answer these:
+- Offline software shows the CA's referral code and QR, with a button that opens the online wallet on hannusoft.com. There is NO sync, and offline stays standalone.
+- Only the Super Admin sees full bank details and handles payouts; a Finance Executive role can come later.
+- Payouts are manual (NEFT/UPI, then the UTR is recorded), and bank details are checked by hand.
+- Super Admin sets the minimum number of credits that can be redeemed.
+
+---
+## Round 31 update — user re-confirmed (run right AFTER Round 34 is tested)
+User's words: "now do all updates in offline software as it is in online software"
+- Bring every online change since offline-final-v1.0.29 into the standalone offline Windows app, the same as online:
+  - Free Smart Accounting
+  - GSTR-2A/2B reconciliation with client-wise approvals
+  - Stock locations and transfers
+  - CA client deletion approved by the firm Admin with password
+  - One trial per CA membership
+  - 5-year free offline keys
+  - Data migration from Tally, BUSY, Marg and Excel, with backup and undo
+  - The Share & Earn referral code and QR, with a button to open the online wallet
+  - All fixes
+- Offline stays standalone with NO sync. Online-only items stay online: email OTP sign-up, CAPTCHA, the referral wallet and payouts, and Super Admin.
+- Preserve existing offline licences, data, the trial and the optional password.
+- Build a new release offline-final-v1.0.30 or later through the GitHub workflow, and test it offline with internet blocked.

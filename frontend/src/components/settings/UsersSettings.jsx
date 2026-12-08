@@ -25,7 +25,7 @@ export const UsersSettings = () => {
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_200px_auto]">
         <Input className="h-11" placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="new-user-name-input" />
         <Input className="h-11" placeholder="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} data-testid="new-user-email-input" />
-        <Input className="h-11" placeholder="Password (min 6)" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} data-testid="new-user-password-input" />
+        <Input className="h-11" placeholder="Password (8+ chars, A-z, 0-9, symbol)" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} data-testid="new-user-password-input" />
         <Select value={f.role} onValueChange={(role) => setF({ ...f, role })}>
           <SelectTrigger className="h-11" data-testid="new-user-role-select"><SelectValue /></SelectTrigger>
           <SelectContent>{Object.entries(ROLES).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>

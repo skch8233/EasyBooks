@@ -46,6 +46,7 @@ import TdsRules from "@/pages/TdsRules";
 import Approvals from "@/pages/Approvals";
 import GstReconPage from "@/pages/GstReconPage";
 import Migration from "@/pages/Migration";
+import ShareEarn from "@/pages/ShareEarn";
 import AiBooks from "@/pages/AiBooks";
 import GroupsCentres from "@/pages/GroupsCentres";
 import YearClosing from "@/pages/YearClosing";
@@ -122,6 +123,7 @@ function App() {
             <Route path="approvals" element={<Approvals />} />
             <Route path="gst-recon" element={<GstReconPage />} />
             <Route path="migration" element={<Migration />} />
+            <Route path="share-earn" element={<ShareEarn />} />
             <Route path="ai-books" element={<AiBooks />} />
             <Route path="groups-centres" element={<GroupsCentres />} />
             <Route path="year-closing" element={<YearClosing />} />

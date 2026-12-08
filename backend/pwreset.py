@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 
 from auth import hash_password
-from db import db, NO_ID, audit
+from db import db, NO_ID, audit, now_iso
 from emailer import send_email, site_url
 
 router = APIRouter(prefix="/api/auth")
@@ -67,8 +67,8 @@ async def forgot(body: ForgotIn):
 
 @router.post("/reset-password")
 async def reset(body: ResetIn):
-    if len(body.new_password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters")
+    from regsec import check_password
+    check_password(body.new_password)
     now = datetime.now(timezone.utc)
     doc = await db.password_reset_tokens.find_one_and_update(
         {"token_hash": _h(body.token), "used": False, "expires_at": {"$gt": now}}, {"$set": {"used": True, "used_at": now}})
@@ -77,7 +77,7 @@ async def reset(body: ResetIn):
     user = await db.users.find_one({"id": doc["user_id"]}, NO_ID)
     if not user or user.get("active") is False:
         raise HTTPException(400, "This account is disabled. Contact your admin.")
-    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(body.new_password)}})
+    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(body.new_password), "pw_changed_at": now_iso()}, "$inc": {"pw_version": 1}})
     await db.password_reset_tokens.update_many({"user_id": user["id"], "used": False}, {"$set": {"used": True}})
     await db.login_attempts.delete_many({"identifier": user["email"]})
     await audit("user", user["id"], "password_reset", {**user, "business_id": user["business_id"]}, note="Password reset by email link")

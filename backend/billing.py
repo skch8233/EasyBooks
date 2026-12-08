@@ -141,6 +141,8 @@ async def verify_payment(body: VerifyIn, user=Depends(ADMIN)):
     if not res.modified_count:
         return {"ok": True, "already": True}
     sub = await extend_subscription(user["business_id"], pay["plan"])
+    import referrals
+    await referrals.on_paid(user["business_id"], "razorpay", body.razorpay_payment_id)
     lic = await issue_licence(user["business_id"], pay["plan"], sub["subscription_ends"], "payment")
     await db.payments.update_one({"order_id": body.razorpay_order_id}, {"$set": {"licence_key": lic["key"], "valid_till": sub["subscription_ends"]}})
     await audit("subscription", user["business_id"], "payment", user, note=f"{pay['plan']} plan paid, valid till {sub['subscription_ends'][:10]}")

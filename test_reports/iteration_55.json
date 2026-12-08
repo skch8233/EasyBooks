@@ -1,0 +1,46 @@
+{
+  "summary": "Round 34 Part 2 Share & Earn tested end-to-end. Backend: requested suites test_round34b_share_earn.py + test_round34_regsec.py 15/15 pass; new extra suite (access control, masking, filters, validation) 16/16 pass; new gap-probe suite 0/2 pass (2 confirmed reward-abuse bugs in offline attribution). UI: referrer page (code ETHBHFQY, link, QR, 5 share links with correct URLs, copy link -> clipboard OK, stats 2/1/1/100/locked 100/avail 0, bank XXXX6789, RDM/00007 Submitted, wallet history) all correct; trial user sees se-not-eligible and no code/redeem; landing has 3 sections; signup?ref chip shows; /buy has referral field. Super Admin tab: 20 numbered columns, row RDM/00007, all 7 filters, min-redeem config 100; View claim shows full account 50100123456789; Approve before verify -> 'Verify the bank details first'; Verify -> Approve -> Initiate -> Record UTR (TESTUTR9248A1) -> Paid Successfully with full history; referrer page then shows redeemed 100, locked 0, UTR on claim + wallet entry. Referrals list with Reverse (refund) button present (not clicked to avoid altering the seeded wallet; reverse is covered by backend suite).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/platform/offline-licences (and public offline Razorpay verify via shop._offline_referral)", "issue": "An EXISTING online member (signed up without a code) buying an offline licence with a referral code is attributed as a new referral and the referrer gets 100 credits. referrals.attribute() only checks db.referrals for the email, not db.users / db.offline_licences. Violates 'only a NEW referred user'. Reproduced by tests/test_r34b_share_earn_gaps.py::test_existing_online_member_buying_offline_is_not_new (avail 100, expected 0).", "priority": "HIGH"},
+      {"endpoint": "POST /api/platform/offline-licences plan=offline_renewal / offline_multi_renewal", "issue": "An offline RENEWAL of an existing licence with a referral code creates a referral and rewards 100 credits (renewal is not a new membership). _offline_referral runs attribute()+on_paid_offline for renewal plans too. Reproduced by test_offline_renewal_with_code_is_not_new (avail went 100->200). Fix: in _offline_referral skip attribution when OFFLINE_PLANS[plan]['renewal'] or the email already exists in users/offline_licences (before this sale); also pass b.phone for the mobile self-referral check.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/super/share-earn/claims/{id}/action paid", "issue": "paid_on validated against UTC date (now_iso()[:10]); an Indian admin recording today's IST date between 00:00-05:30 IST gets 'not in the future' error. Frontend default paid_on also uses toISOString (UTC date)."},
+      {"endpoint": "_claim_view overdue", "issue": "payment_failed claims past the 48h deadline are never flagged overdue; consider including them in the overdue alert."},
+      {"endpoint": "bank_failed action", "issue": "After 'Bank check failed' the claim keeps the old bank snapshot, so even if the user updates bank details the claim can never be verified/approved; admin must reject and user re-request. Document or re-snapshot bank on update."},
+      {"endpoint": "tests/test_round34b_share_earn.py cleanup", "issue": "Does not delete hs_invoices created by the offline sales (8 leftover r34se* invoices in hs_invoices)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ThreeWays landing card 'Join Share & Earn'", "issue": "When logged out, CTA links to /share-earn which the auth guard redirects to /welcome (the landing page itself) - looks like nothing happened. Spec says it should go to login; should go to /login (ideally returning to /share-earn after login).", "selector": "[data-testid='landing-share-earn-section-cta']", "priority": "MEDIUM"},
+      {"component": "ClaimDialog 'Balance now'", "issue": "Row uses `v || '-'` so a balance of 0 shows '-' (also any 0 numeric value). Use `v ?? '-'`.", "selector": "se-claim-dialog", "priority": "LOW"},
+      {"component": "Signup referral chip", "issue": "Any ?ref value is shown as 'Referred with code BAD<X>' without format/existence validation; consider validating code format (ET + 6 chars) or a lookup so user isn't misled.", "selector": "[data-testid='signup-referral-chip']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/share-earn mobile 390px", "issues": ["Page scrollWidth 418 > 390: top header overflows horizontally (Logout button cut off) - likely app-wide header, visible here."]},
+      {"screen": "/share-earn bank card", "issues": ["Unverified bank shows amber text 'Verified by our team before the first payout' which reads like 'Verified'; label it 'Not verified yet - checked before first payout'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round34b_share_earn.py", "/app/backend/tests/test_round34_regsec.py", "/app/backend/tests/test_r34b_share_earn_extra.py", "/app/backend/tests/test_r34b_share_earn_gaps.py", "/app/test_reports/pytest/r34b.xml", "/app/test_reports/pytest/r34b_extra.xml", "/app/test_reports/pytest/r34b_gaps.xml"],
+  "action_items": [
+    "HIGH: Block offline referral attribution for renewals and for emails that already exist as an online user or offline licence holder (shop._offline_referral / referrals.attribute); rerun tests/test_r34b_share_earn_gaps.py (should pass).",
+    "MEDIUM: Landing 'Join Share & Earn' CTA when logged out should navigate to /login (with redirect back to /share-earn) instead of bouncing to /welcome.",
+    "LOW: ClaimDialog Row shows '-' for 0 values (Balance now); use ?? instead of ||.",
+    "LOW: Use IST date for paid_on default and server-side future-date check.",
+    "LOW: Clean hs_invoices in test_round34b_share_earn.py teardown."
+  ],
+  "critical_code_review_comments": [
+    "referrals.attribute has no 'is this a brand-new customer' check for offline channel; self-referral check for offline only compares email (mobile not passed).",
+    "Referrer's tracking table exposes the referred person's full email; consider masking for privacy.",
+    "Overall reward path is solid: atomic pending->converted, unique partial index on (kind, ref) for rewards, redeem lock with stale timeout, optimistic status update on claim actions, UTR uniqueness, full bank only in super detail endpoint (audited)."
+  ],
+  "updated_files": ["/app/backend/tests/test_r34b_share_earn_extra.py", "/app/backend/tests/test_r34b_share_earn_gaps.py"],
+  "success_rate": {"backend": "94% (31/33; 2 failing = confirmed offline-referral abuse bugs)", "frontend": "93% (1 medium CTA navigation bug, minor cosmetic)"},
+  "seed_data_creation": "No new seed. Seeded claim RDM/00007 (r34uirefb9248) was taken through the full payout flow as requested: now status paid, UTR TESTUTR9248A1, bank verified. Gap tests created+deleted their own r34gap* users/businesses/licences/invoices.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "RDM/00007 is now PAID (UTR TESTUTR9248A1); to re-run the UI payout flow re-run backend/tests/ui_setup_r34b.py seed. Reject-with-reason and Reverse(refund) were verified via backend suite only (UI buttons present, not clicked to preserve the seeded wallet). Offline desktop referral screen (share-earn-offline) not testable in web preview. Full OTP signup with ?ref not executed in UI (chip only); attribution on signup covered by backend tests."
+}

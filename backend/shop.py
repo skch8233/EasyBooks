@@ -29,6 +29,7 @@ class Buyer(BaseModel):
     business_name: str = ""
     licence_key: str = ""
     gstin: str = Field(default="", max_length=15)
+    referral_code: str = Field(default="", max_length=20)
 
     @field_validator("gstin")
     @classmethod
@@ -217,6 +218,7 @@ async def shop_verify(body: VerifyIn):
         await db.shop_orders.update_one({"order_id": body.razorpay_order_id}, {"$set": {"status": "created"}})
         raise HTTPException(500, "Payment received but the key could not be issued. Retry or contact Hannusoft with your payment ID.")
     await db.shop_orders.update_one({"order_id": body.razorpay_order_id}, {"$set": {"status": "paid", "payment_id": body.razorpay_payment_id, "result": result}})
+    await _offline_referral(Buyer(**o["buyer"]), "offline payment", body.razorpay_payment_id, result["key"])
     return result
 
 
@@ -247,7 +249,24 @@ async def list_offline(user=Depends(SUPER)):
 async def manual_offline(b: Buyer, user=Depends(SUPER)):
     res = await issue_offline(b, "manual")
     await audit("offline_licence", res["key"], "issue", user, note=f"{b.plan} till {res['expires']}")
+    await _offline_referral(b, "offline manual sale", res["key"], res["key"])
     return res
+
+
+async def _offline_referral(b: Buyer, source: str, ref: str, key: str):
+    """Only a brand-new customer's first offline purchase counts: no renewals, no existing online users or earlier licence holders."""
+    import referrals
+    email = b.email.lower()
+    if OFFLINE_PLANS[b.plan]["renewal"] or await db.users.find_one({"email": email}) or await db.offline_licences.find_one({"email": email, "key": {"$ne": key}}):
+        return
+    if b.referral_code.strip():
+        await referrals.attribute(b.referral_code, {"email": email, "name": b.name}, None, regsec_mobile(b.phone))
+    await referrals.on_paid_offline(email, source, ref)
+
+
+def regsec_mobile(p: str) -> str:
+    from regsec import norm_mobile
+    return norm_mobile(p)
 
 
 # ---- endpoints used inside the installed offline app ----

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale } from "lucide-react";
+import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -39,6 +39,7 @@ const NAV = [
   { to: "/audit", label: "Audit Trail", icon: ShieldCheck, id: "audit", staff: true },
   { to: "/settings", label: "Settings", icon: Settings, id: "settings" },
   { to: "/migration", label: "Import from Tally / others", icon: Upload, id: "migration" },
+  { to: "/share-earn", label: "Share & Earn", icon: Gift, id: "share-earn", admin: true },
   { to: "/subscription", label: "Subscription", icon: CreditCard, id: "subscription", admin: true, online: true },
   { to: "/licence", label: "Licence", icon: CreditCard, id: "licence", offline: true },
   { to: "/super-admin", label: "Super Admin", icon: Building2, id: "platform", superadmin: true, online: true },
@@ -51,6 +52,7 @@ const navItems = (ind) => {
   const list = NAV.filter((n) => !cfg.hide.has(n.id) && (!cfg.only || cfg.only.has(n.id))).map((n) => (cfg.labels[n.id] ? { ...n, label: cfg.labels[n.id] } : n));
   list.splice(1, 0, ...cfg.extra.map((e) => ({ ...e, icon: ICONS[e.id] })));
   if (ind.mfg) list.push(...MFG_NAV);
+  if (!list.some((n) => n.id === "share-earn")) list.push(NAV.find((n) => n.id === "share-earn"));
   return list;
 };
 
@@ -68,7 +70,7 @@ const GROUPS = [
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "groups-centres", "stock", "reminders", "erp"] },
   { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "gst-recon", "tds-rules", "eway"] },
-  { id: "admin", label: "Business & settings", ids: ["ca", "approvals", "audit", "settings", "migration", "subscription", "licence", "platform"] },
+  { id: "admin", label: "Business & settings", ids: ["ca", "approvals", "audit", "settings", "migration", "share-earn", "subscription", "licence", "platform"] },
 ];
 const isOn = (n, pathname) => (n.match ? n.match(pathname) : n.to === "/" ? pathname === "/" : pathname.startsWith(n.to));
 

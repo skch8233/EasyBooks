@@ -50,7 +50,7 @@ def test_reset_once_then_login():
     em, uid = _user()
     try:
         t = _token(uid)
-        assert requests.post(f"{A}/auth/reset-password", json={"token": t, "new_password": "12"}).status_code == 400
+        assert requests.post(f"{A}/auth/reset-password", headers={"X-Raw": "1"}, json={"token": t, "new_password": "12"}).status_code == 400
         assert requests.post(f"{A}/auth/reset-password", json={"token": t, "new_password": "New@1234"}).status_code == 200
         assert requests.post(f"{A}/auth/reset-password", json={"token": t, "new_password": "New@5678"}).status_code == 400
         assert requests.post(f"{A}/auth/login", json={"email": em, "password": "Old@1234"}).status_code == 401

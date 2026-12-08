@@ -58,6 +58,8 @@ import stock_locations
 import client_deletion
 import ca_membership
 import migration
+import regsec
+import referrals
 import asyncio
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -67,7 +69,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router, migration.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router, migration.router, regsec.router, referrals.router):
     app.include_router(r)
 
 
@@ -125,6 +127,8 @@ app.add_middleware(
 async def startup():
     try:
         await db.users.create_index("email", unique=True)
+        await regsec.ensure_indexes()
+        await referrals.ensure_indexes()
         await db.users.create_index("id", unique=True)
         await db.login_attempts.create_index("identifier")
         await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)

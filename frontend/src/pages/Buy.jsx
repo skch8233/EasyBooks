@@ -16,7 +16,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const price = (p) => `₹${amt(p.price).replace(".00", "")}`;
 
 const OfflineForm = ({ plan, enabled, onDone }) => {
-  const [f, setF] = useState({ name: "", email: "", phone: "", business_name: "", licence_key: "", gstin: "" });
+  const [f, setF] = useState({ name: "", email: "", phone: "", business_name: "", licence_key: "", gstin: "", referral_code: (localStorage.getItem("eb_ref") || "") });
   const [busy, setBusy] = useState(false);
   const renewal = plan.renewal;
   const pay = async (e) => {
@@ -33,7 +33,7 @@ const OfflineForm = ({ plan, enabled, onDone }) => {
       }).open();
     } catch (er) { toast.error(errMsg(er)); setBusy(false); }
   };
-  const fields = [["name", "Your name", true], ["email", "Email", true], ["phone", "Mobile", false], ...(renewal ? [["licence_key", "Existing licence key (EB-XXXX-...)", true]] : [["business_name", "Business name (printed on licence)", false], ["gstin", "GSTIN for invoice (optional)", false]])];
+  const fields = [["name", "Your name", true], ["email", "Email", true], ["phone", "Mobile", false], ...(renewal ? [["licence_key", "Existing licence key (EB-XXXX-...)", true]] : [["business_name", "Business name (printed on licence)", false], ["gstin", "GSTIN for invoice (optional)", false], ["referral_code", "Referral code (optional)", false]])];
   return (
     <form onSubmit={pay} className="grid gap-3 sm:grid-cols-2" data-testid={`buy-form-${plan.key}`}>
       {fields.map(([k, l, req]) => (

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="7" time="4.916" timestamp="2026-12-08T11:48:18.008298+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round34_regsec_extra" name="test_xff_spoof_rate_limit_key" time="1.193"><failure message="AssertionError: client-supplied X-Forwarded-For is used as rate-limit key -&gt; IP limits bypassable&#10;assert {'_id': ObjectId('6b17ee83f984d288bbf8bc71'), 'kind': 'captcha', 'key': '203.0.113.77', 'ts': datetime.datetime(2026, 12, 8, 11, 48, 19, 236000)} is None">def test_xff_spoof_rate_limit_key():
+        r = requests.get(f"{API}/auth/captcha", headers={"X-Forwarded-For": "203.0.113.77"})
+        assert r.status_code == 200
+        ev = DB.reg_events.find_one({"kind": "captcha", "key": "203.0.113.77"})
+        print("SPOOFABLE" if ev else "not spoofable")
+&gt;       assert ev is None, "client-supplied X-Forwarded-For is used as rate-limit key -&gt; IP limits bypassable"
+E       AssertionError: client-supplied X-Forwarded-For is used as rate-limit key -&gt; IP limits bypassable
+E       assert {'_id': ObjectId('6b17ee83f984d288bbf8bc71'), 'kind': 'captcha', 'key': '203.0.113.77', 'ts': datetime.datetime(2026, 12, 8, 11, 48, 19, 236000)} is None
+
+tests/test_round34_regsec_extra.py:72: AssertionError</failure></testcase><testcase classname="tests.test_round34_regsec_extra" name="test_mobile_normalised_duplicate" time="0.753" /><testcase classname="tests.test_round34_regsec_extra" name="test_email_token_single_use_and_bound" time="0.751" /><testcase classname="tests.test_round34_regsec_extra" name="test_invalid_mobile_icai_weak_pw" time="0.522" /><testcase classname="tests.test_round34_regsec_extra" name="test_reset_password_weak_rejected" time="0.142" /><testcase classname="tests.test_round34_regsec_extra" name="test_admin_legacy_login" time="0.354" /><testcase classname="tests.test_round34_regsec_extra" name="test_manual_membership_dup_mobile" time="1.090" /></testsuite></testsuites>

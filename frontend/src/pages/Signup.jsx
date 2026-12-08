@@ -10,18 +10,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { HannusoftLogo, Copyright } from "@/components/Hannusoft";
+import { EmailVerify } from "@/components/auth/EmailVerify";
+import { PwMeter, pwProblem } from "@/lib/password";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const FIELDS = [
   ["business_name", "Business / Shop name", "text"], ["name", "Your name", "text"], ["email", "Email", "email"],
-  ["phone", "Mobile number", "tel"], ["password", "Password (min 6 characters)", "password"], ["gstin", "GSTIN (optional)", "text"],
+  ["phone", "Mobile number (10 digits)", "tel"], ["password", "Password", "password"], ["gstin", "GSTIN (optional)", "text"],
+  ["icai_no", "ICAI membership no. (CAs only, optional)", "text"],
 ];
 
 export default function Signup() {
   const { user, signup } = useApp();
   const [sp] = useSearchParams();
   const pre = IND_KEYS.includes(sp.get("industry")) ? sp.get("industry") : "";
-  const [f, setF] = useState({ business_name: "", name: "", email: "", phone: "", password: "", gstin: "", state: "", industry_type: pre, industry_mode: sp.get("mode") === "billing" ? "billing" : "complete" });
+  const [f, setF] = useState({ business_name: "", name: "", email: "", phone: "", password: "", gstin: "", icai_no: "", email_token: "", referral_code: (sp.get("ref") || localStorage.getItem("eb_ref") || "").toUpperCase(), state: "", industry_type: pre, industry_mode: sp.get("mode") === "billing" ? "billing" : "complete" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (user) return <Navigate to="/" replace />;
@@ -29,6 +32,10 @@ export default function Signup() {
   const submit = async (e) => {
     e.preventDefault();
     if (!f.industry_type) return setError("Select your industry to continue");
+    if (!/^[6-9]\d{9}$/.test(f.phone.replace(/\D/g, "").slice(-10))) return setError("Enter a valid 10-digit mobile number");
+    if (pwProblem(f.password)) return setError(pwProblem(f.password));
+    if (f.icai_no && !/^\d{6}$/.test(f.icai_no.trim())) return setError("ICAI membership number must be 6 digits");
+    if (!f.email_token) return setError("Verify your email with the code first (step 3)");
     setBusy(true);
     setError("");
     try { await signup(f); } catch (err) { setError(errMsg(err)); } finally { setBusy(false); }
@@ -60,8 +67,9 @@ export default function Signup() {
             {FIELDS.map(([k, label, type]) => (
               <div key={k} className="space-y-1.5">
                 <Label htmlFor={k}>{label}</Label>
-                <Input id={k} type={type} required={!["gstin", "phone"].includes(k)} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}
-                  className={`h-12 ${k === "gstin" ? "font-mono uppercase" : ""}`} maxLength={k === "gstin" ? 15 : undefined} data-testid={`signup-${k}-input`} />
+                <Input id={k} type={type} required={!["gstin", "icai_no"].includes(k)} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}
+                  className={`h-12 ${k === "gstin" ? "font-mono uppercase" : ""}`} maxLength={k === "gstin" ? 15 : k === "icai_no" ? 6 : undefined} data-testid={`signup-${k}-input`} />
+                {k === "password" && <PwMeter value={f.password} />}
               </div>
             ))}
             <div className="space-y-1.5 sm:col-span-2">
@@ -72,8 +80,12 @@ export default function Signup() {
               </Select>
             </div>
           </div>
+          {f.referral_code && <div className="mt-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800" data-testid="signup-referral-chip">Referred with code <b className="font-mono">{f.referral_code}</b>
+            <button type="button" className="ml-2 text-xs underline" onClick={() => { localStorage.removeItem("eb_ref"); setF({ ...f, referral_code: "" }); }} data-testid="signup-referral-remove">remove</button></div>}
+          <div className="mt-6 text-sm font-medium">3. Verify your email</div>
+          <div className="mt-3"><EmailVerify email={f.email.trim().toLowerCase()} mobile={f.phone} icai={f.icai_no.trim()} token={f.email_token} onToken={(t) => setF((x) => ({ ...x, email_token: t }))} /></div>
           {error && <div className="mt-4 rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" data-testid="signup-error">{error}</div>}
-          <Button type="submit" disabled={busy} className="mt-6 w-full h-12 text-base" data-testid="signup-submit-button">
+          <Button type="submit" disabled={busy || !f.email_token} className="mt-6 w-full h-12 text-base" data-testid="signup-submit-button">
             {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Start Free Trial
           </Button>
           <div className="mt-10 flex flex-wrap items-center justify-between gap-3"><HannusoftLogo size={28} /><Copyright /></div>

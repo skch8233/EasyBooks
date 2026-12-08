@@ -155,6 +155,10 @@ def test_trial_history_blocks_new_trial(ca):
     CREATED["emails"].append(f"moved-{email}")
     r = requests.post(f"{API}/auth/signup", json={"business_name": "TEST_32B again", "name": "CA", "email": email, "password": "Test@1234", "state": "27-Maharashtra",
                                                   "industry_type": "services"})
+    assert r.status_code == 400 and "already exists" in r.json()["detail"]
+    DB.ca_memberships.update_one({"registered_email": email}, {"$set": {"registered_email": f"moved-{email}"}})
+    r = requests.post(f"{API}/auth/signup", json={"business_name": "TEST_32B again", "name": "CA", "email": email, "password": "Test@1234", "state": "27-Maharashtra",
+                                                  "industry_type": "services"})
     assert r.status_code == 200, r.text
     bid = r.json()["user"]["business_id"]
     CREATED["bids"].append(bid)

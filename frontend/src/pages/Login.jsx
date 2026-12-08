@@ -24,7 +24,8 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to="/" replace />;
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (user) return <Navigate to={next && next.startsWith("/") && !next.startsWith("//") ? next : "/"} replace />;
 
   const submit = async (e) => {
     e.preventDefault();

@@ -1,0 +1,41 @@
+{
+  "summary": "Round 34 Part 1 secure CA registration tested end to end. Backend: the main agent's 3 suites pass (18/18). I added 7 extra security tests and 6 of them pass. The one failure: the IP used for rate limits is taken from the X-Forwarded-For header, which the client can fake. UI: the /signup flow works fully. Checked: CAPTCHA image, refresh, wrong CAPTCHA error with a new image, OTP step (send-otp mocked), wrong OTP shows '4 tries left', correct OTP shows the verified banner, Start Free Trial is disabled until the email is verified, client errors for a bad mobile and a weak password, live password rule chips, and the account is created and the dashboard loads. Also checked: Settings > My Password (weak password rejected; strong one accepted with the 'Other devices are signed out' toast; the new token is stored; the old token gets 401 with 'Your password was changed'; the user stays logged in after reload); the reset-password page rule on both client and server; Super Admin manual membership rejects a duplicate email or mobile in the UI; legacy admin@easybooks.in / Admin@123 still logs in. The registration record holds ip, user_agent and device.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "regsec.client_ip (used by /api/auth/captcha, /signup/send-otp, /signup/verify-otp rate limits)", "issue": "The code trusts the first X-Forwarded-For value, which the client controls. A request with header 'X-Forwarded-For: 203.0.113.77' was stored in reg_events under key 203.0.113.77, so an attacker can switch to a new fake IP on every request and skip the per-IP limits for captcha, OTP sends and OTP verification. The per-email limits (5/h plus 60s cooldown) still apply, and so does the CAPTCHA. The same IP value goes into the registration audit, so it can also be faked there. Fix: use the last X-Forwarded-For hop (the one the ingress adds) or a trusted-proxy count, or X-Real-IP if the ingress sets it.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "/api/auth/signup/send-otp", "issue": "icai_no format (6 digits) is not checked here, only at /signup. A bad ICAI is only flagged after the OTP email has been sent."},
+      {"endpoint": "/api/auth/signup/send-otp", "issue": "The duplicate email/mobile/ICAI messages tell anyone who solves a CAPTCHA whether an email, mobile or ICAI number is registered (enumeration). Acceptable trade-off for UX, just noted."},
+      {"endpoint": "assert_unique", "issue": "The mobile duplicate check only looks at users.mobile and ca_memberships.phone. Users registered before Round 34 have no users.mobile (only businesses.phone), so their numbers can be reused. A backfill or an extra check on businesses.phone is needed if older accounts should count."},
+      {"endpoint": "/api/auth/signup/verify-otp", "issue": "The attempts check (find, then $inc) is not atomic, so parallel guesses can go slightly past 5 per code. Low risk with 6-digit codes plus the per-IP limit, but the per-IP limit can be skipped (see the critical issue)."},
+      {"endpoint": "/api/auth/signup/send-otp", "issue": "Sending to test.in actually returned 200 in this environment, not the 502 the briefing expected, so mail to fake domains is being accepted. The 502 path could not be reproduced and was not exercised."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Settings > My Password and /reset-password", "issues": ["No live password rule chips (PwMeter) on these screens, unlike /signup. Users only see the rule after submitting. Consider adding <PwMeter/> there."]},
+      {"screen": "Super Admin > CA memberships", "issues": ["About 90 leftover TEST_ trial memberships from earlier test runs clutter the list (data hygiene, not a code bug)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round34_regsec.py", "/app/backend/tests/test_round34_regsec_extra.py", "/app/backend/tests/test_round21_pwreset.py", "/app/backend/tests/test_round32b_membership.py", "/app/test_reports/pytest/round34_results.xml", "/app/test_reports/pytest/round34_extra.xml"],
+  "action_items": [
+    "HIGH: Make regsec.client_ip resistant to spoofing: don't trust the client-supplied first X-Forwarded-For entry; use the hop added by the ingress (last entry) or X-Real-IP. The test test_round34_regsec_extra.py::test_xff_spoof_rate_limit_key should pass after the fix.",
+    "Minor: check ICAI format (^\\d{6}$) in send-otp.",
+    "Minor: add PwMeter chips to Settings > My Password and the reset-password page.",
+    "Optional: also check businesses.phone or backfill users.mobile for accounts made before Round 34, so their mobiles count as taken."
+  ],
+  "critical_code_review_comments": [
+    "regsec.client_ip trusts a header the client controls (see the critical issue).",
+    "The verify-otp attempt counter is not atomic. Use find_one_and_update with {attempts: {$lt: 5}} and $inc before comparing.",
+    "The rest looks solid: CAPTCHA is single use (find_one_and_delete) and HMAC-hashed, the OTP is HMAC-hashed with a 10-minute TTL, the email token is single use and tied to the email, unique partial indexes on users.mobile/icai_no catch race conditions, pw_version revokes sessions on change, reset and admin password set, and bcrypt is used."
+  ],
+  "updated_files": ["/app/backend/tests/test_round34_regsec_extra.py (new)", "/app/backend/tests/r34_ui_seed.py (new helper: inserts a known OTP 123456 for an email)"],
+  "success_rate": {"backend": "96% (24/25; 1 security failure: XFF spoofing)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "Created test_r34ui1208@test.in (UI signup) and test_r34x*@test.in users and businesses, plus OTP/verification docs. All deleted by email/business id. reg_events key 203.0.113.77 deleted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the suites with REACT_APP_BACKEND_URL set and -n 0. conftest strengthens weak passwords unless you send header X-Raw: 1, so negative password tests need RAW. UI OTP flow: seed the OTP with `python tests/r34_ui_seed.py <email>` (code 123456), mock POST **/api/auth/signup/send-otp with page.route, then verify for real. Mail to @test.in currently succeeds (200), not 502."
+}

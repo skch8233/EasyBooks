@@ -1,64 +1,71 @@
-== tests/test_ca_client_register_parity.py :: 1 skipped in 0.07s
-== tests/test_easybooks_api.py :: 18 passed in 16.50s
-== tests/test_round10_gst_project_eway_final.py :: 16 passed in 6.06s
-== tests/test_round11_r10_fixes.py :: 10 passed in 4.15s
-== tests/test_round12_dep_tax.py :: 14 passed in 10.92s
-== tests/test_round12b_dep_tax_extra.py :: 9 passed in 8.43s
-== tests/test_round13_gstin.py :: 2 passed in 1.54s
-== tests/test_round14_ca.py :: 1 passed in 2.97s
-== tests/test_round14b_ca_extra.py :: 10 passed in 8.91s
-== tests/test_round14c_ca_guards.py :: 6 passed, 1 warning in 75.97s (0:01:15)
-== tests/test_round15_industry.py :: 3 passed in 4.71s
-== tests/test_round15b_industry_extra.py :: 9 passed in 7.67s
-== tests/test_round16_demo_ratelimit.py :: 1 passed in 5.33s
-== tests/test_round16_industry_retest.py :: 13 passed in 10.42s
-== tests/test_round17_demo_ratelimit.py :: 1 passed in 0.47s
-== tests/test_round17_industry_retest.py :: 9 passed in 142.56s (0:02:22)
-== tests/test_round18_sample_idempotent.py :: 5 passed in 2.83s
-== tests/test_round19_superadmin.py :: 20 passed in 12.56s
-== tests/test_round19b_naive_dates_retest.py :: 9 passed in 7.91s
-== tests/test_round20_dashboard_invoices.py :: 11 passed in 3.84s
-== tests/test_round21_bank_statements.py :: 12 passed in 6.68s
-== tests/test_round21_pwreset.py :: 4 passed in 4.57s
-== tests/test_round21b_bank_extra.py :: 8 passed in 9.05s
-== tests/test_round21c_bank_retest.py :: 8 passed in 8.34s
-== tests/test_round21d_bank_iter33.py :: 5 passed, 1 warning in 3.93s
-== tests/test_round22_billing_only.py :: 16 passed in 9.88s
-== tests/test_round23_construction.py :: 5 passed in 3.42s
-== tests/test_round23b_construction_extra.py :: 10 passed in 6.33s
-== tests/test_round24_analysis.py :: 3 passed in 4.47s
-== tests/test_round24_mfg.py :: 3 passed in 4.27s
-== tests/test_round24b_mfg_extra.py :: 14 passed in 9.15s
-== tests/test_round24c_analysis_full.py :: 7 passed in 2.89s
-== tests/test_round24d_mfg_fixes.py :: 7 passed in 4.70s
-== tests/test_round25_free.py :: 2 passed in 2.40s
-== tests/test_round25c_ai_fixes.py :: 7 passed, 1 warning in 3.05s
-== tests/test_round25d_ai_verify.py :: 11 passed, 2 skipped in 6.18s
-== tests/test_round25e_ai_credit_target.py :: 6 passed, 1 warning in 3.49s
-== tests/test_round26_expiry.py :: 4 passed in 4.65s
-== tests/test_round26b_expiry_api.py :: 6 passed in 4.38s
-== tests/test_round27a.py :: 6 passed in 75.60s (0:01:15)
-== tests/test_round27a_extra.py :: 9 passed, 1 warning in 8.14s
-== tests/test_round27a_fixes.py :: 6 passed in 3.70s
-== tests/test_round27b.py :: 19 passed, 1 warning in 10.91s
-== tests/test_round27b_extra.py :: 8 passed in 5.23s
-== tests/test_round27b_final.py :: 6 passed in 4.06s
-== tests/test_round28_p2.py :: 7 passed in 7.02s
-== tests/test_round28_p2_extra.py :: 9 passed in 7.16s
-== tests/test_round28_p3.py :: 8 passed in 11.65s
-== tests/test_round29_gst_recon.py :: 7 passed in 4.83s
-== tests/test_round2_multitenant.py :: 16 passed in 11.63s
-== tests/test_round30_locations.py :: 4 passed in 3.02s
-== tests/test_round32a_client_deletion.py :: 4 passed in 4.15s
-== tests/test_round32b_membership.py :: 7 passed, 1 warning in 4.70s
-== tests/test_round32c_migration.py :: 5 passed in 3.19s
-== tests/test_round3_share_public_fixes.py :: 14 passed in 9.22s
-== tests/test_round4_stock_reminders.py :: 18 passed in 8.20s
-== tests/test_round5_offline_harness.py :: 11 passed in 4.47s
-== tests/test_round5_offline_shop.py :: 15 passed in 4.12s
-== tests/test_round6_pc_lock_email.py :: 11 passed, 1 warning in 5.35s
-== tests/test_round8_multipc_trial_fy.py :: 18 passed in 8.50s
-== tests/test_round9_erp_phase_a.py :: 10 passed in 18.87s
-== tests/test_round9_erp_phase_b.py :: 10 passed in 14.71s
-== tests/test_round9_erp_phase_c.py :: 11 passed in 11.59s
+== tests/test_ca_client_register_parity.py :: 1 skipped in 0.02s
+== tests/test_easybooks_api.py :: 1 failed, 17 passed in 17.39s
+FAILED tests/test_easybooks_api.py::TestAuth::test_lockout_after_5_fails - as...
+== tests/test_r34b_share_earn_extra.py :: 16 passed in 4.35s
+== tests/test_r34b_share_earn_gaps.py :: 2 passed in 2.62s
+== tests/test_round10_gst_project_eway_final.py :: 16 passed in 5.68s
+== tests/test_round11_r10_fixes.py :: 10 passed in 4.18s
+== tests/test_round12_dep_tax.py :: 14 passed in 80.04s (0:01:20)
+== tests/test_round12b_dep_tax_extra.py :: 9 passed in 8.46s
+== tests/test_round13_gstin.py :: 2 passed in 1.39s
+== tests/test_round14_ca.py :: 1 passed in 3.01s
+== tests/test_round14b_ca_extra.py :: 10 passed in 9.32s
+== tests/test_round14c_ca_guards.py :: 6 passed, 1 warning in 4.06s
+== tests/test_round15_industry.py :: 3 passed in 5.16s
+== tests/test_round15b_industry_extra.py :: 9 passed in 7.84s
+== tests/test_round16_demo_ratelimit.py :: 1 passed in 5.06s
+== tests/test_round16_industry_retest.py :: 13 passed in 11.45s
+== tests/test_round17_demo_ratelimit.py :: 1 passed in 0.43s
+== tests/test_round17_industry_retest.py :: 9 passed in 6.10s
+== tests/test_round18_sample_idempotent.py :: 5 passed in 2.98s
+== tests/test_round19_superadmin.py :: 20 passed in 12.65s
+== tests/test_round19b_naive_dates_retest.py :: 9 passed in 7.52s
+== tests/test_round20_dashboard_invoices.py :: 11 passed in 3.97s
+== tests/test_round21_bank_statements.py :: 12 passed in 6.55s
+== tests/test_round21_pwreset.py :: 4 passed in 4.59s
+== tests/test_round21b_bank_extra.py :: 8 passed in 8.71s
+== tests/test_round21c_bank_retest.py :: 8 passed in 8.36s
+== tests/test_round21d_bank_iter33.py :: 5 passed, 1 warning in 3.52s
+== tests/test_round22_billing_only.py :: 16 passed in 8.53s
+== tests/test_round23_construction.py :: 5 passed in 3.89s
+== tests/test_round23b_construction_extra.py :: 10 passed in 5.62s
+== tests/test_round24_analysis.py :: 3 passed in 3.89s
+== tests/test_round24_mfg.py :: 3 passed in 3.99s
+== tests/test_round24b_mfg_extra.py :: 14 passed in 8.70s
+== tests/test_round24c_analysis_full.py :: 7 passed in 3.42s
+== tests/test_round24d_mfg_fixes.py :: 7 passed in 4.28s
+== tests/test_round25_free.py :: 2 passed in 2.43s
+== tests/test_round25c_ai_fixes.py :: 7 passed, 1 warning in 3.07s
+== tests/test_round25d_ai_verify.py :: 11 passed, 2 skipped in 6.01s
+== tests/test_round25e_ai_credit_target.py :: 6 passed, 1 warning in 7.57s
+== tests/test_round26_expiry.py :: 4 passed in 4.66s
+== tests/test_round26b_expiry_api.py :: 6 passed in 4.39s
+== tests/test_round27a.py :: 6 passed in 7.31s
+== tests/test_round27a_extra.py :: 9 passed, 1 warning in 8.49s
+== tests/test_round27a_fixes.py :: 6 passed in 3.67s
+== tests/test_round27b.py :: 19 passed, 1 warning in 11.81s
+== tests/test_round27b_extra.py :: 8 passed in 5.36s
+== tests/test_round27b_final.py :: 6 passed in 4.09s
+== tests/test_round28_p2.py :: 7 passed in 6.27s
+== tests/test_round28_p2_extra.py :: 9 passed in 8.22s
+== tests/test_round28_p3.py :: 8 passed in 12.39s
+== tests/test_round29_gst_recon.py :: 7 passed in 5.38s
+== tests/test_round2_multitenant.py :: 16 passed in 12.84s
+== tests/test_round30_locations.py :: 4 passed in 3.08s
+== tests/test_round32a_client_deletion.py :: 6 passed in 10.63s
+== tests/test_round32b_membership.py :: 7 passed, 1 warning in 5.48s
+== tests/test_round32c_migration.py :: 5 passed in 3.27s
+== tests/test_round33_firm_admin_edge.py :: 1 passed in 3.52s
+== tests/test_round34_regsec.py :: 8 passed in 7.01s
+== tests/test_round34_regsec_extra.py :: 7 passed in 3.91s
+== tests/test_round34b_share_earn.py :: 7 passed in 7.13s
+== tests/test_round3_share_public_fixes.py :: 14 passed in 9.02s
+== tests/test_round4_stock_reminders.py :: 18 passed in 9.87s
+== tests/test_round5_offline_harness.py :: 11 passed in 5.54s
+== tests/test_round5_offline_shop.py :: 15 passed in 4.31s
+== tests/test_round6_pc_lock_email.py :: 11 passed, 1 warning in 6.48s
+== tests/test_round8_multipc_trial_fy.py :: 18 passed in 10.33s
+== tests/test_round9_erp_phase_a.py :: 10 passed in 22.14s
+== tests/test_round9_erp_phase_b.py :: 10 passed in 14.98s
+== tests/test_round9_erp_phase_c.py :: 11 passed in 12.18s
 DONE

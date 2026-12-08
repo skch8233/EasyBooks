@@ -179,6 +179,9 @@ async def extend(bid: str, body: ExtendIn, user=Depends(SUPER)):
     lifted = bool(b.get("suspended"))
     entry["suspension_lifted"] = lifted
     await db.subscription_ledger.insert_one(entry)
+    if plan != "trial" and body.amount > 0:
+        import referrals
+        await referrals.on_paid(bid, "manual payment", entry["id"])
     if lifted:
         await db.businesses.update_one({"id": bid}, {"$unset": {"suspended": ""}})
         await audit("business", bid, "unsuspend", {**user, "business_id": bid}, note="Suspension lifted via Extend")

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="3.020" timestamp="2026-12-08T12:07:56.862953+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_r34b_share_earn_gaps" name="test_existing_online_member_buying_offline_is_not_new" time="2.497"><failure message="AssertionError: existing online member buying an offline licence with a code was rewarded as a NEW referral&#10;assert 100 == 0&#10; +  where 100 = avail({'s': &lt;requests.sessions.Session object at 0xf9201612b3d0&gt;, 'u': {'id': '6d125db1-7d58-4c66-b6c7-6efa388e8b2e', 'busin... '86193967-e0ea-41b1-af64-16048fdef238', 'name': 'TEST_ a', 'email': 'r34gapa1a9fe4@test.in', ...}, 'code': 'ET4T8FTY'})">ref = {'s': &lt;requests.sessions.Session object at 0xf9201612b3d0&gt;, 'u': {'id': '6d125db1-7d58-4c66-b6c7-6efa388e8b2e', 'busin... '86193967-e0ea-41b1-af64-16048fdef238', 'name': 'TEST_ a', 'email': 'r34gapa1a9fe4@test.in', ...}, 'code': 'ET4T8FTY'}
+sup = &lt;requests.sessions.Session object at 0xf920161a0bd0&gt;
+
+    def test_existing_online_member_buying_offline_is_not_new(ref, sup):
+        _, old = signup("old")  # existing online account, signed up WITHOUT a code
+        r = sup.post(f"{API}/platform/offline-licences", json={"plan": "offline_first", "name": "TEST_ old", "email": old["email"], "referral_code": ref["code"]})
+        assert r.status_code == 200, r.text
+&gt;       assert avail(ref) == 0, "existing online member buying an offline licence with a code was rewarded as a NEW referral"
+E       AssertionError: existing online member buying an offline licence with a code was rewarded as a NEW referral
+E       assert 100 == 0
+E        +  where 100 = avail({'s': &lt;requests.sessions.Session object at 0xf9201612b3d0&gt;, 'u': {'id': '6d125db1-7d58-4c66-b6c7-6efa388e8b2e', 'busin... '86193967-e0ea-41b1-af64-16048fdef238', 'name': 'TEST_ a', 'email': 'r34gapa1a9fe4@test.in', ...}, 'code': 'ET4T8FTY'})
+
+tests/test_r34b_share_earn_gaps.py:65: AssertionError</failure></testcase><testcase classname="tests.test_r34b_share_earn_gaps" name="test_offline_renewal_with_code_is_not_new" time="0.471"><failure message="AssertionError: renewal of an existing offline licence with a code was rewarded as a NEW referral&#10;assert 200 == 100&#10; +  where 200 = avail({'s': &lt;requests.sessions.Session object at 0xf9201612b3d0&gt;, 'u': {'id': '6d125db1-7d58-4c66-b6c7-6efa388e8b2e', 'busin... '86193967-e0ea-41b1-af64-16048fdef238', 'name': 'TEST_ a', 'email': 'r34gapa1a9fe4@test.in', ...}, 'code': 'ET4T8FTY'})">ref = {'s': &lt;requests.sessions.Session object at 0xf9201612b3d0&gt;, 'u': {'id': '6d125db1-7d58-4c66-b6c7-6efa388e8b2e', 'busin... '86193967-e0ea-41b1-af64-16048fdef238', 'name': 'TEST_ a', 'email': 'r34gapa1a9fe4@test.in', ...}, 'code': 'ET4T8FTY'}
+sup = &lt;requests.sessions.Session object at 0xf920161a0bd0&gt;
+
+    def test_offline_renewal_with_code_is_not_new(ref, sup):
+        em = f"r34gapoff{U}@test.in"; C["emails"].append(em)
+        r = sup.post(f"{API}/platform/offline-licences", json={"plan": "offline_first", "name": "TEST_ off", "email": em})
+        assert r.status_code == 200, r.text
+        before = avail(ref)
+        r2 = sup.post(f"{API}/platform/offline-licences", json={"plan": "offline_renewal", "name": "TEST_ off", "email": em, "licence_key": r.json()["key"], "referral_code": ref["code"]})
+        assert r2.status_code == 200, r2.text
+&gt;       assert avail(ref) == before, "renewal of an existing offline licence with a code was rewarded as a NEW referral"
+E       AssertionError: renewal of an existing offline licence with a code was rewarded as a NEW referral
+E       assert 200 == 100
+E        +  where 200 = avail({'s': &lt;requests.sessions.Session object at 0xf9201612b3d0&gt;, 'u': {'id': '6d125db1-7d58-4c66-b6c7-6efa388e8b2e', 'busin... '86193967-e0ea-41b1-af64-16048fdef238', 'name': 'TEST_ a', 'email': 'r34gapa1a9fe4@test.in', ...}, 'code': 'ET4T8FTY'})
+
+tests/test_r34b_share_earn_gaps.py:75: AssertionError</failure></testcase></testsuite></testsuites>

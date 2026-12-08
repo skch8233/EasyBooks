@@ -272,3 +272,20 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - client_deletion.py: approve/reject/restore moved to /api/ca/deletion-requests/{rid}/(approve|reject|restore); only the CA firm's own Admin (home role admin) of the owning firm, after re-entering login password; wrong password = 400, nothing changes, audited (deletion_password_failed); 5 wrong in 15 min = 429. Super Admin list read-only (/api/super/deletion-requests); super approve/reject/restore removed.
 - UI: FirmDecide password dialog; CA Clients deletion list shows Approve/Reject/Restore to firm Admin only; Super Admin tab read-only. Toast shows whether requester email was sent.
 - Tests: test_round32a (updated + staff/admin + lockout), test_round32b updated, test_round33_firm_admin_edge; iteration_53 all pass.
+
+## Round 34 Part 1 — Secure CA registration (Dec 2026)
+- regsec.py: built-in image CAPTCHA (Pillow, HMAC-hashed, single use, 10 min), email OTP (6 digits, HMAC-hashed, 10 min, 5 tries, 60s cooldown, 5/h per email), per-IP limits (captcha 60/h, send 15/h, verify 30/h; IP from cf-connecting-ip or XFF hop before TRUSTED_PROXY_HOPS=2, spoof-proof), single-use verified-email token required by /auth/signup online.
+- Duplicate checks (assert_unique) on email, mobile (10-digit, required online), ICAI (optional 6 digits) across users, ca_memberships, ca_free_claims; also used by Super Admin manual memberships; unique partial indexes on users.mobile/icai_no.
+- Strong passwords (8+, upper, lower, digit, symbol) on signup/reset/change/admin-created users; bcrypt; pw_version in JWT revokes old sessions on any password change; change-password returns new token. Login no longer returns password_hash.
+- Registration audit: users.registration + registration_audit {ip, user_agent, device, at}.
+- UI: Signup step 3 Verify email (CAPTCHA + OTP), password rule chips, ICAI field; Settings/reset texts updated.
+- Tests: test_round34_regsec.py (+ tester's _extra) 14 pass; conftest auto-verifies signups for older suites; full regression 65 files green; iteration_54.
+- Next: Part 2 Share & Earn.
+
+## Round 34 quick fixes + Part 2 Share & Earn (Dec 2026)
+- Quick fixes: one-time backfill of existing admins' mobiles from their business phone (counted as taken); ICAI format checked before sending OTP; live password chips on Settings + reset; atomic OTP attempt counter (strict 5).
+- referrals.py: per-admin code (ET+6), link /signup?ref=, attribution at signup (referral_code) and offline purchase (Buy page field; first purchase only, no renewals/existing users), self/duplicate blocked, unique per email. Reward 100 credits only via on_paid (Razorpay verify, Super Admin Extend with amount>0) and offline paid/manual sale; idempotent; reversal by Super Admin (refund/dispute).
+- Eligibility: home admin with active paid or 5-year free status; trial users see a message.
+- Wallet: credit_txns history; redemption claims (RDM/xxxxx) lock credits, 48h deadline, computed overdue; bank details Fernet-encrypted, masked for users/list, full only in audited Super Admin claim view; manual bank verification; flow submitted→verification pending→under review→approved→payment processing→paid (UTR + date, UTR unique) / rejected (credits restored) / payment failed (retry or restore). Min redeem credits set by Super Admin. Emails to claimant on decisions.
+- UI: /share-earn (code, link, QR, WhatsApp/email/LinkedIn/Facebook/X, stats, bank, redeem, tracking, history); offline build shows code-entry + QR + Open online wallet (no sync); Super Admin tab "Share & Earn payouts" (20 columns, filters, overdue alert, claim dialog, referrals with reverse); landing 3 sections (Start Free Trial / Switch to Our Software / Share & Earn); signup ?ref chip; login ?next.
+- Tests: test_round34b_share_earn.py + tester extra/gaps (25 pass); iteration_55.
