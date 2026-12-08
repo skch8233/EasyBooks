@@ -153,6 +153,9 @@ async def create_business(name: str, owner_email: str, phone: str = "", state: s
 
 async def extend_subscription(bid: str, plan: str, days: int = 365) -> dict:
     b = await get_business(bid)
+    if b.get("membership_id"):
+        import ca_membership
+        return await ca_membership.extend_membership(b["membership_id"], plan, days)
     now = datetime.now(timezone.utc)
     start = max(now, parse_dt(b.get("subscription_ends")) or now)
     ends = (start + timedelta(days=days)).isoformat()

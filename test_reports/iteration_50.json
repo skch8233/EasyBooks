@@ -1,0 +1,31 @@
+{
+  "summary": "Round 32A frontend E2E for CA client deletion with Super Admin approval. All 6 required flows pass in the UI: CA request dialog (archive/delete, validation, membership prefill, toast), pending badge + disabled trash, client still opens, Withdraw, Super Admin tab with filters/counts and full row details, Approve-archive -> hidden from CA + Restore brings back, Approve-delete with red retention warning + 'Deleted · kept until', Reject requiring >=3 char reason -> CA sees Rejected + reason and client stays. One minor backend issue: the retention date comes out 2 days short.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/super/deletion-requests/{id}/approve (action=delete)", "issue": "retain_until is computed as now + timedelta(days=365*8) (client_deletion.py line 128). That ignores leap days, so a deletion on 08-12-2026 is kept until 06-12-2034 instead of 08-12-2034, 2 days short of the 8-year legal retention. Use a calendar-year add (e.g. now.replace(year=now.year+8), handling Feb 29, or dateutil relativedelta(years=8))."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CA Clients > Client deletion requests", "issues": ["For an approved permanent delete, the CA card only shows 'Approved by Admin on ...'. It does not say the client was deleted or show the retention date, while Super Admin sees 'Deleted · kept until'. Consider showing 'Deleted · retention copy kept until <date>' to the CA too.", "The withdrawn row reads 'Withdrawn · \"Withdrawn by CA\"', which repeats itself (minor)."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix the retention date calculation in client_deletion.py to add 8 calendar years instead of 365*8 days",
+    "Optional: show the deleted/retention info on the CA's request card for approved deletes"
+  ],
+  "critical_code_review_comments": [
+    "client_deletion.py:128 uses 365*RETENTION_YEARS days, so retention is short by the leap days",
+    "Membership-number validation is only on the frontend (>=4 chars); make sure the backend checks it too (backend not re-tested this round)"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "100% of requested flows (6/6); the optional viewer check was not run"},
+  "seed_data_creation": "Ran tests/ui_setup_r32a.py (CA t32ui2447a9@test.in + Alpha/Beta/Gamma). Created DEL/0005-0009. All cleaned up: docs by business_id, archive_records/deleted_clients/client_deletion_requests by client_id, businesses, user. Super Admin acted only on TEST_32 requests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "CA clients page route is /ca (not /ca/clients). Log in by putting the API token in localStorage/sessionStorage 'eb_token'. Playwright dialog handler: accept window.confirm for Withdraw and Restore. The optional check that viewer CA users cannot see the trash button was not run; in code it is gated by canDelete (home_role!=viewer) and b.role==='admin'."
+}

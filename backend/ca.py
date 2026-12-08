@@ -91,6 +91,8 @@ async def add_client(body: ClientIn, user=Depends(ANY)):
     biz = await create_business(name, user["email"], body.phone, body.state, g)
     await db.settings.update_one({"business_id": biz["id"]}, {"$set": {"business_type": body.business_type}})
     await db.memberships.insert_one({"user_id": user["id"], "business_id": biz["id"], "role": "admin", "added_by": user["id"], "added_at": now_iso()})
+    import ca_membership
+    await ca_membership.attach_client(user, biz["id"])
     await audit("business", biz["id"], "ca_client_created", {**user, "business_id": biz["id"]}, note=f"Client business created by {user['email']}")
     return await _summary(biz["id"], "admin", user["business_id"])
 

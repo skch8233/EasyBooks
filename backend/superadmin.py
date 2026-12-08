@@ -156,7 +156,11 @@ async def extend(bid: str, body: ExtendIn, user=Depends(SUPER)):
             raise HTTPException(400, "This organization has an active paid plan - extend the plan instead")
         field = "subscription_ends" if sub_end else "trial_ends"
         ends = (max(now, parse_dt(b.get(field)) or now) + timedelta(days=14)).isoformat()
-        await db.businesses.update_one({"id": bid}, {"$set": {field: ends}})
+        if b.get("membership_id") and field == "trial_ends":
+            import ca_membership
+            ends = await ca_membership.extend_trial(b["membership_id"], 14)
+        else:
+            await db.businesses.update_one({"id": bid}, {"$set": {field: ends}})
         res, days = {field: ends}, 14
         plan = b.get("plan") if sub_end else "trial"
     else:

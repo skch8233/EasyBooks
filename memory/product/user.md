@@ -9,3 +9,4 @@
 - Asked to add a 6th industry "construction and contractor" (Round 23)
 - Suggested: multi-company / multi-tenant support (pending, next round)
 - Typical CA client ~100 pages/year (for AI credit pricing)
+- Strategy: the 5-year free CA plan is a growth channel. The user wants free CAs to bring paying business clients AND spread word of mouth among other CAs (answer: "Both"). Use this when building Share & Earn (referral phase).

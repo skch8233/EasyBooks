@@ -455,3 +455,32 @@ The user pasted a long spec, "COMPLETE SOFTWARE UPGRADE & CORRECTION PROMPT". It
 16. Preserve everything; no new app; no data reset; safe migrations.
 Standing decisions still apply: all "AI" mapping is FREE rule-based only (no paid AI); the light theme stays.
 USER DECISIONS: (1) "email otp only" — email OTP at registration now, mobile OTP later (keep mobile unique-validated). (2) Payout: finance team pays manually by NEFT/UPI and records UTR in Super Admin — no payout API. (3) Bank ownership verified manually by Super Admin — no verification API. Offline stays standalone, no sync: Super Admin issues 5-year free offline keys from the CA membership record; offline licences are bought on hannusoft.com so referral credits are tracked online.
+
+### Round 32 — START NOW. Phase A first = item 1, CA Client Deletion with Super Admin approval
+The user re-sent this item on its own, so it goes first:
+"Add a Delete Client option in the CA Client Section. CA users can only submit deletion requests. Permanent deletion or archival requires Super Admin approval. Super Admin should have Approve/Reject options. Until approval, the client must remain accessible. Record client ID, CA Membership ID, reason, request date, approval status and administrator details. Notify the CA about the decision. Follow applicable data retention requirements."
+After Phase A is tested, continue with the other Round 32 items in phases (trial/membership/5-year free/registration/dashboard → migration → Share & Earn/wallet/payouts → home page). Report after each phase.
+
+### Round 32 Phase B (next after Phase A) — Correct the 30-day free trial (user re-sent verbatim)
+"Only one 30-day free trial per CA Membership ID. The email used during original CA registration must be the primary verified registration identity. Trial starts only once upon CA membership activation. Creating multiple clients must not generate additional trials. Deleting and recreating clients must not reset the trial. Changing the registered email must not generate another trial. All clients under one CA membership must use the same subscription. Maintain permanent trial history to prevent misuse. Example: One CA creates 100 clients, but receives only one 30-day free trial."
+- USER DECISION (existing CAs on production): "Keep their earliest trial date and apply it to all their clients". When the fix goes live, each existing CA membership keeps the earliest trial start date among its client businesses, and that single trial (and expiry) applies to all its clients. Paid subscriptions already bought stay untouched.
+- Phase A DONE (client deletion). START Phase B now: trial correction + one membership/one subscription + 5-year free (Super Admin assigns by hand per the user's spec; "not automatic for every CA") + Super Admin CA Membership dashboard. Then registration security (email OTP only).
+- USER DECISION (5-year free eligibility): "any ca having valid membership number". Any CA with a valid ICAI membership number is eligible. The CA enters the number, and Super Admin checks it and grants the 5-year free plan; it's still not automatic. One benefit per membership number, with duplicates blocked.
+- USER GOAL for 5-year free CAs (use in the Share & Earn phase): "Both". Free CAs should bring their paying business clients onto EASYTALLY BOOKS and also refer other CAs. Rewards still follow the approved rule: 100 credits only when the referred user buys a PAID plan; trials and 5-year free plans earn zero.
+
+### Round 32 Phase C (after Phase B) — One-click accounting data migration (user re-sent the full text; verbatim key points)
+- Prominent option on the website home page AND the software dashboard: "SWITCH TO OUR SOFTWARE – IMPORT YOUR COMPLETE ACCOUNTING DATA IN ONE CLICK."
+- Sources: Tally ERP and Tally Prime, BUSY Accounting, Marg ERP, other supported software, plus Excel, CSV, XML and JSON files.
+- What to import: company details and financial years; ledgers and groups; debtors and creditors; opening balances; all vouchers (sales, purchase, payment, receipt, journal, contra); GSTIN, GST rates and HSN/SAC; stock groups and items; inventory balances and stock movements; units, batches and godowns (map godowns to the new named Stock Locations); bank accounts and reconciliation data; cost centres; manufacturing records; outstanding receivables and payables; invoice details and historical references.
+- Automatic mapping (FREE rule-based only, no paid AI): identify the source software; map ledgers, groups, voucher types and GST; detect duplicates, incorrect entries and missing info; create missing ledgers after validation; preserve original voucher numbers and dates.
+- Steps: select source → upload → analyse → auto-map → show errors and missing details → manual corrections → summary → "Import All Data" → confirmation report.
+- Safety: automatic backup first; never overwrite without approval; prevent duplicate vouchers; verify debit and credit totals; reconcile opening balances and trial balance; difference reports; rollback; full migration history.
+- "Use officially supported export formats and documented integrations. Do not claim compatibility with unsupported proprietary backups."
+- USER DECISION (migration test data): "build from Tally's official XML format". The user uploaded a raw Tally Prime company data folder (company 010005, saved at /app/memory/product/samples/tally/010005.zip). That is Tally's private binary format, so do NOT build a reader for it. Instead:
+  - Build the import from Tally's official XML export (All Masters + Day Book).
+  - Show an in-app guide on the migration screen: Open the company in Tally Prime → Alt+E Export → Masters → All Masters → format XML (Data Interchange) → Export; then Alt+E → Transactions → Day Book, full date range, XML → Export; then zip and upload both files.
+  - If someone uploads a raw Tally data folder, show a friendly message telling them to export XML instead.
+- USER CLARIFICATION (migration sources): "any software wether tally, busy, marg etc".
+  - Build ready-made importers for each one's official exports: Tally (XML), BUSY (Excel/XML export), Marg (Excel export).
+  - For ANY other software, provide a generic Excel/CSV/XML/JSON importer with column mapping: auto-detect and suggest column matches, the user confirms or edits, and the mapping is saved for reuse.
+  - Show export guides on the migration screen for Tally, BUSY and Marg.

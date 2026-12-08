@@ -55,6 +55,8 @@ import search_prefs
 import ai_chat
 import gst_recon
 import stock_locations
+import client_deletion
+import ca_membership
 import asyncio
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -64,7 +66,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router):
     app.include_router(r)
 
 
@@ -186,6 +188,16 @@ async def startup():
         await db.stock_locations.create_index([("business_id", ASCENDING), ("name_lower", ASCENDING)], unique=True)
         await db.stock_transfers.create_index([("business_id", ASCENDING), ("date", DESCENDING)])
         await db.stock_moves.create_index([("business_id", ASCENDING), ("transfer_id", ASCENDING)])
+        await db.ca_memberships.create_index("id", unique=True)
+        await db.ca_memberships.create_index("home_business_id", unique=True, partialFilterExpression={"home_business_id": {"$type": "string"}})
+        await db.ca_memberships.create_index("registered_email", unique=True)
+        await db.ca_memberships.create_index("icai_no", unique=True, partialFilterExpression={"icai_no": {"$type": "string"}})
+        await db.ca_free_claims.create_index("icai_no", unique=True)
+        await db.ca_trial_history.create_index([("registered_email", ASCENDING)])
+        await db.businesses.create_index("membership_id", sparse=True)
+        await ca_membership.migrate_existing()
+        await db.client_deletion_requests.create_index([("client_id", ASCENDING), ("status", ASCENDING)])
+        await db.archive_records.create_index([("archive_id", ASCENDING), ("collection", ASCENDING)])
         await db.gst_recon_flags.create_index([("business_id", ASCENDING), ("gstin", ASCENDING)], unique=True)
     except Exception as exc:
         logger.error("index creation: %s", exc)

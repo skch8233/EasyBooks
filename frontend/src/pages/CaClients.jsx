@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DeleteRequestDialog } from "@/components/ca/DeleteRequestDialog";
+import { DeletionRequests } from "@/components/ca/DeletionRequests";
+import { MembershipCard } from "@/components/ca/MembershipCard";
 
 const BT = { company: "Company", llp: "LLP", partnership: "Partnership", proprietorship: "Proprietorship" };
 const Tick = ({ ok, testid }) => ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" data-testid={testid} /> : <Circle className="h-4 w-4 text-slate-300" data-testid={testid} />;
@@ -50,10 +53,11 @@ const AddClient = ({ open, onClose, onDone }) => {
   );
 };
 
-const ClientRow = ({ b, onOpen }) => (
+const ClientRow = ({ b, onOpen, onDelete, pending }) => (
   <tr className="border-t" data-testid={`ca-client-row-${b.id}`}>
     <td className="py-3 pr-3"><div className="font-semibold">{b.name}{b.home && <span className="ml-2 text-[11px] uppercase text-slate-500">my firm</span>}
-      {b.current && <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800" data-testid={`ca-client-current-${b.id}`}>open now</span>}</div>
+      {b.current && <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800" data-testid={`ca-client-current-${b.id}`}>open now</span>}
+      {pending && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800" data-testid={`ca-client-deletion-pending-${b.id}`}>deletion requested</span>}</div>
       <div className="text-xs text-slate-500">{BT[b.business_type]}{b.gstin && ` · ${b.gstin}`} · {b.role}</div></td>
     <td className="py-3 pr-3 font-mono text-sm">{b.fy || "-"}</td>
     <td className="py-3 pr-3 text-right font-mono text-sm" data-testid={`ca-client-vouchers-${b.id}`}>{b.vouchers}</td>
@@ -66,6 +70,7 @@ const ClientRow = ({ b, onOpen }) => (
       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/")} data-testid={`ca-open-${b.id}`}><LogIn className="h-3.5 w-3.5 mr-1" />Open</Button>
       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/year-end")} data-testid={`ca-yearend-${b.id}`}><Calculator className="h-3.5 w-3.5 mr-1" />Dep & Tax</Button>
       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/final-accounts")} data-testid={`ca-final-${b.id}`}><FileSpreadsheet className="h-3.5 w-3.5 mr-1" />Final accounts</Button>
+      {onDelete && !b.home && b.role === "admin" && <Button size="sm" variant="ghost" className="text-red-600" title={pending ? "Deletion already requested" : "Request deletion"} disabled={pending} onClick={() => onDelete(b)} data-testid={`ca-delete-${b.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>}
     </td>
   </tr>
 );
@@ -107,6 +112,11 @@ export default function CaClients() {
   const { switchBusiness, isAdmin, user } = useApp();
   const [list, setList] = useState(null);
   const [add, setAdd] = useState(false);
+  const [del, setDel] = useState(null);
+  const [dreq, setDreq] = useState({ requests: [], ca_membership_no: "" });
+  const loadReq = useCallback(() => { if (!OFFLINE) api.get("/ca/deletion-requests").then((r) => setDreq(r.data)).catch(() => {}); }, []);
+  useEffect(() => { loadReq(); }, [loadReq]);
+  const canDelete = !OFFLINE && (user?.home_role || user?.role) !== "viewer";
   const nav = useNavigate();
   const load = useCallback(() => api.get("/ca/businesses").then((r) => setList(r.data)).catch((e) => { toast.error(errMsg(e)); setList([]); }), []);
   useEffect(() => { load(); }, [load, user?.business_id]);
@@ -121,6 +131,7 @@ export default function CaClients() {
           <p className="text-slate-500 mt-1">One login for every client. Open a business to post entries, depreciation and tax, then prepare its final accounts.</p></div>
         {(user?.home_role || user?.role) !== "viewer" && <Button onClick={() => setAdd(true)} data-testid="ca-add-client-button"><Plus className="h-4 w-4 mr-1" />Add client business</Button>}
       </div>
+      {!OFFLINE && list && <MembershipCard key={list.length} isAdmin={(user?.home_role || user?.role) === "admin"} />}
       {list && <div className="grid grid-cols-3 gap-3 max-w-xl" data-testid="ca-summary">
         {[["Businesses", list.length, "ca-count"], ["Depreciation posted", done("depreciation_posted"), "ca-dep-count"], ["Tax posted", done("tax_posted"), "ca-tax-count"]].map(([l, v, t]) =>
           <div key={t} className="rounded-lg border bg-white px-4 py-3"><div className="text-xs uppercase text-slate-500">{l}</div><div className="font-mono text-2xl font-bold" data-testid={t}>{v}</div></div>)}
@@ -130,11 +141,13 @@ export default function CaClients() {
           <table className="w-full text-left" data-testid="ca-clients-table">
             <thead className="text-xs uppercase text-slate-500"><tr><th className="pb-2 pr-3">Business</th><th className="pb-2 pr-3">Year</th><th className="pb-2 pr-3 text-right">Entries</th>
               <th className="pb-2 pr-3">Last entry</th><th className="pb-2 pr-3">Dep.</th><th className="pb-2 pr-3">Tax</th><th className="pb-2 pr-3">Plan</th><th /></tr></thead>
-            <tbody>{list.map((b) => <ClientRow key={b.id} b={b} onOpen={open} />)}</tbody>
+            <tbody>{list.map((b) => <ClientRow key={b.id} b={b} onOpen={open} onDelete={canDelete ? setDel : null} pending={dreq.requests.some((r) => r.client_id === b.id && r.status === "pending")} />)}</tbody>
           </table>)}
         {list && list.length < 2 && <p className="mt-4 text-sm text-slate-500" data-testid="ca-empty-hint">No client businesses yet. {OFFLINE ? "Add one here. Each client gets its own separate books on this PC." : "Add one here, or ask a client to give your email access from their own CA Clients page."}</p>}
       </div>
+      {!OFFLINE && <DeletionRequests requests={dreq.requests} reload={loadReq} />}
       {isAdmin && !OFFLINE && <AccessCard />}
+      {del && <DeleteRequestDialog client={del} membershipNo={dreq.ca_membership_no} onClose={() => setDel(null)} onDone={() => { setDel(null); loadReq(); }} />}
       <AddClient open={add} onClose={() => setAdd(false)} onDone={() => { setAdd(false); load(); window.dispatchEvent(new Event("eb-businesses")); }} />
     </div>
   );

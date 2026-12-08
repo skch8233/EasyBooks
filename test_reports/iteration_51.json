@@ -1,0 +1,47 @@
+{
+  "summary": "Round 32 Phase B frontend E2E (CA membership / one trial per CA / 5-year free plan / Super Admin CA memberships tab). Seeded 2 CAs via tests/ui_setup_r32b.py (CAM-000038, CAM-000039, 3 clients each) + 1 offline membership created via UI (CAM-000048). All 7 requested flows PASS: CA card, adding a client keeps the trial, 5-year apply, Super Admin filters/search/dialog, grant/revoke/reject/re-apply, offline membership + 1-PC key, extend trial, and org Extend > 1 year making the whole membership Paid. No console or API errors. All test data cleaned up.",
+  "verified": [
+    "/ca CA card: number CAM-000038, state 'Free trial · until 07-01-2027 (30 days)', text 'covers your firm and all 3 clients'. Adding client 'TEST_32B Delta UI' kept the same date and the count went to 4.",
+    "ca-five-year: Apply is disabled when empty and with 5 digits, and non-digits are removed. A 6-digit number enables it. Apply shows ca-five-year-applied 'waiting for Super Admin verification'.",
+    "super-tab-memberships: 8 chips with counts (Trial 37, Trial ended 1, 5-year applications 2, ...). The applied and trial filters return the right rows. Search by CAM no., email, ICAI no. and firm name all work. The row shows firm, email, ICAI, clients (4), status with date, and 'Applied <date>'.",
+    "Manage dialog: lists the 5 businesses and the trial history & audit (trial started, client added x4, five year applied).",
+    "Extend trial +10 days: all 5 businesses changed to 17-01-2027 and the history shows it.",
+    "Verify & grant: state becomes '5-year free' until 08-12-2031 and all businesses show Active 08-12-2031. The extend-trial control is hidden. CA card shows '5-year free plan active until 08-12-2031 · ICAI 738846'.",
+    "Revoke is disabled without a note. With a note it puts the membership back to Free trial until 17-01-2027 and the CA card shows the trial again (40 days).",
+    "Reject is disabled without a note. After rejecting, the CA sees 'Previous application rejected: TEST ICAI not found' and re-applied successfully.",
+    "New offline membership: Create stays disabled until the ICAI no. has 6 digits. The row shows 'Offline only' and 'Applied'. Re-using the same ICAI is blocked with a clear toast. Grant, then 'Issue 5-year offline key (1 PC)', shows super-offline-key EB-Y6XT-VSHR-YBHC-HHZW (single-PC, valid till 08-12-2031). The row then shows 5-year free and the key.",
+    "Organizations tab: Extend > +1 year on client Alpha (CAM-000039) made all 4 businesses Active until 08-12-2027. CA card shows 'Paid · until 08-12-2027 (365 days)'."
+  ],
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/super/memberships/{mid}/five-year/revoke", "issue": "Revoke does not touch an offline key already issued from the membership. offline_licences(ca_membership_id) keeps its 5-year expiry, so a revoked CA still has a working 5-year offline key."},
+      {"endpoint": "ca_membership.sync / extend_membership (via POST /api/super/orgs/{bid}/extend)", "issue": "Extending one client org copies that client's industry plan to every business in the membership. Here a Wholesale client was extended and the CA firm (Service Agencies) got plan 'Wholesalers & Distributors - Complete Accounting & Billing'. This may give the wrong module or plan to businesses in other industries. Please confirm this is intended."},
+      {"endpoint": "POST /api/super/memberships/{mid}/five-year/grant after revoke", "issue": "After a revoke, the UI still shows 'Verify & grant' and the CA still sees Apply. But the same ICAI's claim stays in ca_free_claims, so re-granting returns 400 'already given'. That is correct by the one-benefit rule, but it is a confusing dead end: hide or explain re-apply/re-grant for revoked memberships."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Super Admin > CA memberships", "issues": ["The 'All' chip has no count (the total only appears in the header as '(38)'). Minor inconsistency with the other chips.", "For a rejected application the dialog still enables 'Verify & grant' using the rejected ICAI (fy.icai_no). Consider requiring the ICAI number to be entered again."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/ui_setup_r32b.py", "/app/backend/tests/cleanup_r32b_ui.py"],
+  "action_items": [
+    "On five-year revoke, also revoke or shorten the offline licence linked by ca_membership_id (or warn Super Admin).",
+    "Check how the plan is chosen when one client org is extended in a membership with mixed industries (the CA firm got the client's Wholesale plan).",
+    "UX: for revoked memberships, explain that the same ICAI cannot be granted again instead of showing an enabled Verify & grant / Apply."
+  ],
+  "critical_code_review_comments": [
+    "ca_membership.revoke: offline key not revoked (see above).",
+    "ca_membership.sync applies m['plan'] to all members regardless of each business's industry.",
+    "reject() unsets icai_no on the membership but leaves settings.ca_membership_no set from the application (minor stale data)."
+  ],
+  "updated_files": ["/app/backend/tests/cleanup_r32b_ui.py (new, test cleanup only)"],
+  "success_rate": {"backend": "skipped (frontend only requested)", "frontend": "100% (7/7 requested flows pass)"},
+  "seed_data_creation": "2 CAs via ui_setup_r32b.py (t32buib302e6@test.in CAM-000038, t32buie2ba0d@test.in CAM-000039), 1 extra client 'TEST_32B Delta UI', 1 offline membership CAM-000048 'TEST_32B Offline 1683'. All deleted by id/membership id with tests/cleanup_r32b_ui.py. The counter sequence was not reset.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin page route is /super-admin (not /super). When switching users in one Playwright page, clear localStorage AND sessionStorage and set 'eb_token' in both. The api.js token prefers sessionStorage, and eb_biz is kept in storage. The extend-period-select is a shadcn Select (not a native select) and defaults to +1 year. The Revoke button uses window.confirm, so accept dialogs."
+}

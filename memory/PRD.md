@@ -245,3 +245,18 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - UI: Stock page tabs Items / Locations / Transfers with Excel/PDF exports.
 - Tests: tests/test_round30_locations.py (4 pass); full regression of 60 suites green; testing agent iteration_49 passed.
 - Next: Round 31 offline update.
+
+## Round 32 Phase A — CA client deletion with Super Admin approval (Dec 2026)
+- backend/client_deletion.py: CA (admin on a CA-created client) submits request DEL/000N (archive or permanent delete, reason ≥10 chars, ICAI membership no. saved on firm); one pending per client; client stays accessible until approval; withdraw.
+- Super Admin tab "Client deletions": filters + counts; approve (archive = hide + remove access, restorable; delete = copy every record to archive_records with 8-year retention, then remove live data; audit logs kept) or reject with reason. Records client ID, GSTIN, CA firm, membership no., reason, dates, status, administrator. CA notified by email + request card.
+- Tests: tests/test_round32a_client_deletion.py (4 pass); full regression of 61 suites green; testing agent iteration_50 6/6 flows pass.
+- Next: Round 32 Phase B (trial per membership, 5-year free, registration with email OTP, membership dashboard).
+
+## Round 32 Phase B — CA membership: one trial, one subscription, 5-year free (Dec 2026)
+- backend/ca_membership.py: ca_memberships (CAM-000001, registered email = primary identity, ICAI no. unique) created when a CA adds the first client; firm + all clients share one 30-day trial and one subscription (sync; paid never shortened; each business keeps its own industry plan). Deleting/re-creating clients never resets the trial. Permanent ca_trial_history; signup with an email that already used a CA trial gets no new trial.
+- Startup migration for existing CAs: earliest trial among firm + clients applies to all; paid subscriptions untouched (33 memberships created on preview).
+- Super Admin extensions (orgs extend / +14 days trial) apply to the whole membership.
+- 5-year free: CA applies with a 6-digit ICAI no.; Super Admin verifies & grants / rejects / revokes; one benefit per ICAI no. (ca_free_claims unique); revoke also expires the 5-year offline key.
+- Super Admin tab "CA memberships": filters with counts, search, manage dialog (businesses, trial history, audit), extend trial, manual offline memberships, 5-year offline key (1 PC / multi).
+- Tests: tests/test_round32b_membership.py (7 pass); regression 62 suites (3 flaky failures passed on re-run); testing agent iteration_51 7/7.
+- Next: registration security (email OTP, CAPTCHA, rate limit, duplicate detection), then migration, Share & Earn.

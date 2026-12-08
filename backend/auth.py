@@ -158,11 +158,15 @@ async def signup(body: SignupIn):
     if body.gstin.strip() and not re.match(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$", body.gstin.strip().upper()):
         raise HTTPException(400, "Invalid GSTIN format")
     biz = await create_business(body.business_name, email, body.phone, body.state, body.gstin.strip().upper(), body.industry_type, body.industry_mode)
+    import ca_membership
+    no_trial = os.environ.get("OFFLINE_MODE") != "1" and await ca_membership.used_trial(email)
+    if no_trial:
+        await db.businesses.update_one({"id": biz["id"]}, {"$set": {"trial_ends": now_iso(), "trial_blocked": "email already used a CA trial"}})
     user = {"id": new_id(), "business_id": biz["id"], "name": body.name.strip(), "email": email, "role": "admin",
             "active": True, "password_hash": hash_password(body.password), "created_at": now_iso()}
     await db.users.insert_one(user)
     user = clean(user)
-    await audit("business", biz["id"], "signup", user, note="30-day free trial started")
+    await audit("business", biz["id"], "signup", user, note="No new trial: this email already used a CA trial" if no_trial else "30-day free trial started")
     return {"token": create_token(user), "user": user}
 
 
