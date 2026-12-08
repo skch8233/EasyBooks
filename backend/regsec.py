@@ -25,7 +25,7 @@ OTP_TTL, TOKEN_TTL, CAPTCHA_TTL = 10, 30, 10
 MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
 ICAI_RE = re.compile(r"^\d{6}$")
 FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf")
-LIMITS = {"captcha": (60, 3600), "otp_ip": (15, 3600), "otp_email": (5, 3600), "verify_ip": (30, 3600)}
+LIMITS = {"signup_ip": (10, 3600), "captcha": (60, 3600), "otp_ip": (15, 3600), "otp_email": (5, 3600), "verify_ip": (30, 3600)}
 
 
 def _now():
@@ -191,6 +191,11 @@ async def verify_otp(body: OtpVerifyIn, request: Request):
     await db.email_verifications.insert_one({"token_hash": _h("ev", token), "email": email, "used": False, "verified_at": _now(),
                                              "expires_at": _now() + timedelta(minutes=TOKEN_TTL)})
     return {"ok": True, "email_token": token}
+
+
+async def signup_limit(request: Request):
+    """Round 35: direct sign-up (no CAPTCHA / email code); background limit of 10 new accounts per network per hour."""
+    await _limit("signup_ip", client_ip(request))
 
 
 async def use_email_token(token: str, email: str):

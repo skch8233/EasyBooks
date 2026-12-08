@@ -85,20 +85,6 @@ def test_mobile_normalised_duplicate():
     assert r2.status_code == 400 and "mobile" in r2.json()["detail"].lower()
 
 
-# Email token is single-use and bound to email
-def test_email_token_single_use_and_bound():
-    e1, e2 = em("c"), em("d")
-    tok = verified_token(e1)
-    r = requests.post(f"{API}/auth/signup", json=body(e2, mob(), tok), headers=RAW)
-    assert r.status_code == 400
-    r = requests.post(f"{API}/auth/signup", json=body(e1, mob(), tok), headers=RAW)
-    assert r.status_code == 200, r.text
-    e3 = em("e")
-    r = requests.post(f"{API}/auth/signup", json=body(e3, mob(), tok), headers=RAW)
-    assert r.status_code == 400
-
-
-# Invalid inputs
 def test_invalid_mobile_icai_weak_pw():
     e = em("f")
     tok = verified_token(e)

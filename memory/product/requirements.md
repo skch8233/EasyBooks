@@ -564,3 +564,17 @@ User's words: "now do all updates in offline software as it is in online softwar
 - Preserve existing offline licences, data, the trial and the optional password.
 - Build a new release offline-final-v1.0.30 or later through the GitHub workflow, and test it offline with internet blocked.
 - START NOW, user request: "Offline Software Update: Bring every new online feature into the Windows installer as a new release". Build Round 31 as written in the "Round 31 update" section above. Rounds 29 through 34 are now live on hannusoft.com. Prepare the offline patch and GitHub workflow for offline-final-v1.0.30, and tell me the exact steps the user must take (Save to GitHub, run workflow).
+
+---
+## Round 35 — START NOW: restore the old registration method
+User's words: "Plz update old method to register on site remove captcha code and send code on email restore old one"
+- On the website sign-up, REMOVE the CAPTCHA picture and the email OTP "Send code" step. Restore the old direct sign-up: fill in the details, then Start Free Trial creates the account straight away.
+- Keep the protections that the user doesn't see:
+  - Duplicate email, mobile and ICAI checks, which the one-trial-per-CA rules need.
+  - Permanent trial history.
+  - The registration audit record.
+  - Rate limiting in the background.
+  - Secure password hashing.
+- Existing accounts and the forgot-password flow are unaffected.
+- Offline is unaffected (it has no sign-up).
+- After this, Rounds 32–34 rules still apply. Do not change anything else.

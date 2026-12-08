@@ -43,6 +43,7 @@ def _raw_ok(body):
 def _verified_signup(body):
     """Stand-in for the email OTP + CAPTCHA steps (tested in test_round34_regsec.py): store a verified-email token like verify-otp does."""
     db = _db()
+    db.reg_events.delete_many({"kind": "signup_ip"})  # all suites sign up from the pod's one IP
     email = str(body.get("email", "")).lower()
     if not body.get("email_token"):
         tok = secrets.token_urlsafe(24)

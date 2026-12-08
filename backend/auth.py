@@ -170,9 +170,9 @@ async def signup(body: SignupIn, request: Request):
         if icai and not regsec.ICAI_RE.match(icai):
             raise HTTPException(400, "ICAI membership number must be 6 digits")
         await regsec.assert_unique(email, mobile, icai)
-        await regsec.use_email_token(body.email_token, email)
+        await regsec.signup_limit(request)
     ua = request.headers.get("user-agent", "")[:300]
-    reg = {"at": now_iso(), "ip": regsec.client_ip(request), "user_agent": ua, "device": regsec.device_of(ua), "email_verified": online}
+    reg = {"at": now_iso(), "ip": regsec.client_ip(request), "user_agent": ua, "device": regsec.device_of(ua), "email_verified": False}
     biz = await create_business(body.business_name, email, mobile or body.phone, body.state, body.gstin.strip().upper(), body.industry_type, body.industry_mode)
     import ca_membership
     no_trial = os.environ.get("OFFLINE_MODE") != "1" and await ca_membership.used_trial(email)

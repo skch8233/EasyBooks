@@ -114,8 +114,7 @@ def test_verify_otp_wrong_then_lock():
 
 def test_signup_requires_verified_email_and_strong_password(ctx):
     e = em("s")
-    assert requests.post(f"{API}/auth/signup", headers=RAW, json=body(e, "")).status_code == 400
-    tok = verified(e)
+    tok = ""  # Round 35: direct sign-up, no email code
     assert requests.post(f"{API}/auth/signup", headers=RAW, json=body(e, tok, password="secret12")).status_code == 400
     assert requests.post(f"{API}/auth/signup", headers=RAW, json=body(e, tok, phone="12345")).status_code == 400
     m, icai = mob(), f"{random.randrange(10 ** 6):06d}"
@@ -125,15 +124,15 @@ def test_signup_requires_verified_email_and_strong_password(ctx):
     assert r.status_code == 200, r.text
     u = r.json()["user"]
     assert "password_hash" not in u and u["mobile"] == m and u["icai_no"] == icai
-    assert requests.post(f"{API}/auth/signup", headers=RAW, json=body(em("s2"), tok)).status_code == 400
+    assert requests.post(f"{API}/auth/signup", headers=RAW, json=body(e, tok)).status_code == 400
     a = DB.registration_audit.find_one({"user_id": u["id"]})
-    assert a["ip"] and a["device"] == "Chrome on Windows" and a["email_verified"] is True and a["mobile"] == m
+    assert a["ip"] and a["device"] == "Chrome on Windows" and a["email_verified"] is False and a["mobile"] == m
     ctx.update(email=e, mobile=m, icai=icai, token=r.json()["token"])
 
 
 def test_duplicate_mobile_and_icai(ctx):
     e = em("dup")
-    tok = verified(e)
+    tok = ""
     r = requests.post(f"{API}/auth/signup", headers=RAW, json=body(e, tok, phone=ctx["mobile"]))
     assert r.status_code == 400 and "mobile" in r.json()["detail"]
     r = requests.post(f"{API}/auth/signup", headers=RAW, json=body(e, tok, icai_no=ctx["icai"]))
@@ -184,3 +183,16 @@ def test_quick_fixes_icai_format_strict_tries_and_backfill():
     assert DB.email_otps.find_one({"email": e})["attempts"] == 5
     assert requests.post(f"{API}/auth/signup/verify-otp", json={"email": e, "otp": "123456"}).status_code == 429
     assert DB.migrations_done.find_one({"id": "r34_mobiles"})
+
+
+
+def test_round35_direct_signup_rate_limited():
+    ip = DB.reg_events.find_one({"kind": "captcha"}, sort=[("ts", -1)])["key"]
+    now = datetime.now(timezone.utc)
+    DB.reg_events.insert_many([{"kind": "signup_ip", "key": ip, "ts": now} for _ in range(10)])
+    try:
+        r = requests.post(f"{API}/auth/signup", headers=RAW, json=body(em("rl"), ""))
+        assert r.status_code == 429, r.text
+    finally:
+        DB.reg_events.delete_many({"kind": "signup_ip", "key": ip})
+    assert requests.post(f"{API}/auth/signup", headers=RAW, json=body(em("rl2"), "")).status_code == 200

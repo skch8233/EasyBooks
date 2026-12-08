@@ -295,3 +295,8 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Merged offline-only pieces into main: start-up password endpoints (shop.py), OfflineLock.jsx unlock screen + Licence card, AppContext openOffline/locked, client profile offline.
 - Switched on offline: industry workspaces/nav, global search, quick create, Settings Industry tab, CA deletion requests (approved with start-up password; backend client_deletion offline check), Licence in billing-only nav. Share & Earn offline = typed code + QR + open online wallet. Online-only unchanged.
 - Verified: upgrade v1.0.29 DB -> today's code with internet blocked (offline/round15/run_offline.sh + offline_upgrade_check.py): data, CA client, trial days, machine id, start-up password preserved; 5-year CA offline key activates offline (active till +5y); iteration_56 offline UI + online smoke pass.
+
+## Round 35 — old direct registration restored (Dec 2026)
+- Sign-up page: CAPTCHA + email code step removed; Start Free Trial creates the account directly. EmailVerify.jsx deleted.
+- Kept (invisible): duplicate email/mobile/ICAI checks, permanent trial history, registration audit (ip/device; email_verified=false), background rate limit 10 sign-ups/IP/hour (regsec.signup_limit), bcrypt, strong password rule, referral code.
+- Backend OTP/CAPTCHA endpoints left in place but unused by the UI. Forgot password, existing accounts and offline unaffected.
