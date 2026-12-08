@@ -44,7 +44,7 @@ export default function Settings() {
           <TabsTrigger value="fy" className="px-4 py-2" data-testid="settings-tab-fy">Financial Years</TabsTrigger>
           {isAdmin && <TabsTrigger value="users" className="px-4 py-2" data-testid="settings-tab-users">Users & Roles</TabsTrigger>}
           {isAdmin && <TabsTrigger value="backup" className="px-4 py-2" data-testid="settings-tab-backup">Backup & Restore</TabsTrigger>}
-          {!OFFLINE && <TabsTrigger value="industry" className="px-4 py-2" data-testid="settings-tab-industry">Industry</TabsTrigger>}
+          {<TabsTrigger value="industry" className="px-4 py-2" data-testid="settings-tab-industry">Industry</TabsTrigger>}
           {!OFFLINE && <TabsTrigger value="messaging" className="px-4 py-2" data-testid="settings-tab-messaging">Email & WhatsApp</TabsTrigger>}
           <TabsTrigger value="password" className="px-4 py-2" data-testid="settings-tab-password">My Password</TabsTrigger>
         </TabsList>
@@ -53,7 +53,7 @@ export default function Settings() {
         <TabsContent value="fy" className="mt-5"><FinancialYears /></TabsContent>
         {isAdmin && <TabsContent value="users" className="mt-5"><UsersSettings /></TabsContent>}
         {isAdmin && <TabsContent value="backup" className="mt-5"><BackupRestore /></TabsContent>}
-        {!OFFLINE && <TabsContent value="industry" className="mt-5"><IndustrySettings /></TabsContent>}
+        {<TabsContent value="industry" className="mt-5"><IndustrySettings /></TabsContent>}
         {!OFFLINE && <TabsContent value="messaging" className="mt-5"><MessagingSettings /></TabsContent>}
         <TabsContent value="password" className="mt-5"><Password /></TabsContent>
       </Tabs>

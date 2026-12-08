@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
+import { OFFLINE } from "@/lib/offline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,9 +35,9 @@ export const FirmDecide = ({ r, mode, onClose, onDone }) => {
           <button key={k} onClick={() => setAction(k)} className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${action === k ? "bg-primary text-white border-primary" : ""}`} data-testid={`firm-deletion-action-${k}`}>{l}</button>)}</div>}
         {mode === "approve" && action === "delete" && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">Live data will be removed. A retention copy of every record is kept for 8 years (Companies Act / GST). Audit logs are kept.</p>}
         {mode !== "restore" && <Textarea rows={2} placeholder={mode === "reject" ? "Reason (sent to the requester)" : "Note to the requester (optional)"} value={note} onChange={(e) => setNote(e.target.value)} data-testid="firm-deletion-note" />}
-        <div className="space-y-1"><Label>Your login password</Label>
+        <div className="space-y-1"><Label>{OFFLINE ? "Start-up password" : "Your login password"}</Label>
           <Input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && pw && go()} data-testid="firm-deletion-password" />
-          <p className="text-xs text-slate-500">Re-enter the password you use to sign in. A wrong password changes nothing.</p></div>
+          <p className="text-xs text-slate-500">{OFFLINE ? "The start-up password set on the Licence page." : "Re-enter the password you use to sign in."} A wrong password changes nothing.</p></div>
         <DialogFooter><Button variant="outline" onClick={onClose} data-testid="firm-deletion-cancel">Cancel</Button>
           <Button className={red ? "bg-red-600 hover:bg-red-700" : ""} disabled={busy || !pw || (mode === "reject" && note.trim().length < 3)} onClick={go} data-testid="firm-deletion-confirm">{TITLE[mode]}</Button></DialogFooter>
       </DialogContent>

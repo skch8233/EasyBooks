@@ -93,7 +93,7 @@ def test_send_otp_duplicates_and_limits():
     assert r.status_code == 429
     e2 = em("send")
     r = requests.post(f"{API}/auth/signup/send-otp", json={"email": e2, "mobile": mob(), "captcha_id": captcha(), "captcha_answer": "AB3CD"})
-    assert r.status_code in (200, 502), r.text
+    assert r.status_code in (200, 400), r.text
     if r.status_code == 200:
         d = DB.email_otps.find_one({"email": e2})
         assert d and len(d["otp_hash"]) == 64

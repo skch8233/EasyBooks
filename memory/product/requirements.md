@@ -563,3 +563,4 @@ User's words: "now do all updates in offline software as it is in online softwar
 - Offline stays standalone with NO sync. Online-only items stay online: email OTP sign-up, CAPTCHA, the referral wallet and payouts, and Super Admin.
 - Preserve existing offline licences, data, the trial and the optional password.
 - Build a new release offline-final-v1.0.30 or later through the GitHub workflow, and test it offline with internet blocked.
+- START NOW, user request: "Offline Software Update: Bring every new online feature into the Windows installer as a new release". Build Round 31 as written in the "Round 31 update" section above. Rounds 29 through 34 are now live on hannusoft.com. Prepare the offline patch and GitHub workflow for offline-final-v1.0.30, and tell me the exact steps the user must take (Save to GitHub, run workflow).

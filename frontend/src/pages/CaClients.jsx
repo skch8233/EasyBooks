@@ -66,7 +66,7 @@ const ClientRow = ({ b, onOpen, onDelete, pending }) => (
     <td className="py-3 pr-3"><Tick ok={b.tax_posted} testid={`ca-client-tax-${b.id}`} /></td>
     <td className="py-3 pr-3 text-xs capitalize">{b.plan_status}</td>
     <td className="py-3 text-right whitespace-nowrap space-x-1">
-      {!b.home && !OFFLINE && <Link to={`/ca/clients/${b.id}`}><Button size="sm" data-testid={`ca-profile-${b.id}`}><Banknote className="h-3.5 w-3.5 mr-1" />Client profile</Button></Link>}
+      {!b.home && <Link to={`/ca/clients/${b.id}`}><Button size="sm" data-testid={`ca-profile-${b.id}`}><Banknote className="h-3.5 w-3.5 mr-1" />Client profile</Button></Link>}
       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/")} data-testid={`ca-open-${b.id}`}><LogIn className="h-3.5 w-3.5 mr-1" />Open</Button>
       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/year-end")} data-testid={`ca-yearend-${b.id}`}><Calculator className="h-3.5 w-3.5 mr-1" />Dep & Tax</Button>
       <Button size="sm" variant="outline" onClick={() => onOpen(b, "/final-accounts")} data-testid={`ca-final-${b.id}`}><FileSpreadsheet className="h-3.5 w-3.5 mr-1" />Final accounts</Button>
@@ -114,9 +114,9 @@ export default function CaClients() {
   const [add, setAdd] = useState(false);
   const [del, setDel] = useState(null);
   const [dreq, setDreq] = useState({ requests: [], ca_membership_no: "" });
-  const loadReq = useCallback(() => { if (!OFFLINE) api.get("/ca/deletion-requests").then((r) => setDreq(r.data)).catch(() => {}); }, []);
+  const loadReq = useCallback(() => { api.get("/ca/deletion-requests").then((r) => setDreq(r.data)).catch(() => {}); }, []);
   useEffect(() => { loadReq(); }, [loadReq]);
-  const canDelete = !OFFLINE && (user?.home_role || user?.role) !== "viewer";
+  const canDelete = (user?.home_role || user?.role) !== "viewer";
   const nav = useNavigate();
   const load = useCallback(() => api.get("/ca/businesses").then((r) => setList(r.data)).catch((e) => { toast.error(errMsg(e)); setList([]); }), []);
   useEffect(() => { load(); }, [load, user?.business_id]);
@@ -145,7 +145,7 @@ export default function CaClients() {
           </table>)}
         {list && list.length < 2 && <p className="mt-4 text-sm text-slate-500" data-testid="ca-empty-hint">No client businesses yet. {OFFLINE ? "Add one here. Each client gets its own separate books on this PC." : "Add one here, or ask a client to give your email access from their own CA Clients page."}</p>}
       </div>
-      {!OFFLINE && <DeletionRequests requests={dreq.requests} canDecide={dreq.can_decide} reload={() => { loadReq(); load(); }} />}
+      {<DeletionRequests requests={dreq.requests} canDecide={dreq.can_decide} reload={() => { loadReq(); load(); }} />}
       {isAdmin && !OFFLINE && <AccessCard />}
       {del && <DeleteRequestDialog client={del} membershipNo={dreq.ca_membership_no} onClose={() => setDel(null)} onDone={() => { setDel(null); loadReq(); }} />}
       <AddClient open={add} onClose={() => setAdd(false)} onDone={() => { setAdd(false); load(); window.dispatchEvent(new Event("eb-businesses")); }} />

@@ -8,6 +8,7 @@ import { dmy } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { OfflinePasswordCard } from "@/components/OfflineLock";
 
 const SERVER = (process.env.REACT_APP_LICENCE_SERVER || "").replace(/\/$/, "");
 const ONLINE_OK = SERVER.startsWith("https://") && !SERVER.includes("YOUR-EASYBOOKS-SITE");
@@ -63,6 +64,7 @@ export default function OfflineLicence() {
       <h1 className="font-heading text-3xl font-extrabold tracking-tight flex items-center gap-3"><KeyRound className="h-7 w-7" /> Licence</h1>
       <Status biz={biz} />
       <MachineId id={biz?.machine_id} />
+      {isAdmin && <OfflinePasswordCard />}
       {!isAdmin ? <p className="text-sm text-slate-500">Ask your admin to activate or renew the licence.</p> : <>
         <div className="rounded-xl border bg-white p-6 space-y-3" data-testid="offline-online-activate">
           <div className="font-semibold flex items-center gap-2"><Globe className="h-4 w-4" /> Enter subscription key (needs internet once)</div>

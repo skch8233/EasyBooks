@@ -2,6 +2,7 @@
 The client stays fully accessible until approval. Permanent delete keeps a retention copy of every record (8 years, Companies Act s.128 /
 GST s.36 72 months) in archive_records before removing live data. Audit logs are never deleted."""
 import logging
+import os
 from datetime import datetime, timezone
 from html import escape
 from typing import Literal, Optional
@@ -123,7 +124,12 @@ async def _admin_check(rid: str, user: dict, password: str, what: str) -> dict:
     since = datetime.fromtimestamp(datetime.now(timezone.utc).timestamp() - FAIL_WINDOW, timezone.utc).isoformat()
     if await db.audit_logs.count_documents({"user_id": user["id"], "action": "deletion_password_failed", "timestamp": {"$gte": since}}) >= MAX_FAILS:
         raise HTTPException(429, "Too many wrong passwords. Please wait 15 minutes and try again.")
-    doc = await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 1})
+    if os.environ.get("OFFLINE_MODE") == "1":
+        doc = await db.offline_lock.find_one({"id": "startup_password"}, {"_id": 0, "password_hash": 1})
+        if not doc:
+            raise HTTPException(400, "Switch on the start-up password on the Licence page first. Offline, it is the password that approves deletions.")
+    else:
+        doc = await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 1})
     if not doc or not verify_password(password, doc["password_hash"]):
         await audit("business", r["client_id"], "deletion_password_failed", {**user, "business_id": r["client_id"]}, note=f"{r['number']} {what}")
         raise HTTPException(400, "Wrong password. Nothing was changed.")

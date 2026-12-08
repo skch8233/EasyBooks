@@ -13,7 +13,8 @@ export function AppProvider({ children }) {
   const [settings, setSettings] = useState(null);
   const [biz, setBiz] = useState(null);
   const [industry, setIndustry] = useState(null);
-  const loadIndustry = useCallback(() => (OFFLINE ? Promise.resolve() : api.get("/industry").then((r) => setIndustry(r.data)).catch(() => {})), []);
+  const [locked, setLocked] = useState(false);
+  const loadIndustry = useCallback(() => api.get("/industry").then((r) => setIndustry(r.data)).catch(() => {}), []);
   const loadBiz = useCallback(() => api.get("/billing/status").then((r) => setBiz(r.data)), []);
 
   const loadMeta = useCallback(async (me) => {
@@ -25,25 +26,31 @@ export function AppProvider({ children }) {
     setFyState(f.data.find((x) => x.id === want) || f.data.find((x) => x.is_active) || f.data[0] || null);
   }, [loadBiz, loadIndustry]);
 
+  const openOffline = useCallback(async (password) => {
+    const r = await api.post("/offline/session", password ? { password } : {});
+    let u = r.data.user, tok = r.data.token;
+    const want = sessionStorage.getItem("eb_biz") || localStorage.getItem("eb_biz");
+    if (want && want !== u.business_id) {
+      try { const s = (await api.post("/ca/switch", { business_id: want }, { headers: { Authorization: `Bearer ${tok}` } })).data; tok = s.token; u = s.user; } catch { sessionStorage.removeItem("eb_biz"); }
+    }
+    sessionStorage.setItem("eb_token", tok);
+    await loadMeta(u);
+    setLocked(false);
+    setUser(u);
+  }, [loadMeta]);
+
   useEffect(() => {
     if (OFFLINE) {
-      const start = (n) => api.post("/offline/session").then(async (r) => {
-        let u = r.data.user, tok = r.data.token;
-        const want = sessionStorage.getItem("eb_biz") || localStorage.getItem("eb_biz");
-        if (want && want !== u.business_id) {
-          try { const s = (await api.post("/ca/switch", { business_id: want }, { headers: { Authorization: `Bearer ${tok}` } })).data; tok = s.token; u = s.user; } catch { sessionStorage.removeItem("eb_biz"); }
-        }
-        sessionStorage.setItem("eb_token", tok);
-        await loadMeta(u);
-        setUser(u);
-      })
-        .catch(() => (n < 10 ? setTimeout(() => start(n + 1), 1500) : setUser(false)));
+      const start = (n) => openOffline().catch((e) => {
+        if ([403, 429].includes(e?.response?.status)) { setLocked(true); setUser(false); return; }
+        if (n < 10) setTimeout(() => start(n + 1), 1500); else setUser(false);
+      });
       start(0);
       return;
     }
     if (!getToken()) return setUser(false);
     api.get("/auth/me").then((r) => { setUser(r.data); return loadMeta(r.data); }).catch(() => { clearToken(); setUser(false); });
-  }, [loadMeta]);
+  }, [loadMeta, openOffline]);
 
   useEffect(() => {
     const h = (e) => { if (e.key === "eb_token" && !e.newValue && !OFFLINE) { sessionStorage.removeItem("eb_token"); setUser(false); } };
@@ -111,7 +118,7 @@ export function AppProvider({ children }) {
   const isAdmin = user && user.role === "admin";
 
   return (
-    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, enterSupport, exitSupport, startDemo, industry, setIndustry, biz, loadBiz, expired, fys, fysLoaded, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, loadIndustry, canWrite, isAdmin }}>
+    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, enterSupport, exitSupport, startDemo, industry, setIndustry, biz, loadBiz, expired, fys, fysLoaded, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, loadIndustry, canWrite, isAdmin, locked, unlock: openOffline }}>
       {children}
     </AppCtx.Provider>
   );

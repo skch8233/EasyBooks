@@ -47,12 +47,13 @@ const NAV = [
 
 const ICONS = { pos: ShoppingCart, students: GraduationCap, payroll: Wallet, patients: Stethoscope, pharmacy: Pill, recurring: Repeat, tds: Receipt, "sales-register": FileText, "create-invoice": PlusCircle, invoices: ListOrdered, clients: BookUser, "con-billing": HardHat, "con-labour": Users };
 const navItems = (ind) => {
-  if (OFFLINE || !ind) return NAV;
+  if (!ind) return NAV;
   const cfg = navFor(ind.industry_type, ind.industry_mode);
   const list = NAV.filter((n) => !cfg.hide.has(n.id) && (!cfg.only || cfg.only.has(n.id))).map((n) => (cfg.labels[n.id] ? { ...n, label: cfg.labels[n.id] } : n));
   list.splice(1, 0, ...cfg.extra.map((e) => ({ ...e, icon: ICONS[e.id] })));
   if (ind.mfg) list.push(...MFG_NAV);
   if (!list.some((n) => n.id === "share-earn")) list.push(NAV.find((n) => n.id === "share-earn"));
+  if (OFFLINE && !list.some((n) => n.id === "licence")) list.push(NAV.find((n) => n.id === "licence"));
   return list;
 };
 
@@ -151,8 +152,8 @@ const TopBar = ({ onMenu }) => {
         <CompanyYear />
       </div>
       <div className="ml-auto flex items-center gap-3">
-        {!OFFLINE && <GlobalSearch />}
-        {!OFFLINE && <QuickCreate />}
+        <GlobalSearch />
+        <QuickCreate />
         <BusinessSwitcher />
         <div className="text-right hidden sm:block">
           <div className="text-sm font-semibold" data-testid="topbar-user-name">{user?.name}</div>

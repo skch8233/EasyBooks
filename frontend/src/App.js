@@ -73,15 +73,17 @@ import MfgReports from "@/pages/mfg/MfgReports";
 import FinancialAnalysis from "@/pages/FinancialAnalysis";
 import ErpReports from "@/pages/erp/ErpReports";
 import { OFFLINE } from "@/lib/offline";
+import { OfflineUnlock } from "@/components/OfflineLock";
 import { isBillingOnly } from "@/lib/industry";
 
-const BILLING_PATHS = ["/", "/erp/invoices", "/erp/parties", "/erp/settings", "/reports/sales-register", "/settings", "/subscription", "/platform"];
+const BILLING_PATHS = ["/", "/erp/invoices", "/erp/parties", "/erp/settings", "/reports/sales-register", "/settings", "/subscription", "/platform", "/licence"];
 
 const Protected = ({ children, write }) => {
-  const { user, fy, fys, fysLoaded, canWrite, biz, industry } = useApp();
+  const { user, fy, fys, fysLoaded, canWrite, biz, industry, locked } = useApp();
   const loc = useLocation();
   if (user && !fy && fys.length === 0 && fysLoaded) return <div className="min-h-screen flex items-center justify-center text-slate-600 p-6 text-center" data-testid="no-fy-message">No financial year was found for this business. Please refresh the page; if it persists, contact support.</div>;
   if (user === null || (user && !fy)) return <div className="min-h-screen flex items-center justify-center text-slate-500">Loading...</div>;
+  if (!user && OFFLINE && locked) return <OfflineUnlock />;
   if (!user) return OFFLINE ? <div className="min-h-screen flex items-center justify-center text-slate-500" data-testid="offline-start-error">EASYTALLY BOOKS could not start. Close and open it again.</div> : <Navigate to="/welcome" replace />;
   if (OFFLINE && biz?.status === "expired" && loc.pathname !== "/licence") return <Navigate to="/licence" replace />;
   if (isBillingOnly(industry) && !BILLING_PATHS.some((b) => loc.pathname === b || loc.pathname.startsWith(`${b}/`))) return <Navigate to="/" replace />;

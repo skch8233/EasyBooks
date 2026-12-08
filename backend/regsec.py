@@ -1,4 +1,5 @@
 """Round 34 Part 1: secure registration. Built-in image CAPTCHA, email OTP, rate limits, duplicate checks, strong passwords, registration audit."""
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -160,11 +161,11 @@ async def send_otp(body: OtpSendIn, request: Request):
             f"<p style='font-size:30px;font-weight:bold;letter-spacing:6px'>{otp}</p><p>Type it on the sign-up page. It expires in {OTP_TTL} minutes. "
             "If you did not start a sign-up, ignore this email.</p><p style='color:#64748b;font-size:12px'>A product of Hannusoft Private Limited</p></div>")
     try:
-        await send_email(to=email, subject=f"{otp} is your EASYTALLY BOOKS verification code", html=html)
-    except HTTPException as e:
+        await asyncio.wait_for(send_email(to=email, subject=f"{otp} is your EASYTALLY BOOKS verification code", html=html), timeout=15)
+    except Exception as e:  # noqa: BLE001 - never let a mail problem reach the proxy as a 5xx (Cloudflare shows its own error page)
         await db.email_otps.delete_many({"email": email})
-        log.error("OTP email failed for %s: %s", email, e.detail)
-        raise HTTPException(502, "We could not send the code to this email. Check the address and try again.") from None
+        log.error("OTP email failed for %s: %s", email, getattr(e, "detail", repr(e)))
+        raise HTTPException(400, "Couldn't send the code to this email. Check the address and try again in a minute.") from None
     return {"ok": True, "expires_in": OTP_TTL * 60, "message": f"We sent a 6-digit code to {email}"}
 
 

@@ -2,17 +2,17 @@ import os
 import re
 import secrets
 from datetime import date, datetime, timedelta
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from auth import ADMIN, SUPER, create_token, hash_password
+from auth import ADMIN, SUPER, create_token, hash_password, verify_password
 from billing import _rzp, new_key
 from business import OFFLINE_PLANS, create_business
 from db import db, NO_ID, new_id, now_iso, audit, clean
 from emailer import create_invoice, email_purchase
-from licensing import OFFLINE, check_pc, offline_status, save_code, sign_code, trial_state, verify_code
+from licensing import OFFLINE, check_pc, offline_status, read_state, save_code, sign_code, trial_state, verify_code
 
 router = APIRouter(prefix="/api")
 OfflinePlan = Literal["offline_first", "offline_renewal", "offline_multi_first", "offline_multi_renewal"]
@@ -276,11 +276,74 @@ async def offline_app_status():
     return {"offline": OFFLINE, "has_users": users > 0, **(offline_status() if OFFLINE else {})}
 
 
+LOCK_ID = "startup_password"
+
+
+class UnlockIn(BaseModel):
+    password: str = ""
+
+
+class LockSetIn(BaseModel):
+    current_password: str = ""
+    new_password: str = ""
+
+
+class LockResetIn(BaseModel):
+    licence_key: str = ""
+    recovery_code: str = Field(min_length=4, max_length=40)
+    new_password: str = ""
+
+
+def _recovery() -> str:
+    a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "-".join("".join(secrets.choice(a) for _ in range(4)) for _ in range(4))
+
+
+def _norm(code: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", code.upper())
+
+
+async def _lock() -> Optional[dict]:
+    return await db.offline_lock.find_one({"id": LOCK_ID}, NO_ID)
+
+
+async def _guard(lock: dict):
+    if lock.get("wait_until", "") > datetime.now().isoformat():
+        raise HTTPException(429, "Too many wrong tries. Wait one minute and try again.")
+
+
+async def _failed(lock: dict, msg: str):
+    n = lock.get("fails", 0) + 1
+    upd = {"fails": 0, "wait_until": (datetime.now() + timedelta(minutes=1)).isoformat()} if n >= 5 else {"fails": n}
+    await db.offline_lock.update_one({"id": LOCK_ID}, {"$set": upd})
+    raise HTTPException(403, msg)
+
+
+def _check_new(pw: str):
+    if len(pw) < 4:
+        raise HTTPException(400, "Password must be at least 4 characters")
+
+
+async def _set_lock(pw: str) -> str:
+    code = _recovery()
+    await db.offline_lock.update_one({"id": LOCK_ID}, {"$set": {"id": LOCK_ID, "password_hash": hash_password(pw), "recovery_hash": hash_password(_norm(code)),
+                                                              "set_at": now_iso(), "fails": 0, "wait_until": ""}}, upsert=True)
+    return code
+
+
 @router.post("/offline/session")
-async def offline_session():
-    """Offline app has no login: open the books as the local owner (server listens on 127.0.0.1 only)."""
+async def offline_session(body: Optional[UnlockIn] = None):
+    """Offline app opens straight to the books unless the owner switched on a start-up password (127.0.0.1 only)."""
     if not OFFLINE:
         raise HTTPException(404, "Not found")
+    lock = await _lock()
+    if lock:
+        await _guard(lock)
+        if not body or not body.password:
+            raise HTTPException(403, "PASSWORD_REQUIRED")
+        if not verify_password(body.password, lock["password_hash"]):
+            await _failed(lock, "Wrong password. Try again, or use Forgot password.")
+        await db.offline_lock.update_one({"id": LOCK_ID}, {"$set": {"fails": 0}})
     user = await db.users.find_one({"active": True, "role": "admin"}, NO_ID, sort=[("created_at", 1)])
     if user:
         trial_state(has_data=True)
@@ -293,6 +356,69 @@ async def offline_session():
         trial_state()
     user = clean(user)
     return {"token": create_token(user), "user": user}
+
+
+@router.get("/offline/password")
+async def offline_lock_status():
+    if not OFFLINE:
+        raise HTTPException(404, "Not found")
+    lock = await _lock()
+    return {"enabled": bool(lock), "set_at": lock.get("set_at") if lock else None, "needs_licence_key": bool(read_state().get("code"))}
+
+
+@router.post("/offline/password")
+async def offline_lock_set(body: LockSetIn, user=Depends(ADMIN)):
+    if not OFFLINE:
+        raise HTTPException(404, "Not found")
+    lock = await _lock()
+    if lock:
+        await _guard(lock)
+        if not verify_password(body.current_password, lock["password_hash"]):
+            await _failed(lock, "Current password is wrong")
+    _check_new(body.new_password)
+    code = await _set_lock(body.new_password)
+    await audit("offline_lock", LOCK_ID, "change" if lock else "enable", user, note="Start-up password " + ("changed" if lock else "switched on"))
+    return {"enabled": True, "recovery_code": code}
+
+
+@router.post("/offline/password/off")
+async def offline_lock_off(body: LockSetIn, user=Depends(ADMIN)):
+    if not OFFLINE:
+        raise HTTPException(404, "Not found")
+    lock = await _lock()
+    if not lock:
+        return {"enabled": False}
+    await _guard(lock)
+    if not verify_password(body.current_password, lock["password_hash"]):
+        await _failed(lock, "Current password is wrong")
+    await db.offline_lock.delete_one({"id": LOCK_ID})
+    await audit("offline_lock", LOCK_ID, "disable", user, note="Start-up password switched off")
+    return {"enabled": False}
+
+
+@router.post("/offline/password/reset")
+async def offline_lock_reset(body: LockResetIn):
+    """Forgot start-up password: licence key + one-time recovery code, no internet needed."""
+    if not OFFLINE:
+        raise HTTPException(404, "Not found")
+    lock = await _lock()
+    if not lock:
+        raise HTTPException(400, "No start-up password is set on this computer")
+    await _guard(lock)
+    st = read_state()
+    if st.get("code"):
+        try:
+            k = verify_code(st["code"]).get("k", "")
+        except ValueError:
+            k = ""
+        if k and body.licence_key.strip().upper() != k.upper():
+            await _failed(lock, "Licence key or recovery code is wrong")
+    if not verify_password(_norm(body.recovery_code), lock["recovery_hash"]):
+        await _failed(lock, "Licence key or recovery code is wrong")
+    _check_new(body.new_password)
+    code = await _set_lock(body.new_password)
+    await audit("offline_lock", LOCK_ID, "reset", {"name": "Owner", "email": "offline"}, note="Start-up password reset with recovery code")
+    return {"enabled": True, "recovery_code": code}
 
 
 @router.post("/offline/licence")
