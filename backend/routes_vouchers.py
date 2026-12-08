@@ -46,6 +46,14 @@ async def _prepare(v: VoucherIn, bid: str, vid: Optional[str] = None) -> dict:
             if it.item_id:
                 it.description = it.description.strip() or stock[it.item_id]["name"]
                 it.unit = stock[it.item_id].get("unit", "")
+        import stock_locations
+        await stock_locations.check_location(bid, v.location_id)
+        if v.voucher_type in ("sales", "debit_note") and v.location_id:
+            out = {}
+            for it in v.items:
+                if it.item_id:
+                    out[it.item_id] = out.get(it.item_id, 0) + it.qty
+            await stock_locations.guard_location_stock(bid, v.location_id, v.date, out, exclude_voucher=vid)
         entries, items, totals = build_item_entries(v, ledgers, gst)
         if v.cost_centre_id:
             for e in entries:
@@ -73,6 +81,7 @@ async def _prepare(v: VoucherIn, bid: str, vid: Optional[str] = None) -> dict:
         "account_ledger_id": v.account_ledger_id if v.voucher_type in ITEM_TYPES else None,
         "items": items, "totals": totals, "amount": amount,
         "cost_centre_id": v.cost_centre_id if v.voucher_type in ITEM_TYPES else None,
+        "location_id": v.location_id if v.voucher_type in ITEM_TYPES and any(i.item_id for i in v.items) else None,
         "entries": [{"ledger_id": e.ledger_id, "ledger_name": ledgers[e.ledger_id]["name"], "debit": float(D(e.debit)), "credit": float(D(e.credit)),
                      **({"cost_centre_id": e.cost_centre_id} if e.cost_centre_id else {}),
                      **({"bill_refs": [r.model_dump() for r in e.bill_refs]} if e.bill_refs else {})} for e in entries],

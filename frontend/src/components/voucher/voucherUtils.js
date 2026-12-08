@@ -32,7 +32,7 @@ export function linesTotals(lines) {
 }
 
 export function fromVoucher(v) {
-  const base = { date: v.date, narration: v.narration || "", reference_no: v.reference_no || "", project_id: v.project_id || "", invoice_format: v.invoice_format || "goods", gst_meta: v.gst_meta || {}, cost_centre_id: v.cost_centre_id || "" };
+  const base = { date: v.date, narration: v.narration || "", reference_no: v.reference_no || "", project_id: v.project_id || "", invoice_format: v.invoice_format || "goods", gst_meta: v.gst_meta || {}, cost_centre_id: v.cost_centre_id || "", location_id: v.location_id || "" };
   if (v.items?.length) {
     return { ...base, party: v.party_ledger_id, account: v.account_ledger_id, gstType: v.gst_type,
       items: v.items.map((i) => ({ item_id: i.item_id || null, description: i.description, hsn: i.hsn, unit: i.unit || "", qty: i.qty, rate: i.rate, gst_rate: i.gst_rate })) };

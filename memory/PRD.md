@@ -238,3 +238,10 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - UI: /gst-recon page (Reports & year end menu), CA client profile tab "GSTR-2A/2B", Excel/PDF export. Billing Only hidden.
 - Tests: tests/test_round29_gst_recon.py (7 pass); testing agent iteration_48 all flows pass.
 - Next: Phase 3b bulk bill processing.
+
+## Round 30 — Stock locations & transfers (Dec 2026)
+- backend/stock_locations.py: any number of named locations (factory/godown/shop/office/site/other), auto "Main Location", rename, make main (past entries pinned), delete/deactivate; transfers TRF/0001 (from→to, multi-item, vehicle, note) stored as paired stock_moves (totals/value unchanged), stock check at source on date and later, cancel (blocked if used at destination); stock-by-location summary with value; audit logged; included in backup.
+- Sales/purchase vouchers carry optional location_id (select shows with 2+ locations); sales from a named location can't exceed its stock. Manufacturing orders carry a production location (issues/production moves at that location). Item movements show Location.
+- UI: Stock page tabs Items / Locations / Transfers with Excel/PDF exports.
+- Tests: tests/test_round30_locations.py (4 pass); full regression of 60 suites green; testing agent iteration_49 passed.
+- Next: Round 31 offline update.

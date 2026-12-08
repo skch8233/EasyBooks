@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -17,9 +17,11 @@ const NewOrder = ({ open, onClose, boms }) => {
   const nav = useNavigate();
   const [f, setF] = useState({ bom_id: "", qty: "", start_date: todayIso(), due_date: todayIso(), note: "" });
   const [busy, setBusy] = useState(false);
+  const [locs, setLocs] = useState([]);
+  useEffect(() => { api.get("/stock-locations").then((r) => setLocs(r.data.filter((l) => l.active))).catch(() => {}); }, []);
   const save = async () => {
     setBusy(true);
-    try { const { data } = await api.post("/mfg/orders", { ...f, qty: Number(f.qty) }); toast.success(`${data.number} created`); nav(`/mfg/orders/${data.id}`); }
+    try { const { data } = await api.post("/mfg/orders", { ...f, qty: Number(f.qty), location_id: f.location_id || null }); toast.success(`${data.number} created`); nav(`/mfg/orders/${data.id}`); }
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   const bom = boms.find((b) => b.id === f.bom_id);
@@ -32,6 +34,8 @@ const NewOrder = ({ open, onClose, boms }) => {
           <div className="space-y-1"><Label>Quantity to make {bom && `(${bom.unit})`}</Label><Input className="h-10" type="number" step="any" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} data-testid="order-qty-input" /></div>
           <div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label>Start</Label><DateInput value={f.start_date} onChange={(v) => setF({ ...f, start_date: v })} testid="order-start-input" /></div>
             <div className="space-y-1"><Label>Due</Label><DateInput value={f.due_date} onChange={(v) => setF({ ...f, due_date: v })} testid="order-due-input" /></div></div>
+          {locs.length > 1 && <div className="space-y-1"><Label>Production location (materials issued and goods made here)</Label><Pick value={f.location_id || ""} onChange={(v) => setF({ ...f, location_id: v })} data-testid="order-location-select">
+            {locs.map((l) => <option key={l.id} value={l.is_main ? "" : l.id}>{l.name}{l.is_main ? " (main)" : ""}</option>)}</Pick></div>}
           {bom && Number(f.qty) > 0 && <div className="rounded-lg bg-slate-50 p-3 text-sm" data-testid="order-req-preview">Needs: {bom.components.map((c) => `${c.name} ${Math.round(c.per_unit * Number(f.qty) * 1000) / 1000} ${c.unit} (stock ${c.on_hand})`).join(" · ")}</div>}
           {boms.length === 0 && <p className="text-sm text-amber-700">Create a BOM first. <Link to="/mfg/boms?new=1" className="underline">New BOM</Link></p>}
           <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={busy || !f.bom_id || !(Number(f.qty) > 0)} data-testid="order-save-button">Create order</Button></div>

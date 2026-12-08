@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StockDialog } from "@/components/StockDialog";
 import { ExpiryBadge } from "@/components/Expiry";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StockLocations } from "@/components/stock/StockLocations";
+import { StockTransfers } from "@/components/stock/StockTransfers";
 
 const Movements = ({ id, onClose }) => {
   const [d, setD] = useState(null);
@@ -19,15 +22,15 @@ const Movements = ({ id, onClose }) => {
         <DialogHeader><DialogTitle className="font-heading text-xl">{d?.item.name || "Stock movements"}</DialogTitle></DialogHeader>
         {d && (
           <table className="w-full eb-table">
-            <thead><tr><th>Date</th><th>Voucher</th><th>Party</th><th className="!text-right">In</th><th className="!text-right">Out</th><th className="!text-right">Balance</th></tr></thead>
+            <thead><tr><th>Date</th><th>Voucher</th><th>Party</th><th>Location</th><th className="!text-right">In</th><th className="!text-right">Out</th><th className="!text-right">Balance</th></tr></thead>
             <tbody>
-              <tr className="font-semibold"><td colSpan={5}>Opening stock</td><td className="text-right num">{d.opening} {d.item.unit}</td></tr>
+              <tr className="font-semibold"><td colSpan={6}>Opening stock</td><td className="text-right num">{d.opening} {d.item.unit}</td></tr>
               {d.rows.map((r, i) => (
-                <tr key={i}><td className="font-mono text-xs">{dmy(r.date)}</td><td><div className="font-mono text-xs">{r.voucher_no}</div><div className="text-[11px] text-slate-500">{VT[r.voucher_type]?.label}</div></td>
-                  <td>{r.party}</td><td className="text-right num text-emerald-700">{r.in_qty}</td><td className="text-right num text-red-600">{r.out_qty}</td><td className="text-right num">{r.balance}</td></tr>
+                <tr key={i}><td className="font-mono text-xs">{dmy(r.date)}</td><td><div className="font-mono text-xs">{r.voucher_no}</div><div className="text-[11px] text-slate-500">{r.voucher_type === "transfer" ? "Stock transfer" : VT[r.voucher_type]?.label || r.voucher_type}</div></td>
+                  <td>{r.party}</td><td className="text-xs" data-testid="stock-movement-location">{r.location}</td><td className="text-right num text-emerald-700">{r.in_qty}</td><td className="text-right num text-red-600">{r.out_qty}</td><td className="text-right num">{r.balance}</td></tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={5}>Closing stock</td><td className="text-right num" data-testid="stock-movements-closing">{d.closing} {d.item.unit}</td></tr></tfoot>
+            <tfoot><tr><td colSpan={6}>Closing stock</td><td className="text-right num" data-testid="stock-movements-closing">{d.closing} {d.item.unit}</td></tr></tfoot>
           </table>
         )}
       </DialogContent>
@@ -43,6 +46,7 @@ export default function Stock() {
   const [exp, setExp] = useState("");
   const [dlg, setDlg] = useState({ open: false, item: null });
   const [mv, setMv] = useState(null);
+  const [tab, setTab] = useState("items");
   const load = useCallback(() => api.get("/stock-items").then((r) => setData(r.data)), []);
   useEffect(() => { load(); }, [load]);
 
@@ -55,9 +59,15 @@ export default function Stock() {
   return (
     <div className="space-y-6" data-testid="stock-page">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="font-heading text-3xl font-extrabold tracking-tight">Stock</h1><p className="text-slate-500 mt-1">Quantity on hand updates automatically with every sale, purchase and return.</p></div>
-        {canWrite && <Button className="h-11 px-5" onClick={() => setDlg({ open: true, item: null })} data-testid="create-stock-button"><Plus className="h-4 w-4 mr-1" /> New Item</Button>}
+        <div><h1 className="font-heading text-3xl font-extrabold tracking-tight">Stock</h1><p className="text-slate-500 mt-1">Quantity on hand updates automatically with every sale, purchase and return. Keep stock in any number of named locations and record transfers between them.</p></div>
+        {canWrite && tab === "items" && <Button className="h-11 px-5" onClick={() => setDlg({ open: true, item: null })} data-testid="create-stock-button"><Plus className="h-4 w-4 mr-1" /> New Item</Button>}
       </div>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList><TabsTrigger value="items" data-testid="stock-tab-items">Items</TabsTrigger><TabsTrigger value="locations" data-testid="stock-tab-locations">Locations</TabsTrigger>
+          <TabsTrigger value="transfers" data-testid="stock-tab-transfers">Transfers</TabsTrigger></TabsList>
+        <TabsContent value="locations" className="mt-5"><StockLocations /></TabsContent>
+        <TabsContent value="transfers" className="mt-5"><StockTransfers onChange={load} /></TabsContent>
+        <TabsContent value="items" className="mt-5 space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border bg-white p-5"><div className="text-xs font-semibold uppercase text-slate-500">Items</div><div className="num text-2xl font-semibold" data-testid="stock-count">{data.items.length}</div></div>
         <div className="rounded-xl border bg-white p-5"><div className="text-xs font-semibold uppercase text-slate-500">Stock value (avg cost)</div><div className="num text-2xl font-semibold" data-testid="stock-total-value">₹{amt(data.total_value)}</div></div>
@@ -92,6 +102,8 @@ export default function Stock() {
           </tbody>
         </table>
       </div>
+        </TabsContent>
+      </Tabs>
       <StockDialog open={dlg.open} item={dlg.item} onClose={() => setDlg({ open: false, item: null })} onSaved={() => { setDlg({ open: false, item: null }); load(); }} />
       <Movements id={mv} onClose={() => setMv(null)} />
     </div>

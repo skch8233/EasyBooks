@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api")
 BACKUP_COLLECTIONS = ["settings", "financial_years", "ledgers", "vouchers", "audit_logs", "stock_items", "reminders",
                       "erp_settings", "erp_parties", "erp_projects", "erp_documents", "erp_quotations", "erp_invoices", "erp_notes", "erp_used_numbers",
                       "eway_bills", "erp_prs", "erp_rfqs", "erp_vendor_quotes", "erp_pos", "erp_grns", "erp_bills", "erp_expenses",
-                      "ledger_subgroups", "cost_categories", "cost_centres", "voucher_drafts"]
+                      "ledger_subgroups", "cost_categories", "cost_centres", "voucher_drafts", "stock_locations", "stock_transfers", "stock_moves"]
 GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 UPI_RE = re.compile(r"^[\w.\-]{2,256}@[a-zA-Z][a-zA-Z0-9.\-]{1,64}$")
 
@@ -241,7 +241,7 @@ async def backup(user=Depends(ADMIN)):
     bid = user["business_id"]
     data = {c: clean(await db[c].find({"business_id": bid}).to_list(None)) for c in BACKUP_COLLECTIONS}
     fy_ids = [f["id"] for f in data["financial_years"]]
-    data["counters"] = await db.counters.find({"_id": {"$regex": f"^(({'|'.join(map(re.escape, fy_ids)) or 'none'}):|erp:{re.escape(bid)}:)"}}).to_list(None)
+    data["counters"] = await db.counters.find({"_id": {"$regex": f"^(({'|'.join(map(re.escape, fy_ids)) or 'none'}):|erp:{re.escape(bid)}:|stocktrf:{re.escape(bid)}$)"}}).to_list(None)
     await audit("system", "backup", "backup", user)
     return {"app": "easy-books", "version": 2, "created_at": now_iso(), "collections": data}
 

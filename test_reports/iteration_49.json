@@ -1,0 +1,29 @@
+{
+  "summary": "Round 30 frontend-only testing of stock locations and transfers, using a seeded TEST business (Steel Rod 100 Kg, Finished Gate 20 Nos). Every requested flow I ran passed. Stock tabs: OK. Locations: Main Location exists with the MAIN badge; adding Godown works; a duplicate name (case-insensitive) shows an error toast; Main Location was renamed to Factory with kind factory. Stock-by-location: item x location quantities, per-location values (8,200 / 2,800 / 11,000) and the as-on date filter (07-12 shows the stock before the transfer) are correct; Excel and PDF files download. Transfers tab: with one location it shows transfer-need-locations and New transfer is disabled. With two locations the dialog works: From/To, swap (available quantity updates), vehicle, note, add/remove lines. Same From/To shows the warning and disables save. Over-quantity shows 'Only 100.0 Kg of Steel Rod is available at Factory on 2026-12-08'. Saving shows 'TRF/0001 saved: Factory → Godown'. The row shows the movement, items and Done. The Items tab totals do not change after a transfer. Cancel: blocked with a message after stock was sold at the destination; cancelling an unused TRF/0002 works (status Cancelled, button hidden). The location filter and transfers Excel export work. Making Godown main leaves per-cell quantities unchanged (checked by data-testid; only the column order changes, main goes first). Deleting Godown while it holds stock is blocked; an empty TEST_Shop was deleted. Items movement dialog: Location column present, transfer rows show To/From with out/in, closing balance correct. Sales voucher: voucher-location-select appears with 2 locations ('Factory (main)', 'Godown'); selling 40 Kg from Godown (30 available) gives an error; 25 Kg saves and Godown drops to 5. NOT TESTED: the Manufacturing order-location-select (optional, needs a Manufacturing-industry business) and the Purchase voucher location select.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Stock movements dialog (stock-movements-dialog)", "issue": "Same-date rows are ordered with the sale before the transfer. Steel Rod shows SAL (-25) -> 75, then TRF out -> 45, then TRF in -> 75. The closing balance is right, but the running balance does not follow the real order (the transfer happened first). Suggest a secondary sort by created_at.", "selector": "[data-testid=stock-movements-dialog]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Transfer / voucher error toasts", "issues": ["The quantity shows as a float ('100.0 Kg', '5.0') and the date is ISO ('on 2026-12-08') instead of DD-MM-YYYY, which the rest of the app uses", "The cancel-blocked message says 'Only 5.0 is left there' with no unit"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/ui_setup_r30.py", "/app/backend/tests/cleanup_r30_ui.py"],
+  "action_items": [
+    "(Low) Format quantities without a trailing .0 and dates as DD-MM-YYYY in the stock_locations / routes_vouchers error messages; add the unit to the cancel-blocked message",
+    "(Low) Order same-date stock movements by creation time so the running balance follows the real sequence",
+    "(Optional) Check the Manufacturing order-location-select on a Manufacturing-industry business"
+  ],
+  "critical_code_review_comments": [
+    "StockLocations/StockTransfers load() calls have no .catch; a failed API call is silent (no error state)",
+    "Location delete/main use window.confirm instead of a styled dialog, unlike the rest of the app"
+  ],
+  "updated_files": ["/app/backend/tests/cleanup_r30_ui.py (new helper: deletes the seeded business by id and the user by email)"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "Seeded with tests/ui_setup_r30.py (bid 415fb63e..., t30ui6daf7e@test.in). Deleted afterwards by id and email with tests/cleanup_r30_ui.py (0 records left). No admin data touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "DateInput commits only on blur or Enter, so press Enter after fill. Stock-by-location columns reorder so the main location comes first; compare cells by data-testid stock-loc-qty-<item>-<loc>. Clean up a seeded business with python tests/cleanup_r30_ui.py <bid> <email>."
+}

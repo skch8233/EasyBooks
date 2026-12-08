@@ -228,6 +228,9 @@ async def movements(sid: str, from_date: Optional[str] = None, to_date: Optional
     if d:
         q["date"] = d
     vs = await db.vouchers.find(q, NO_ID).sort([("date", 1), ("created_at", 1)]).to_list(20000)
+    import stock_locations
+    locs = {l["id"]: l["name"] for l in await stock_locations.locations(bid)}
+    main = next(iter(locs.values()))
     bal, rows = round(opening, 3), []
     for v in vs:
         for it in (i for i in v["items"] if i.get("item_id") == sid):
@@ -235,11 +238,12 @@ async def movements(sid: str, from_date: Optional[str] = None, to_date: Optional
             bal = round(bal + qty, 3)
             rows.append({"voucher_id": v["id"], "date": v["date"], "voucher_no": v["voucher_no"], "voucher_type": v["voucher_type"],
                          "party": v["party_name"], "in_qty": qty if qty > 0 else "", "out_qty": -qty if qty < 0 else "",
-                         "rate": it["rate"], "balance": bal})
+                         "rate": it["rate"], "balance": bal, "location": locs.get(v.get("location_id"), main), "_t": v.get("created_at", "")})
     mq = {"business_id": bid, "status": "active", "item_id": sid, **({"date": d} if d else {})}
     for m in await db.stock_moves.find(mq, NO_ID).to_list(20000):
         rows.append({"voucher_id": None, "date": m["date"], "voucher_no": m.get("ref", ""), "voucher_type": m["kind"], "party": m.get("note", ""),
-                     "in_qty": m["qty"] if m["qty"] > 0 else "", "out_qty": -m["qty"] if m["qty"] < 0 else "", "rate": m.get("rate", 0), "_t": m["created_at"]})
+                     "in_qty": m["qty"] if m["qty"] > 0 else "", "out_qty": -m["qty"] if m["qty"] < 0 else "", "rate": m.get("rate", 0), "_t": m["created_at"],
+                     "location": locs.get(m.get("location_id"), main)})
     rows.sort(key=lambda r: (r["date"], r.get("_t", "")))
     bal = round(opening, 3)
     for r in rows:

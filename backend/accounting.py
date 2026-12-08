@@ -79,6 +79,7 @@ class VoucherIn(BaseModel):
     gst_meta: dict = {}
     tds: Optional[dict] = None
     cost_centre_id: Optional[str] = None
+    location_id: Optional[str] = None
 
 
 def bad(msg: str):

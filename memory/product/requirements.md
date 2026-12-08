@@ -434,3 +434,24 @@ User's words: "Also add in stock, movement of stock recording in factory to godo
 User's words: "Also update all changes in offline software also"
 - Bring all new online changes into the standalone offline Windows app (still no sync, works fully offline, free/local only): free Smart Accounting (local OCR/rules, Quick Answers, manual review queue), GSTR-2A/2B reconciliation with client-wise approvals, multi-location stock transfers, and other online rounds since offline-final-v1.0.29.
 - Preserve existing offline licences, data, trial and optional password. Build a new release offline-final-v1.0.30+ via the existing GitHub workflow; test offline with outside internet blocked.
+
+---
+## Round 32+ (QUEUED — after Round 30 stock transfers; before/with Round 31 offline update) — CA Membership, Trial, 5-Year Free, Migration, Share & Earn
+The user pasted a long spec, "COMPLETE SOFTWARE UPGRADE & CORRECTION PROMPT". It covers:
+1. CA client deletion, which needs Super Admin approval.
+2. One 30-day trial per CA Membership ID.
+3. A five-year free subscription, assigned only by Super Admin, for online and offline.
+4. One membership = one subscription, covering all clients.
+5. Strong CA registration: email + mobile OTP, CAPTCHA, rate limit, duplicate detection, audit. Super Admin can create memberships manually for offline.
+6. A Super Admin CA Membership dashboard with filters.
+7. One-click migration from Tally ERP/Prime, BUSY, Marg, Excel/CSV/XML/JSON. It includes automatic mapping, validation, a backup, rollback, trial-balance reconciliation, migration history, and a home + dashboard banner reading "SWITCH TO OUR SOFTWARE – IMPORT YOUR COMPLETE ACCOUNTING DATA IN ONE CLICK."
+8–12. Share & Earn referrals:
+   - Referral code, link, QR, and WhatsApp/email/social sharing.
+   - 100 credits (₹1,000) only after a referred user's PAID subscription is activated. Trials and five-year free plans earn zero. Refunds reverse the reward. One reward per new membership. No self-referrals.
+   - A wallet. Redeem to a bank account (encrypted, masked) with a request ID and credits locked. A 48-hour deadline with overdue alerts.
+   - A Super Admin claims & payout dashboard with the full status list, UTR recording, and retry/restore of credits.
+13. Home page sections: Start Free Trial, Switch to Our Software, Share & Earn.
+14–15. Database constraints, audit logs, and the full 23-point test list.
+16. Preserve everything; no new app; no data reset; safe migrations.
+Standing decisions still apply: all "AI" mapping is FREE rule-based only (no paid AI); the light theme stays.
+USER DECISIONS: (1) "email otp only" — email OTP at registration now, mobile OTP later (keep mobile unique-validated). (2) Payout: finance team pays manually by NEFT/UPI and records UTR in Super Admin — no payout API. (3) Bank ownership verified manually by Super Admin — no verification API. Offline stays standalone, no sync: Super Admin issues 5-year free offline keys from the CA membership record; offline licences are bought on hannusoft.com so referral credits are tracked online.

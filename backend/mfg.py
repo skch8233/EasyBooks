@@ -69,6 +69,9 @@ async def _move(bid, item, qty, value, kind, d, ref, wip, costing=False, order_i
     doc = {"id": new_id(), "business_id": bid, "item_id": item["id"], "item_name": item["name"], "unit": item.get("unit", ""), "qty": q3(qty), "value": r2(value),
            "rate": r2(abs(value) / abs(qty)) if qty else 0, "kind": kind, "date": d, "ref": ref, "wip": r2(wip), "costing": costing,
            "order_id": order_id, "jobwork_id": jw_id, "note": note, "status": "active", "created_at": now_iso()}
+    if order_id:
+        o = await db.mfg_orders.find_one({"id": order_id}, {"_id": 0, "location_id": 1}) or {}
+        doc["location_id"] = o.get("location_id")
     await db.stock_moves.insert_one({**doc})
     return doc
 
@@ -210,6 +213,7 @@ class OrderIn(BaseModel):
     due_date: str = Field(pattern=DATE)
     plan_id: Optional[str] = None
     note: str = Field("", max_length=300)
+    location_id: Optional[str] = None
 
 
 def _req(bom: dict, qty: float) -> list:
@@ -224,6 +228,8 @@ async def _new_order(bid: str, body: OrderIn, user: dict) -> dict:
     bom = await db.mfg_boms.find_one({"id": body.bom_id, "business_id": bid, "active": True}, NO_ID)
     if not bom:
         raise HTTPException(404, "BOM not found")
+    import stock_locations
+    await stock_locations.check_location(bid, body.location_id)
     n = await _seq(bid, "order")
     doc = {**body.model_dump(), "id": new_id(), "business_id": bid, "number": f"MO/{n:04d}", "product_id": bom["product_id"], "product_name": bom["product_name"],
            "unit": bom["unit"], "bom_version": bom.get("version", 1), "labour_per_unit": bom["labour_per_unit"], "overhead_per_unit": bom["overhead_per_unit"],

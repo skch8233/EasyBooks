@@ -277,3 +277,4 @@ Paths: `B:` = /app/backend, `F:` = /app/frontend/src.
 
 ## Update — Round 29 (Dec 2026)
 - GSTR-2A/2B reconciliation: BUILT (backend/gst_recon.py, frontend/src/components/gst/*), client-wise approvals BUILT (approvals.py, ClientApprovals.jsx)
+- Stock locations & transfers: BUILT (backend/stock_locations.py, frontend/src/components/stock/*) — Round 30

@@ -31,7 +31,7 @@ const blank = (type, date, ledgers) => ({
 function buildPayload(type, f) {
   const base = { voucher_type: type, date: f.date, narration: f.narration, reference_no: f.reference_no, project_id: f.project_id || null, invoice_format: f.invoice_format || "goods", gst_meta: f.gst_meta || {} };
   if (ITEM_TYPES.includes(type)) {
-    return { ...base, cost_centre_id: f.cost_centre_id || null, party_ledger_id: f.party, account_ledger_id: f.account, gst_type: f.gstType,
+    return { ...base, cost_centre_id: f.cost_centre_id || null, location_id: f.location_id || null, party_ledger_id: f.party, account_ledger_id: f.account, gst_type: f.gstType,
       items: f.items.map((i) => ({ ...i, qty: Number(i.qty) || 0, rate: Number(i.rate) || 0, gst_rate: Number(i.gst_rate) || 0 })) };
   }
   if (SIMPLE[type] && !f.advanced) {
@@ -57,6 +57,8 @@ export default function VoucherEntry() {
   const [projects, setProjects] = useState([]);
   const [centres, setCentres] = useState([]);
   useEffect(() => { api.get("/cost-centres").then((r) => setCentres(r.data.centres)).catch(() => {}); }, []);
+  const [locs, setLocs] = useState([]);
+  useEffect(() => { api.get("/stock-locations").then((r) => setLocs(r.data.filter((l) => l.active))).catch(() => {}); }, []);
   useEffect(() => { api.get("/erp/projects").then((r) => setProjects(r.data)).catch(() => setProjects([])); }, []);
   const loadStock = () => api.get("/stock-items").then((r) => setStock(r.data.items)).catch(() => {});
   useEffect(() => { loadStock(); }, []);
@@ -157,6 +159,9 @@ export default function VoucherEntry() {
           {isItem && centres.length > 0 && <div className="space-y-2"><Label>Cost centre (optional)</Label>
             <select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.cost_centre_id || ""} onChange={(e) => setF({ ...f, cost_centre_id: e.target.value })} data-testid="voucher-cost-centre-select">
               <option value="">None</option>{centres.map((c) => <option key={c.id} value={c.id}>{c.category} › {c.name}</option>)}</select></div>}
+          {isItem && locs.length > 1 && <div className="space-y-2"><Label>Stock location</Label>
+            <select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.location_id || ""} onChange={(e) => setF({ ...f, location_id: e.target.value })} data-testid="voucher-location-select">
+              {locs.map((l) => <option key={l.id} value={l.is_main ? "" : l.id}>{l.name}{l.is_main ? " (main)" : ""}</option>)}</select></div>}
           {type === "sales" && <div className="space-y-2 sm:col-span-2"><Label>Invoice print format</Label><FormatPicker value={f.invoice_format} onChange={(invoice_format) => setF({ ...f, invoice_format })} testid="voucher-invoice-format" /></div>}
         </div>
         {["sales", "credit_note", "debit_note"].includes(type) && isItem && <div className="grid"><GstMetaFields value={f.gst_meta} onChange={(gst_meta) => setF({ ...f, gst_meta })} prefix="voucher-meta" /></div>}
