@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BookMarked, ChevronDown, Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HannusoftLogo, Copyright } from "@/components/Hannusoft";
+import { HannusoftLogo, Copyright, EasyTallyLogo } from "@/components/Hannusoft";
 import { INDUSTRIES, IND_KEYS } from "@/lib/industry";
 
 const NavA = ({ to, children, testid }) => <Link to={to} className="px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors" data-testid={testid}>{children}</Link>;
@@ -28,7 +28,7 @@ export const PublicHeader = () => {
   return (
     <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur">
       <div className="max-w-6xl mx-auto flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 h-16">
-        <Link to="/welcome" className="flex min-w-0 items-center gap-1.5 sm:gap-3 mr-0 sm:mr-4" data-testid="nav-home"><div className="h-7 w-7 min-[360px]:h-8 min-[360px]:w-8 sm:h-9 sm:w-9 shrink-0 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-4 w-4 sm:h-5 sm:w-5 text-white" /></div>
+        <Link to="/welcome" className="flex min-w-0 items-center gap-1.5 sm:gap-3 mr-0 sm:mr-4" data-testid="nav-home"><EasyTallyLogo className="h-7 w-7 min-[360px]:h-8 min-[360px]:w-8 sm:h-9 sm:w-9" testid="nav-brand-logo" />
           <span className="font-heading text-[13px] min-[360px]:text-[15px] leading-tight sm:text-xl font-extrabold whitespace-nowrap truncate">EASYTALLY BOOKS</span></Link>
         <nav className="hidden lg:flex items-center gap-1">
           <Solutions /><NavA to="/features" testid="nav-features">Accounting & ERP Features</NavA><NavA to="/pricing" testid="nav-pricing">Pricing</NavA>
@@ -52,7 +52,7 @@ export const PublicHeader = () => {
 export const PublicFooter = () => (
   <footer className="border-t bg-[#0F172A] text-slate-300">
     <div className="max-w-6xl mx-auto px-5 py-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-      <div className="space-y-3"><div className="bg-white rounded-lg inline-block px-2 py-1"><HannusoftLogo size={30} /></div><p className="text-slate-400">Complete finance software. Effortless to use. Built for your budget.</p></div>
+      <div className="space-y-3"><div className="flex items-center gap-3"><EasyTallyLogo className="h-14 w-14" testid="footer-brand-logo" /><span className="font-heading text-lg font-extrabold text-white">EASYTALLY BOOKS</span></div><div className="bg-white rounded-lg inline-block px-2 py-1"><HannusoftLogo size={30} /></div><p className="text-slate-400">Complete finance software. Effortless to use. Built for your budget.</p></div>
       <div className="space-y-2"><div className="font-semibold text-white">Solutions</div>{IND_KEYS.map((k) => <Link key={k} to={`/solutions/${k}`} className="block hover:text-white">{INDUSTRIES[k].label}</Link>)}</div>
       <div className="space-y-2"><div className="font-semibold text-white">Product</div><Link to="/features" className="block hover:text-white">Features</Link><Link to="/pricing" className="block hover:text-white">Pricing</Link><Link to="/demo" className="block hover:text-white">Live Demo</Link><Link to="/download" className="block hover:text-white">Windows offline</Link>
         <a href="https://www.hannusoft.in" target="_blank" rel="noopener noreferrer" className="block hover:text-white" data-testid="footer-offline-version-link">Offline version - www.hannusoft.in</a></div>

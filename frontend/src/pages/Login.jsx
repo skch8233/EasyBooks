@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { BookMarked, Loader2, ShieldCheck, IndianRupee, Scale } from "lucide-react";
+import { Loader2, ShieldCheck, IndianRupee, Scale } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { errMsg } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { HannusoftLogo, Copyright, MadeBy } from "@/components/Hannusoft";
+import { HannusoftLogo, Copyright, MadeBy, EasyTallyLogo } from "@/components/Hannusoft";
 import { OFFLINE } from "@/lib/offline";
 import { api } from "@/lib/api";
 import { useEffect } from "react";
@@ -38,7 +38,7 @@ export default function Login() {
     <div className="min-h-screen grid lg:grid-cols-[1.1fr_1fr]">
       <div className="hidden lg:flex flex-col justify-between bg-[#0F172A] p-14 text-white">
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-6 w-6" /></div>
+          <EasyTallyLogo className="h-14 w-14" testid="login-brand-logo" />
           <span className="font-heading text-2xl font-extrabold">EASYTALLY BOOKS</span>
         </div>
         <div className="fade-up">
@@ -56,6 +56,7 @@ export default function Login() {
       </div>
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-full max-w-md fade-up" data-testid="login-form">
+          <EasyTallyLogo className="h-16 w-16 mb-5 lg:hidden" testid="login-mobile-logo" />
           <h2 className="font-heading text-3xl font-bold tracking-tight">Sign in</h2>
           <p className="mt-2 text-slate-500">Enter your email and password to open your books.</p>
           <div className="mt-8 space-y-5">

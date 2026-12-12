@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, BookMarked, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift } from "lucide-react";
+import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import { useApp } from "@/context/AppContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useHotkeys } from "@/hooks/useHotkeys";
-import { MadeBy, Copyright } from "@/components/Hannusoft";
+import { MadeBy, Copyright, EasyTallyLogo } from "@/components/Hannusoft";
 import { OFFLINE } from "@/lib/offline";
 import { toast } from "sonner";
 import { errMsg } from "@/lib/api";
@@ -111,7 +111,7 @@ const SideNav = ({ onNav }) => {
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 py-6 flex items-center gap-3">
-        <div className="h-10 w-10 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-5 w-5 text-white" /></div>
+        <EasyTallyLogo className="h-11 w-11" testid="sidebar-brand-logo" />
         <div className="min-w-0">
           <div className="font-heading font-extrabold text-white text-lg leading-tight">EASYTALLY BOOKS</div>
           <div className="text-xs text-slate-400 truncate" data-testid="sidebar-company-name">{settings?.company_name}</div>

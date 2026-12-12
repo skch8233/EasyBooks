@@ -2,14 +2,14 @@ import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { IndustryPicker } from "@/components/settings/IndustrySettings";
 import { IND_KEYS } from "@/lib/industry";
-import { BookMarked, Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2, CheckCircle2 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { errMsg } from "@/lib/api";
 import { STATES } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { HannusoftLogo, Copyright } from "@/components/Hannusoft";
+import { HannusoftLogo, Copyright, EasyTallyLogo } from "@/components/Hannusoft";
 import { PwMeter, pwProblem } from "@/lib/password";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -43,7 +43,7 @@ export default function Signup() {
     <div className="min-h-screen grid lg:grid-cols-[1fr_1.1fr]">
       <div className="hidden lg:flex flex-col justify-center gap-8 bg-[#0F172A] p-14 text-white">
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-6 w-6" /></div>
+          <EasyTallyLogo className="h-14 w-14" testid="signup-brand-logo" />
           <span className="font-heading text-2xl font-extrabold">EASYTALLY BOOKS</span>
         </div>
         <h1 className="font-heading text-5xl font-extrabold leading-[1.1] tracking-tight">Start your <span className="text-emerald-400">30-day free trial</span></h1>
@@ -56,6 +56,7 @@ export default function Signup() {
       </div>
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-full max-w-xl fade-up" data-testid="signup-form">
+          <EasyTallyLogo className="h-16 w-16 mb-5 lg:hidden" testid="signup-mobile-logo" />
           <h2 className="font-heading text-3xl font-bold tracking-tight">Create your business account</h2>
           <p className="mt-2 text-slate-500">Already have an account? <Link to="/login" className="text-primary font-medium hover:underline" data-testid="goto-login-link">Sign in</Link></p>
           <div className="mt-8 space-y-2" data-testid="signup-industry-step"><Label>1. Select your industry</Label>

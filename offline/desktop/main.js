@@ -48,7 +48,7 @@ async function boot() {
     LICENCE_PUBLIC_KEY, EB_DATA_DIR: dataDir, FRONTEND_DIR: res("frontend"), EB_PORT: String(API_PORT), OFFLINE_MODE: "1",
   });
 
-  const win = new BrowserWindow({ width: 1400, height: 900, title: "EASYTALLY BOOKS", autoHideMenuBar: true, show: false });
+  const win = new BrowserWindow({ width: 1400, height: 900, title: "EASYTALLY BOOKS", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, show: false });
   win.loadURL(`data:text/html,<body style="font-family:Segoe UI;display:flex;align-items:center;justify-content:center;height:100vh">Starting EASYTALLY BOOKS...</body>`);
   win.show();
   try {

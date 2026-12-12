@@ -192,7 +192,9 @@ async def email_purchase(*, to: str, name: str, inv: dict, expires: str, code: s
                  + (f'<p {p}>No internet on that PC? <a href="{site}/activate">Get an activation code here</a> using the Machine ID shown on the Licence screen.</p>' if site.startswith("https://") else ""))
     else:
         steps = f'<p {p}>Your subscription is active. Sign in to EASYTALLY BOOKS to keep working.</p>'
-    html = (f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif;color:#0f172a">'
+    logo = (f'<p style="margin:0 0 16px"><img src="{site}/easytally-logo.png" width="64" height="64" alt="Easytally Books" style="display:block;border:0"></p>'
+            if site.startswith("https://") else "")
+    html = (f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif;color:#0f172a">{logo}'
             f'<p {p}>Hi {escape(name)}, thank you for your payment.</p>'
             f'<p {p}>Licence key: <b style="font-family:Consolas,monospace;font-size:16px">{escape(inv["licence_key"])}</b><br>Valid till: <b>{escape(expires[:10])}</b></p>'
             f'{steps}<p {p}>Keep this key safe. You need it for next year\'s renewal.</p>{_invoice_html(inv)}'

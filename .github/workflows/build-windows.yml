@@ -111,7 +111,7 @@ jobs:
           $mods = @(Get-ChildItem ../../backend -Filter *.py | ForEach-Object { $_.BaseName }) + @("bcrypt","email_validator","openpyxl","xlrd","pdfplumber","pypdfium2","PIL","numpy","pymupdf","reportlab","httpx")
           Write-Host "Server modules: $($mods -join ', ')"
           $hidden = $mods | ForEach-Object { "--hidden-import"; $_ }
-          pyinstaller --noconfirm --onedir --name easybooks-server --paths ../../backend --collect-all uvicorn --collect-submodules motor --collect-submodules pymongo --collect-submodules cryptography --copy-metadata razorpay --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all pypdfium2 --collect-all pypdfium2_raw --collect-all pdfplumber --collect-all pdfminer --collect-submodules openpyxl --collect-submodules cv2 --copy-metadata pdfminer.six --copy-metadata rapidocr_onnxruntime --collect-all pymupdf --collect-submodules reportlab --collect-data reportlab @hidden offline_server.py
+          pyinstaller --noconfirm --onedir --name easybooks-server --paths ../../backend --collect-all uvicorn --collect-submodules motor --collect-submodules pymongo --collect-submodules cryptography --copy-metadata razorpay --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all pypdfium2 --collect-all pypdfium2_raw --collect-all pdfplumber --collect-all pdfminer --collect-submodules openpyxl --collect-submodules cv2 --copy-metadata pdfminer.six --copy-metadata rapidocr_onnxruntime --collect-all pymupdf --collect-submodules reportlab --collect-data reportlab --add-data "../../backend/assets;assets" @hidden offline_server.py
 
       - name: Add the MongoDB database engine
         if: env.FROZEN != '1'

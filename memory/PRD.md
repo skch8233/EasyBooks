@@ -300,3 +300,9 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Sign-up page: CAPTCHA + email code step removed; Start Free Trial creates the account directly. EmailVerify.jsx deleted.
 - Kept (invisible): duplicate email/mobile/ICAI checks, permanent trial history, registration audit (ip/device; email_verified=false), background rate limit 10 sign-ups/IP/hour (regsec.signup_limit), bcrypt, strong password rule, referral code.
 - Backend OTP/CAPTCHA endpoints left in place but unused by the UI. Forgot password, existing accounts and offline unaffected.
+
+## Round 36 — new Easytally® Books logo (Dec 2026)
+- Source JPEG downloaded; black corners made transparent (flood-fill + alpha ramp). Files: frontend/public/easytally-logo.png (256), easytally-logo-1024.png, favicon.ico (16-64), logo192/512.png, apple-touch-icon.png; backend/assets/easytally-logo.png (white bg, PDFs); offline/desktop/icon.ico (16-256) also used as window icon.
+- EasyTallyLogo component (Hannusoft.jsx) replaces the old green book tile in website header + footer, login, signup (incl. mobile), forgot password, offline unlock, app sidebar, Download page. Hannusoft mark unchanged.
+- Client report PDFs footer shows the logo; licence/GST-invoice purchase email shows the logo (from the site's own URL). Customers' own invoices keep their business branding.
+- Offline build: workflow + build_server.bat bundle backend/assets; next offline release (v1.0.30) carries the new icon.

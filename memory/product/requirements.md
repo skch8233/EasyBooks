@@ -578,3 +578,84 @@ User's words: "Plz update old method to register on site remove captcha code and
 - Existing accounts and the forgot-password flow are unaffected.
 - Offline is unaffected (it has no sign-up).
 - After this, Rounds 32–34 rules still apply. Do not change anything else.
+
+---
+## Round 36 — START NOW: new EASYTALLY BOOKS logo (trademark)
+User's words: "Use this logo as trademark"
+Logo URL: https://customer-assets-m6fa6gv7.emergentagent.net/job_bharat-books-10--8pob58tc/artifacts/86b5cd370c86763d_IMG_5202.jpeg
+- The logo shows an open blue book with green growth bars and a tick, "Easytally®" (Easy in navy, tally in green) and a navy "Books" pill, as a rounded app-icon square. It is a JPEG with a black outer corner area.
+- Use it as the product logo/trademark everywhere the EASYTALLY BOOKS mark appears:
+  - Website header and footer
+  - Login and sign-up pages
+  - App sidebar
+  - Browser favicon
+  - Branded invoices/PDF headers where the product brand appears
+  - Download page
+  - Offline Windows app and installer icon (included in the next offline build)
+- Keep "by Hannusoft Private Limited" and the Hannusoft mark as they are. Keep the light theme.
+- Download the logo into the app's assets. Do not hotlink.
+
+---
+## Round 37 (START right after Round 36 logo) — "India's most advanced": optional modules master plan
+User's words (verbatim summary of the full list the user sent):
+"ADD THESE FEATURES to the phase-wise plan. Keep them optional modules that can be switched on or off, so the software stays simple." ... "plz check the features not in my software should be include in it in a single run do otional those features are specific for some industery also add hotel and restaurent, event management industry"
+
+### Step 1 (first, in this run)
+1. Gap check: compare every item below with what already exists. Mark each one Built / Partial / Missing, in /app/memory/product/gap-report.md.
+2. Module switchboard: Settings → Modules, where the business Admin switches each optional module on or off. Off means it's hidden from the menu and screens, and data is kept. Industry-specific modules show only for the relevant industry. Defaults stay simple: new modules are OFF unless the industry needs them.
+3. Add two new industries: Hotel & Restaurant, and Event Management. Each gets its own workspace on the same accounting engine.
+4. Then build the Missing and Partial items phase by phase, testing each phase and reporting after each, in the order given below. Reuse existing modules and never duplicate them.
+
+### List A
+1. Accounting: recurring entries, post-dated cheques, interest calculation, inter-company consolidation, multiple price lists.
+2. GST: GSTIN verification, HSN/SAC finder, rule 37 180-day ITC alert, ITC mismatch follow-up, GSTR-9/9C preparation, LUT and export invoices, notice and reply tracker.
+3. CA tools: tax audit and company audit schedules, audit working papers, sampling, ledger scrutiny with red flags, 26AS/AIS reconciliation, net worth, turnover and CMA data reports, UDIN register.
+4. Practice management: task allotment, staff timesheets, client billing, fee reminders, document vault, DSC expiry alerts.
+5. Inventory and manufacturing: multiple godowns, bill of materials, job work, reorder alerts, serial numbers.
+6. Sales: quotations, CRM follow-ups, loyalty points, credit limits, online store, payment links.
+7. HR: attendance, leave, PF, ESI, salary slips, employee self-service.
+8. Smart tools: cash flow forecast, fraud and unusual-entry detection, voice entry in Hindi and English, chatbot help.
+9. Connectivity: WhatsApp and email reminders, bank feeds, API access, Excel import, Android app.
+10. Owner dashboard: daily profit, cash, receivables, payables, stock and due dates on one screen.
+
+### List B ("MAKE IT INDIA'S MOST ADVANCED")
+1. GST: Invoice Management System (accept/reject/pending), GSTR-1A, ITC-04, refund working, vendor compliance score, GSTIN-wise multi-state dashboard.
+2. MSME: 45-day payment tracking for MSE suppliers, related tax disallowance report, delayed payment interest, TReDS support.
+3. Income tax and ROC: advance tax estimate, tax audit data, ITR-ready export, AOC-4 and MGT-7 data, ROC due date tracker.
+4. Banking: Account Aggregator bank feeds, bulk vendor payments, dynamic UPI QR with auto receipt matching, loan and EMI tracker.
+5. AI assistant: ask "Who owes me the most?" in Hindi or English; make entries from voice, photo or WhatsApp; draft notice replies for CA review; explain why profit changed.
+6. Industry packs: retail, medical, garments, restaurant, manufacturing, transport, real estate, NGO, schools.
+7. Commerce: ONDC and e-commerce order import, marketplace settlement reconciliation, GST TCS matching.
+8. Control: maker-checker approval, backdated entry lock, user activity report, anomaly alerts.
+"For every government or bank integration, check current official API rules and tell me which licence, GSP or partner is needed. Never show a feature as working if it is only a demo."
+
+### List C
+1. Assets and investments: fixed asset register with QR tags, lease accounting, investment and capital gains tracking.
+2. Projects: job-wise profit, stage billing, retention money, contractor bills.
+3. Subscriptions: auto-recurring invoices, renewals, AMC and service contracts.
+4. Field work: salesman app, van sales, route planning, delivery proof, expense claims with photos.
+5. Approvals and documents: purchase requisition, three-way matching of order, receipt and bill, e-signature, documents attached to every entry.
+6. Portals: customer and vendor logins for ledgers, invoices and balance confirmations.
+7. Planning: what-if scenarios, break-even, branch-wise targets, loan eligibility reports.
+8. Hardware: thermal printer, barcode scanner, weighing scale, cash drawer.
+9. Admin: custom fields, invoice designer, custom report builder, workflow rules.
+10. Selling the software: subscription plans, free trial, licence control, reseller panel, in-app training videos and support tickets.
+
+### List D ("FUTURE AI" modules) — "All must show their reasons and need user approval"
+1. Continuous audit (a risk score on every entry).
+2. Smart close (month-end accruals, provisions and depreciation).
+3. Document reader (agreements, loan letters, leases).
+4. Notice assistant (read a notice, match it with the books, draft a reply and evidence list).
+5. Forecasting (late payers, stock shortages, cash gaps).
+6. Vendor fraud check (changed bank details, duplicate vendors, unusual prices).
+7. Report writer (explains results in Hindi or English, with a voice summary).
+8. Command mode (prepares a task for one-tap approval).
+9. Anonymous benchmarking (with consent only).
+
+### Standing rules that still apply
+- ALL "AI" stays FREE: rules, OCR and the browser's free speech-to-text only, with no paid AI models (user decision). Where an item truly needs a paid model, mark it "needs paid AI — not built" in the gap report instead of faking it.
+- Offline stays standalone with no sync.
+- Light theme.
+- Preserve all records.
+- Government/bank items (GSTIN live verification, IMS, Account Aggregator, TReDS, bulk payouts, ONDC, e-signature, 26AS/AIS): build portal-ready file import/export now. List the licence, GSP or partner each one needs in the gap report. NEVER show a demo as working.
+- The Android app is a separate surface and is NOT part of this run; list it in the gap report.

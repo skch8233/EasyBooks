@@ -36,3 +36,7 @@ export const MadeBy = ({ dark = false }) => (
     <Copyright dark={dark} />
   </div>
 );
+
+export const EasyTallyLogo = ({ className = "h-10 w-10", testid = "easytally-logo" }) => (
+  <img src={`${process.env.PUBLIC_URL}/easytally-logo.png`} alt="Easytally® Books" className={`shrink-0 object-contain ${className}`} data-testid={testid} draggable="false" />
+);

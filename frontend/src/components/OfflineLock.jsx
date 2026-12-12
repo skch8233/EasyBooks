@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { BookMarked, Copy, Loader2, Lock, LockOpen } from "lucide-react";
+import { Copy, Loader2, Lock, LockOpen } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EasyTallyLogo } from "@/components/Hannusoft";
 
 const Field = ({ id, label, ...p }) => (
   <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label><Input id={id} className="h-11" data-testid={id} {...p} /></div>
@@ -67,7 +68,7 @@ export const OfflineUnlock = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
       <div className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-sm" data-testid="offline-unlock-page">
-        <div className="flex items-center gap-2 mb-6"><div className="h-9 w-9 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-5 w-5 text-white" /></div>
+        <div className="flex items-center gap-2 mb-6"><EasyTallyLogo className="h-10 w-10" testid="unlock-brand-logo" />
           <span className="font-heading text-lg font-extrabold">EASYTALLY BOOKS</span></div>
         <h1 className="font-heading text-2xl font-bold flex items-center gap-2"><Lock className="h-5 w-5" /> {forgot ? "Forgot password" : "Enter password"}</h1>
         <div className="mt-6">{forgot ? <ForgotOffline back={() => setForgot(false)} /> :

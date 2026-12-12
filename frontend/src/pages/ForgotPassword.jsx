@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
-import { BookMarked, Loader2, MailCheck } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { PwMeter, pwProblem } from "@/lib/password";
+import { EasyTallyLogo } from "@/components/Hannusoft";
 
 const Shell = ({ title, sub, children, testid }) => (
   <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
     <div className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-sm fade-up" data-testid={testid}>
-      <Link to="/welcome" className="flex items-center gap-2 mb-6"><div className="h-9 w-9 rounded-lg bg-emerald-500 flex items-center justify-center"><BookMarked className="h-5 w-5 text-white" /></div>
+      <Link to="/welcome" className="flex items-center gap-2 mb-6"><EasyTallyLogo className="h-10 w-10" testid="forgot-brand-logo" />
         <span className="font-heading text-lg font-extrabold">EASYTALLY BOOKS</span></Link>
       <h1 className="font-heading text-2xl font-bold tracking-tight">{title}</h1>
       <p className="mt-2 text-sm text-slate-500">{sub}</p>
