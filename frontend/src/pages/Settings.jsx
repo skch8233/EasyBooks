@@ -14,6 +14,7 @@ import { IndustrySettings } from "@/components/settings/IndustrySettings";
 import { OFFLINE } from "@/lib/offline";
 import { PwMeter } from "@/lib/password";
 import { MessagingSettings } from "@/components/settings/MessagingSettings";
+import { ModulesSettings } from "@/components/settings/ModulesSettings";
 
 const Password = () => {
   const [f, setF] = useState({ current_password: "", new_password: "" });
@@ -45,6 +46,7 @@ export default function Settings() {
           {isAdmin && <TabsTrigger value="users" className="px-4 py-2" data-testid="settings-tab-users">Users & Roles</TabsTrigger>}
           {isAdmin && <TabsTrigger value="backup" className="px-4 py-2" data-testid="settings-tab-backup">Backup & Restore</TabsTrigger>}
           {<TabsTrigger value="industry" className="px-4 py-2" data-testid="settings-tab-industry">Industry</TabsTrigger>}
+          <TabsTrigger value="modules" className="px-4 py-2" data-testid="settings-tab-modules">Modules</TabsTrigger>
           {!OFFLINE && <TabsTrigger value="messaging" className="px-4 py-2" data-testid="settings-tab-messaging">Email & WhatsApp</TabsTrigger>}
           <TabsTrigger value="password" className="px-4 py-2" data-testid="settings-tab-password">My Password</TabsTrigger>
         </TabsList>
@@ -54,6 +56,7 @@ export default function Settings() {
         {isAdmin && <TabsContent value="users" className="mt-5"><UsersSettings /></TabsContent>}
         {isAdmin && <TabsContent value="backup" className="mt-5"><BackupRestore /></TabsContent>}
         {<TabsContent value="industry" className="mt-5"><IndustrySettings /></TabsContent>}
+        <TabsContent value="modules" className="mt-5"><ModulesSettings /></TabsContent>
         {!OFFLINE && <TabsContent value="messaging" className="mt-5"><MessagingSettings /></TabsContent>}
         <TabsContent value="password" className="mt-5"><Password /></TabsContent>
       </Tabs>

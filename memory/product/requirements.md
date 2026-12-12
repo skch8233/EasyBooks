@@ -659,3 +659,7 @@ User's words (verbatim summary of the full list the user sent):
 - Preserve all records.
 - Government/bank items (GSTIN live verification, IMS, Account Aggregator, TReDS, bulk payouts, ONDC, e-signature, 26AS/AIS): build portal-ready file import/export now. List the licence, GSP or partner each one needs in the gap report. NEVER show a demo as working.
 - The Android app is a separate surface and is NOT part of this run; list it in the gap report.
+- USER DECISION (Round 37 order): "CA Tools First: Start with the module switchboard, then audit schedules, 26AS/AIS, UDIN register and GSTR-9". START NOW.
+  - Phase 1 = gap check + module switchboard.
+  - Phase 2 = CA tools: tax audit and company audit schedules, 26AS/AIS reconciliation (portal file import), UDIN register, GSTR-9 (and 9C working).
+  - Then the rest of CA tools and GST (working papers, sampling, ledger scrutiny red flags, net worth, turnover, CMA, MSME 45-day), then the other lists. Report after each phase.

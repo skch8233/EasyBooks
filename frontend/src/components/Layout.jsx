@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift } from "lucide-react";
+import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useHotkeys } from "@/hooks/useHotkeys";
 import { MadeBy, Copyright, EasyTallyLogo } from "@/components/Hannusoft";
 import { OFFLINE } from "@/lib/offline";
+import { ModuleOff, offNav } from "@/components/settings/ModulesSettings";
 import { toast } from "sonner";
 import { errMsg } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,10 @@ const NAV = [
   { to: "/year-end", label: "Depreciation & Tax", icon: BarChart3, id: "year-end" },
   { to: "/final-accounts", label: "Final Accounts", icon: BarChart3, id: "final-accounts" },
   { to: "/ca", label: "CA Clients", icon: Users, id: "ca" },
+  { to: "/ca-tools/audit", label: "Audit schedules (3CD/CARO)", icon: ClipboardCheck, id: "ca-audit" },
+  { to: "/ca-tools/26as", label: "26AS / AIS reconciliation", icon: FileSearch, id: "ca-26as" },
+  { to: "/ca-tools/udin", label: "UDIN register", icon: Stamp, id: "ca-udin" },
+  { to: "/ca-tools/gstr9", label: "GSTR-9 / 9C working", icon: FileSpreadsheet, id: "ca-gstr9" },
   { to: "/eway-bill", label: "E-way Bill", icon: Package, id: "eway" },
   { to: "/tds-rules", label: "TDS Rules & Warnings", icon: Receipt, id: "tds-rules" },
   { to: "/reports/gstr-3b", label: "GST Returns", icon: Landmark, id: "gst", match: (p) => p.startsWith("/reports/gstr") },
@@ -71,6 +76,7 @@ const GROUPS = [
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "groups-centres", "stock", "reminders", "erp"] },
   { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "gst-recon", "tds-rules", "eway"] },
+  { id: "catools", label: "CA tools", ids: ["ca-audit", "ca-26as", "ca-udin", "ca-gstr9"] },
   { id: "admin", label: "Business & settings", ids: ["ca", "approvals", "audit", "settings", "migration", "share-earn", "subscription", "licence", "platform"] },
 ];
 const isOn = (n, pathname) => (n.match ? n.match(pathname) : n.to === "/" ? pathname === "/" : pathname.startsWith(n.to));
@@ -96,11 +102,12 @@ const NavGroup = ({ g, items, pathname, closed, toggle, onNav }) => {
 };
 
 const SideNav = ({ onNav }) => {
-  const { canWrite, settings, user, isAdmin, industry } = useApp();
+  const { canWrite, settings, user, isAdmin, industry, modules } = useApp();
   const { pathname } = useLocation();
+  const off = offNav(modules);
   const show = (n) => (!n.write || canWrite) && (!n.admin || isAdmin) && (!n.superadmin || (user?.is_superadmin && !user?.support_view)) && (!n.staff || user?.role !== "viewer")
     && (!n.online || !OFFLINE) && (!n.offline || OFFLINE);
-  const items = navItems(industry).filter(show);
+  const items = navItems(industry).filter((n) => show(n) && !off.has(n.id));
   const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem("eb_nav_closed") || "[]"); } catch { return []; } });
   const toggle = (id) => setClosed((c) => { const nx = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]; localStorage.setItem("eb_nav_closed", JSON.stringify(nx)); return nx; });
   useEffect(() => {
@@ -180,8 +187,10 @@ const SupportBanner = () => {
 };
 
 const LockGate = ({ children }) => {
-  const { biz, user, logout } = useApp();
+  const { biz, user, logout, industry, modules } = useApp();
   const { pathname } = useLocation();
+  const off = offNav(modules);
+  if (modules && off.size && [...NAV, ...MFG_NAV].some((n) => off.has(n.id) && n.to !== "/" && isOn(n, pathname))) return <ModuleOff />;
   if (!biz?.locked || user?.is_superadmin || pathname.startsWith("/subscription")) return children;
   const susp = biz.status === "suspended";
   return (

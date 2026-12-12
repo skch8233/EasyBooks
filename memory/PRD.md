@@ -306,3 +306,15 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - EasyTallyLogo component (Hannusoft.jsx) replaces the old green book tile in website header + footer, login, signup (incl. mobile), forgot password, offline unlock, app sidebar, Download page. Hannusoft mark unchanged.
 - Client report PDFs footer shows the logo; licence/GST-invoice purchase email shows the logo (from the site's own URL). Customers' own invoices keep their business branding.
 - Offline build: workflow + build_server.bat bundle backend/assets; next offline release (v1.0.30) carries the new icon.
+
+## Round 37 Phase 1 — gap check + module switchboard (Dec 2026)
+- gap-report.md: Round 37 section classifying every List A–D item Built / Partial / Missing / Needs partner / Needs paid AI (not built); Android app listed as separate.
+- backend/modules.py: catalogue of 23 optional modules (15 general + industry modules shown only for their industry), GET/PUT /api/modules (admin only, audited, per business, data never deleted). Existing modules default ON so nothing changes for current users; future modules will default OFF unless the industry needs them.
+- Frontend: Settings → Modules tab (switches grouped), sidebar hides switched-off modules, opening a hidden screen shows "This module is switched off" with link back. Works online and offline.
+- Tests: tests/test_round37_modules.py (2 pass); screen check on preview.
+- Next: Phase 2 CA tools (tax/company audit schedules, 26AS/AIS import recon, UDIN register, GSTR-9/9C), then Hotel & Restaurant and Event Management industries.
+
+## Round 37 Phase 2 — CA tools (Dec 2026)
+- backend/ca_tools.py (/api/ca-tools): Form 3CD (10 key clauses auto-filled: 44AB, 40A(3) cash >10k, 269SS/T cash loans >20k, 43B open dues, TDS deducted/paid, turnover/GP/NP, GST expenditure split) and CARO 2020 (21 clauses with book hints) with per-clause status/remark per business+FY and Excel; 26AS/AIS import (TRACES ^ text, CSV, XLSX) reconciled per deductor by TAN first, else normalised name (Pvt/Private/P./Ltd/Limited, punctuation, case) only when the ledger has no TAN; UDIN register (firm level, 18-char check, duplicates blocked, revoke with reason, search, Excel); GSTR-9 tables 4/5/6/9/17 from monthly GSTR-1/3B + 9C turnover/ITC reconciliation with saved adjustment lines and Excel.
+- Modules: ca_audit, ais_recon, udin, gstr9 start OFF, switched at CA firm level; side-menu group "CA tools"; off -> hidden + gate screen.
+- Tests: test_round37_ca_tools.py (5) + modules (2) pass; tester probe file 7/9 (open: server-side module gate, corrupt xlsx -> 500); full regression 71 files green except a demo rate-limit test that passes standalone; iteration_57.

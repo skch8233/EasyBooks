@@ -281,3 +281,114 @@ Paths: `B:` = /app/backend, `F:` = /app/frontend/src.
 - CA client deletion with Super Admin approval: BUILT (backend/client_deletion.py, SuperDeletions.jsx) — Round 32A
 - CA membership: one trial/subscription, 5-year free, Super Admin dashboard: BUILT (backend/ca_membership.py) — Round 32B
 - Data migration (Tally XML / BUSY / Marg / generic): BUILT (backend/migration.py) — Round 32C
+
+---
+
+# Round 37 — Optional modules gap check (Phase 1)
+Checked 2026-12-12 against the code (`B:` = /app/backend, `F:` = /app/frontend/src). **Built** = works end to end · **Partial** = exists but limited · **Missing** = not in the app · **Needs partner** = needs a government/bank licence, GSP or partner API (we build portal-ready file import/export only; never shown as live) · **Needs paid AI — not built** (user decision: all AI stays free). Every new module is switchable in Settings → Modules (Round 37 Phase 1).
+
+## List A
+| # | Item | Status | Notes |
+|---|---|---|---|
+| A1 | Recurring entries | Partial | Recurring bills for Services only (`B:industry.py /recurring`); no recurring journal/payment for all businesses |
+| A1 | Post-dated cheques | Missing | |
+| A1 | Interest calculation | Missing | Interest appears only as a ratio/ledger; no interest-on-overdue / loan interest engine |
+| A1 | Inter-company consolidation | Missing | CA can switch between clients; no consolidated statements |
+| A1 | Multiple price lists | Missing | Single sale price per item |
+| A2 | GSTIN verification | Partial / Needs partner | Format + checksum + state check built (`B:gstin.py`); live lookup needs a GSP (e.g. ClearTax/Masters India/IRIS) under GSTN API rules |
+| A2 | HSN/SAC finder | Partial | HSN/SAC field on items; no searchable HSN/SAC master |
+| A2 | Rule 37 180-day ITC alert | Missing | |
+| A2 | ITC mismatch follow-up | Partial | GSTR-2A/2B reconciliation with mismatch list (`B:gst_recon.py`); no vendor follow-up tracker |
+| A2 | GSTR-9 / 9C preparation | Missing | Phase 2 |
+| A2 | LUT and export invoices | Missing | |
+| A2 | Notice and reply tracker | Missing | |
+| A3 | Tax audit / company audit schedules | Partial | Final accounts with Schedule III + depreciation (`B:final_accounts.py`, `B:fa_tax.py`); no Form 3CD / CARO schedules — Phase 2 |
+| A3 | Audit working papers | Missing | |
+| A3 | Sampling | Missing | |
+| A3 | Ledger scrutiny with red flags | Missing | Audit trail exists (`F:pages/AuditLog.jsx`), no scrutiny rules |
+| A3 | 26AS / AIS reconciliation | Missing | Phase 2 (portal file import; no live TRACES/IT portal API for third parties) |
+| A3 | Net worth, turnover, CMA reports | Partial | Ratios incl. net worth in Cash Flow & Ratios (`B:analysis.py`); no CMA data format or certificates |
+| A3 | UDIN register | Missing | Phase 2 (UDIN itself is generated on the ICAI portal; we keep the register) |
+| A4 | Task allotment / timesheets / client billing / fee reminders / document vault / DSC expiry | Missing | CA staff access exists (`B:ca.py`); practice management not built |
+| A5 | Multiple godowns | Built | Stock locations & transfers (`B:stock_locations.py`) |
+| A5 | Bill of materials | Built | Manufacturing (`B:mfg.py`) |
+| A5 | Job work | Built | Manufacturing job work in/out |
+| A5 | Reorder alerts | Partial | Reorder level + low-stock flag; no alert notification |
+| A5 | Serial numbers | Missing | Batches/expiry exist for retail/pharmacy, no serial tracking |
+| A6 | Quotations | Built | ERP quotations (`B:erp_sales.py`) |
+| A6 | CRM follow-ups | Missing | |
+| A6 | Loyalty points | Missing | |
+| A6 | Credit limits | Missing | Party block/unblock exists (Round 27A) |
+| A6 | Online store | Missing | |
+| A6 | Payment links | Partial | Public invoice link + UPI QR (`F:pages/PublicInvoice.jsx`); gateway links need Razorpay keys per business |
+| A7 | Attendance / leave / PF / ESI / salary slips / self-service | Partial | College staff payroll + construction site attendance; no general HR (leave, PF/ESI challans, ESS) |
+| A8 | Cash flow forecast | Missing | Historic cash flow statement built |
+| A8 | Fraud / unusual-entry detection | Missing | |
+| A8 | Voice entry Hindi/English | Missing | Can be built free with the browser's speech-to-text |
+| A8 | Chatbot help | Partial | Smart Accounting Quick Answers (rules) |
+| A9 | WhatsApp and email reminders | Built | Own SMTP / WhatsApp per business (`B:msg_accounts.py`), payment reminders |
+| A9 | Bank feeds | Partial / Needs partner | Statement upload + OCR built; live feeds need Account Aggregator (RBI-licensed AA + FIU registration) |
+| A9 | API access | Missing | |
+| A9 | Excel import | Built | Migration (`B:migration.py`), bank statement Excel |
+| A9 | Android app | Missing — separate surface, not part of this run | |
+| A10 | Owner dashboard | Partial | Dashboard shows sales, purchases, receivables, payables, cash/bank; no daily profit / due-date strip |
+
+## List B
+| # | Item | Status | Notes |
+|---|---|---|---|
+| B1 | IMS accept/reject/pending | Missing / Needs partner | Portal file import possible; live IMS actions need a GSP |
+| B1 | GSTR-1A, ITC-04, refund working | Missing | ITC-04 data partly available from job work |
+| B1 | Vendor compliance score | Missing | |
+| B1 | GSTIN-wise multi-state dashboard | Missing | |
+| B2 | MSME 45-day tracking, 43B(h) disallowance, delayed interest, TReDS | Missing | TReDS needs RBI-licensed platform (RXIL/M1xchange/Invoicemart) |
+| B3 | Advance tax, tax audit data, ITR-ready export, AOC-4/MGT-7 data, ROC due dates | Missing | Depreciation as per IT Act built (`B:fa_tax.py`) |
+| B4 | Account Aggregator feeds | Missing / Needs partner | RBI NBFC-AA + Sahamati FIU onboarding |
+| B4 | Bulk vendor payments | Missing / Needs partner | Bank corporate API or payout partner (RazorpayX/Cashfree) |
+| B4 | Dynamic UPI QR + auto receipt matching | Partial | Static UPI QR on invoices; auto matching needs a payment gateway webhook |
+| B4 | Loan and EMI tracker | Missing | |
+| B5 | Ask in Hindi/English | Partial | Quick Answers (English, rules); Hindi rules can be added free |
+| B5 | Entries from voice / photo / WhatsApp | Partial | Photo/PDF bill reading with free OCR built; voice = free browser speech; WhatsApp intake needs Meta webhook |
+| B5 | Draft notice replies | Needs paid AI — not built | Template-based draft possible free |
+| B5 | Explain why profit changed | Missing | Can be rule-based (period comparison) |
+| B6 | Industry packs | Partial | Retail, hospital (medical), manufacturing, construction, college (schools), services, wholesale built; restaurant (Hotel & Restaurant), Event Management, garments, transport, real estate, NGO missing |
+| B7 | ONDC / e-commerce order import, settlement recon, TCS matching | Missing / Needs partner | ONDC needs a seller-app/network participant; marketplace reports can be imported as files |
+| B8 | Maker-checker approval | Built | Approvals (Round 28, `B:approvals.py`) |
+| B8 | Backdated entry lock | Partial | Year-end closing locks closed years; no rolling lock date |
+| B8 | User activity report | Partial | Audit trail |
+| B8 | Anomaly alerts | Missing | |
+
+## List C
+| # | Item | Status | Notes |
+|---|---|---|---|
+| C1 | Fixed asset register with QR tags | Partial | Depreciation register (`B:fa_tax.py`); no asset tags |
+| C1 | Lease accounting, investments, capital gains | Missing | |
+| C2 | Job-wise profit, stage billing, retention, contractor bills | Built | ERP projects + construction RA bills with retention & sub-contractor bills |
+| C3 | Auto-recurring invoices | Partial | Services only |
+| C3 | Renewals, AMC and service contracts | Missing | |
+| C4 | Salesman app, van sales, route planning, delivery proof, expense claims | Missing | |
+| C5 | Purchase requisition, three-way matching | Built | ERP PR → PO → GRN → bill (`B:erp_purchase.py`) |
+| C5 | E-signature | Missing / Needs partner | Aadhaar eSign via licensed ESP (e.g. NSDL, eMudhra) |
+| C5 | Documents attached to every entry | Partial | ERP attachments; not on all vouchers |
+| C6 | Customer / vendor portals | Partial | Public invoice view link; no logins or balance confirmations |
+| C7 | What-if, break-even, branch targets, loan eligibility | Missing | |
+| C8 | Thermal printer, barcode scanner | Built | 58mm receipts, barcode lookup in POS |
+| C8 | Weighing scale, cash drawer | Missing | Needs browser serial/USB or the offline app |
+| C9 | Custom fields, invoice designer, report builder, workflow rules | Missing | Fixed invoice formats per industry |
+| C10 | Subscription plans, free trial, licence control | Built | Plans, trial, Razorpay, offline licences, Super Admin |
+| C10 | Reseller panel, training videos, support tickets | Missing | Share & Earn referrals built |
+
+## List D (all must show reasons and need approval; free rules only)
+| # | Item | Status | Notes |
+|---|---|---|---|
+| D1 | Continuous audit risk score | Missing | Rule-based possible |
+| D2 | Smart close | Partial | Depreciation posting + year-end closing; no accrual/provision suggestions |
+| D3 | Document reader (agreements, loan letters, leases) | Needs paid AI — not built | Free OCR can extract text only |
+| D4 | Notice assistant | Needs paid AI — not built | Tracker + template reply possible free |
+| D5 | Forecasting | Missing | Rule/average-based possible |
+| D6 | Vendor fraud check | Missing | Rule-based (bank change, duplicates, price outliers) possible |
+| D7 | Report writer with voice summary | Missing | Rule-based text + browser speech possible |
+| D8 | Command mode | Missing | |
+| D9 | Anonymous benchmarking | Missing | Needs consent + enough users |
+
+## Hotel & Restaurant, Event Management
+Missing — to be added as industries with their own workspace on the same engine (after CA tools, per user order).

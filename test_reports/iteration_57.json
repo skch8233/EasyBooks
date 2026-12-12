@@ -1,0 +1,41 @@
+{
+  "summary": "Round 37 Phase 2 CA tools tested (backend + UI). Main-agent suites test_round37_ca_tools.py + test_round37_modules.py: 7/7 pass. New probe suite test_round37_ca_tools_probe.py: 6/9 pass (3 robustness/gating gaps). UI, every requested flow passed for r37ui385b9@test.in (FY 2026-27): modules start OFF (no CA tools group in the menu, /ca-tools/audit shows module-off-screen); all 4 switches turned ON and 4 menu items appeared under 'CA tools'. 3CD: turnover ₹1,00,000, 21b '1 cash expense payment(s) above ₹10,000', 31 '1 cash loan transaction(s) above ₹20,000'; status + remark kept after reload; 40A(3) and 269SS tables shown. CARO: 21 clauses 3(i)..3(xxi). Excel download works. 26AS: MUMA12345B Matched to 'Alpha Industries Pvt Ltd' by name, PNEB54321C Only in 26AS, TDS ₹13,000 vs ₹10,000; junk file shows a clear toast. UDIN: Add is disabled for a bad length, add works, a duplicate is rejected, Revoke asks for a reason and shows it, search filters, Excel downloads. GSTR-9: tables 4/5/6/9/17 and the 9C card show; a -100000 adjustment gives adjusted 0 and unreconciled 0 and is kept after reload. ca_audit OFF removes only its menu item and shows the off screen; turning it back ON keeps the remarks. Admin smoke: no CA tools group, other menus OK, no page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "ALL /api/ca-tools/*", "issue": "No server-side module gate. With the CA tools modules OFF (admin@easybooks.in), GET /api/ca-tools/audit/3cd returns 200. 'Switched off' is enforced only in the frontend. Check how other modules handle this; if they are gated, add the same dependency, e.g. require_module('ca_audit')."},
+      {"endpoint": "PUT /api/ca-tools/gstr9/adjustments", "issue": "A non-numeric amount (e.g. 'abc') gives a 500: r2(float('abc')) raises ValueError. AdjIn.lines is list[dict]. Use a typed Pydantic model {label: str, amount: float} so it returns 422."},
+      {"endpoint": "POST /api/ca-tools/26as/import", "issue": "A corrupt .xlsx/.xls upload gives a 500 (zipfile.BadZipFile from openpyxl). Wrap parse_26as in try/except and return 400. Also, openpyxl cannot read old .xls files, yet the UI accepts .xls."},
+      {"endpoint": "recon_26as matching", "issue": "When a books ledger has a TAN that differs from the 26AS TAN, the name fallback still matches it. The name fallback should only apply when the books ledger has no TAN."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AuditSchedules Clause", "issue": "Changing only the Status dropdown is never saved. save() runs only on remark blur when dirty. Setting audit-status-26 to 'yes' and reloading brought back '-'. The change is silently lost. Fix: save on the select's onChange too.", "selector": "[data-testid^='audit-status-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "GSTR-9 adjustments", "issues": ["No remove button for an adjustment line; the only way is to clear the label.", "Table 17 shows an empty body with no 'No HSN data' message."]},
+      {"screen": "UDIN register", "issues": ["The date field uses the browser's native date picker (type=date), not the shadcn calendar.", "The default date uses toISOString (UTC), so before 05:30 IST it shows yesterday."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round37_ca_tools.py", "/app/backend/tests/test_round37_modules.py", "/app/backend/tests/test_round37_ca_tools_probe.py", "/app/test_reports/pytest/r37p2.xml"],
+  "action_items": [
+    "Save the audit clause status on select change (status-only edits are lost now)",
+    "Return 422 for non-numeric GSTR-9C adjustment amounts (typed Pydantic model)",
+    "Catch xlsx parse errors in 26AS import and return 400; drop .xls from accept or support it",
+    "Consider a backend module gate for /api/ca-tools/* when the module is OFF",
+    "Use the 26AS name fallback only when the books ledger has no TAN"
+  ],
+  "critical_code_review_comments": [
+    "ca_tools.py: _gstr9 calls gstr1 + gstr3b for each of 12 months (24 report builds). Fine at current data size (0.2s) but may be slow for large books.",
+    "40A(3) check is per voucher entry above ₹10,000, not aggregated per payee per day as the section requires.",
+    "UDIN has no edit/delete (by design?); test UDINs remain in the TEST_37UI firm."
+  ],
+  "updated_files": ["/app/backend/tests/test_round37_ca_tools_probe.py"],
+  "success_rate": {"backend": "13/16 (81%) - 7/7 main suites, 6/9 probes", "frontend": "100% of requested flows; 1 medium bug found (status-only save)"},
+  "seed_data_creation": "In TEST_37UI CA Firm 385b9 (r37ui385b9@test.in): 26AS import for FY 2026-27; UDINs 26421283TESTAB5562 (revoked) and 26989276TESTCD3305 (active) - no delete endpoint; 3CD remark on 21b; 9C adjustment -100000; all 4 CA modules left ON. No admin data changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "r37ui385b9@test.in now has all CA modules ON and the data above. admin@easybooks.in CA modules are OFF. The probe file expects a 403/404 module gate and 4xx on bad inputs (3 fail at present). The background regression (regression_summary.txt) was not touched."
+}

@@ -47,6 +47,10 @@ import Approvals from "@/pages/Approvals";
 import GstReconPage from "@/pages/GstReconPage";
 import Migration from "@/pages/Migration";
 import ShareEarn from "@/pages/ShareEarn";
+import AuditSchedules from "@/pages/catools/AuditSchedules";
+import Recon26AS from "@/pages/catools/Recon26AS";
+import UdinRegister from "@/pages/catools/UdinRegister";
+import Gstr9 from "@/pages/catools/Gstr9";
 import AiBooks from "@/pages/AiBooks";
 import GroupsCentres from "@/pages/GroupsCentres";
 import YearClosing from "@/pages/YearClosing";
@@ -126,6 +130,10 @@ function App() {
             <Route path="gst-recon" element={<GstReconPage />} />
             <Route path="migration" element={<Migration />} />
             <Route path="share-earn" element={<ShareEarn />} />
+            <Route path="ca-tools/audit" element={<AuditSchedules />} />
+            <Route path="ca-tools/26as" element={<Recon26AS />} />
+            <Route path="ca-tools/udin" element={<UdinRegister />} />
+            <Route path="ca-tools/gstr9" element={<Gstr9 />} />
             <Route path="ai-books" element={<AiBooks />} />
             <Route path="groups-centres" element={<GroupsCentres />} />
             <Route path="year-closing" element={<YearClosing />} />

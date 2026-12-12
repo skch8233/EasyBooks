@@ -14,7 +14,9 @@ export function AppProvider({ children }) {
   const [biz, setBiz] = useState(null);
   const [industry, setIndustry] = useState(null);
   const [locked, setLocked] = useState(false);
-  const loadIndustry = useCallback(() => api.get("/industry").then((r) => setIndustry(r.data)).catch(() => {}), []);
+  const [modules, setModules] = useState(null);
+  const loadIndustry = useCallback(() => Promise.all([api.get("/industry").then((r) => setIndustry(r.data)).catch(() => {}),
+    api.get("/modules").then((r) => setModules(r.data.modules)).catch(() => setModules({}))]), []);
   const loadBiz = useCallback(() => api.get("/billing/status").then((r) => setBiz(r.data)), []);
 
   const loadMeta = useCallback(async (me) => {
@@ -118,7 +120,7 @@ export function AppProvider({ children }) {
   const isAdmin = user && user.role === "admin";
 
   return (
-    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, enterSupport, exitSupport, startDemo, industry, setIndustry, biz, loadBiz, expired, fys, fysLoaded, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, loadIndustry, canWrite, isAdmin, locked, unlock: openOffline }}>
+    <AppCtx.Provider value={{ user, login, signup, logout, switchBusiness, enterSupport, exitSupport, startDemo, industry, setIndustry, modules, setModules, biz, loadBiz, expired, fys, fysLoaded, fy, setFy, setCompanyFy, settings, setSettings, loadMeta, loadIndustry, canWrite, isAdmin, locked, unlock: openOffline }}>
       {children}
     </AppCtx.Provider>
   );
