@@ -30,21 +30,27 @@ INDUSTRIES = {
     "services": {"label": "Service Agencies", "modes": ["billing", "complete"]},
     "construction": {"label": "Construction & Contractors", "modes": ["complete"]},
     "manufacturing": {"label": "Manufacturing", "modes": ["complete"]},
+    "events": {"label": "Event Management", "modes": ["complete"]},
+    "hotel": {"label": "Hotel & Restaurant", "modes": ["complete"]},
 }
 MODE_LABEL = {"billing": "Invoice & Billing Only", "complete": "Complete Accounting & Billing"}
-BASE_PRICE = {"retail_complete": 5000, "college_complete": 15000, "hospital_complete": 15000, "wholesale_billing": 2500,
-              "wholesale_complete": 5000, "services_billing": 2500, "services_complete": 5000,
-              "construction_complete": 10000, "manufacturing_complete": 15000}
+# Round 39 price list (yearly, + GST). Billing Only stays 2,500.
+BASE_PRICE = {"retail_complete": 6000, "college_complete": 15000, "hospital_complete": 15000, "wholesale_billing": 2500,
+              "wholesale_complete": 10000, "services_billing": 2500, "services_complete": 6000,
+              "construction_complete": 10000, "manufacturing_complete": 10000, "events_complete": 15000, "hotel_complete": 15000}
+# 3-8 user plans: 1-2 user price x 1.5 (user decision, Round 39)
+MULTI_PRICE = {k: round(v * 1.5) for k, v in BASE_PRICE.items()}
+MFG_ADDON_PRICE = 10000
 MULTI_USER_ADDON = 3500  # default for the 3-8 user tier; editable later in the Super Admin plan manager
 for k, price in BASE_PRICE.items():
     ind, mode = k.split("_")
     name = f"{INDUSTRIES[ind]['label']} - {MODE_LABEL[mode]}"
     PLANS[k] = {"key": k, "industry": ind, "mode": mode, "tier": "base", "name": name, "users_label": "1 user + 1 free user", "price": price, "max_users": 2}
     PLANS[f"{k}_multi"] = {"key": f"{k}_multi", "industry": ind, "mode": mode, "tier": "multi", "name": f"{name} (3 to 8 users)",
-                           "users_label": "3 to 8 users", "price": price + MULTI_USER_ADDON, "max_users": 8}
+                           "users_label": "3 to 8 users", "price": MULTI_PRICE.get(k, price + MULTI_USER_ADDON), "max_users": 8}
 PLANS["basic"]["legacy"] = PLANS["pro"]["legacy"] = True
 PLANS["mfg_addon"] = {"key": "mfg_addon", "industry": "manufacturing", "mode": "addon", "tier": "addon", "name": "Manufacturing add-on (for any business)",
-                      "users_label": "Adds Manufacturing to the current plan", "price": 15000, "max_users": 0}
+                      "users_label": "Adds Manufacturing to the current plan", "price": MFG_ADDON_PRICE, "max_users": 0}
 
 
 def industry_of(b: dict) -> tuple:

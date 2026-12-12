@@ -6,14 +6,34 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from auth import SUPER, create_token
-from business import GST_RATE, INDUSTRIES, MODE_LABEL, PLANS, extend_subscription, get_business, industry_of, parse_dt, status_of
+from business import BASE_PRICE, GST_RATE, INDUSTRIES, MFG_ADDON_PRICE, MULTI_PRICE, MODE_LABEL, PLANS, extend_subscription, get_business, industry_of, parse_dt, status_of
 from db import db, NO_ID, new_id, now_iso, audit, clean
 
 router = APIRouter(prefix="/api/super")
 PLAN_FIELDS = ("name", "price", "monthly_price", "max_users", "active", "modules")
 
 
+async def apply_round39_prices():
+    """One-time: saved Super Admin overrides of the base plans take the Round 39 price list (names/users/other edits are kept)."""
+    if await db.migrations.find_one({"_id": "round39_prices"}):
+        return
+    for k, price in list(BASE_PRICE.items()) + [("mfg_addon", MFG_ADDON_PRICE)]:
+        await db.plan_settings.update_one({"key": k}, {"$set": {"price": price, "updated_at": now_iso()}})
+    await db.migrations.insert_one({"_id": "round39_prices", "at": now_iso()})
+
+
+async def apply_round39_multi():
+    """One-time: saved 3-8 user overrides take 1.5x the 1-2 user price."""
+    if await db.migrations.find_one({"_id": "round39_multi"}):
+        return
+    for k, price in MULTI_PRICE.items():
+        await db.plan_settings.update_one({"key": f"{k}_multi"}, {"$set": {"price": price, "updated_at": now_iso()}})
+    await db.migrations.insert_one({"_id": "round39_multi", "at": now_iso()})
+
+
 async def load_plan_overrides():
+    await apply_round39_prices()
+    await apply_round39_multi()
     for p in await db.plan_settings.find({}, NO_ID).to_list(500):
         base = PLANS.get(p["key"], {"key": p["key"], "tier": "custom", "users_label": ""})
         PLANS[p["key"]] = {**base, **{k: v for k, v in p.items() if k != "_id"}}
@@ -35,7 +55,7 @@ class PlanIn(BaseModel):
 
 class NewPlanIn(PlanIn):
     key: str = Field(pattern=r"^[a-z0-9_]{3,40}$")
-    industry: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing"]
+    industry: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing", "events", "hotel"]
     mode: Literal["billing", "complete"] = "complete"
 
 
@@ -191,7 +211,7 @@ async def extend(bid: str, body: ExtendIn, user=Depends(SUPER)):
 
 
 class ConfigIn(BaseModel):
-    industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing"]
+    industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing", "events", "hotel"]
     industry_mode: Literal["billing", "complete"] = "complete"
     plan: Optional[str] = None
     max_users_override: Optional[int] = Field(None, ge=1, le=500)

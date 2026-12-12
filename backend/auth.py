@@ -121,7 +121,7 @@ class SignupIn(BaseModel):
     phone: str = ""
     state: str = ""
     gstin: str = ""
-    industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing"]
+    industry_type: Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing", "events", "hotel"]
     industry_mode: Literal["billing", "complete"] = "complete"
     email_token: str = ""
     icai_no: str = ""

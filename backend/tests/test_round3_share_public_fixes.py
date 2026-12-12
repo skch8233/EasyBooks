@@ -71,8 +71,8 @@ class TestPublicPlans:
         assert r.status_code == 200
         d = r.json()
         p = {x["key"]: x for x in d["plans"]}
-        assert p["retail_complete"]["price"] == 5000 and p["retail_complete"]["total"] == 5900
-        assert p["manufacturing_complete_multi"]["price"] == 18500 and p["mfg_addon"]["price"] == 15000
+        assert p["retail_complete"]["price"] == 6000 and p["retail_complete"]["total"] == 7080
+        assert p["manufacturing_complete_multi"]["price"] == 15000 and p["mfg_addon"]["price"] == 10000
         assert d["payments_enabled"] is False and d["trial_days"] == 30
 
 

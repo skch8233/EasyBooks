@@ -1,0 +1,37 @@
+{
+  "summary": "Round 37 Phase 3 Part 1 tested (backend + UI). Main-agent suites (test_round37_p3_alerts/ca_tools/modules) 9/9 pass. New edge suite test_round37_p3_edge.py 5/5 pass: eway/gst-recon/alerts server gate 403 with 'switched off' message, 401 unauth, bank-rate validation (0->400, 25->422) + viewer 403 on PUT but 200 on GET, MSME field validation (days 46 / category 'large' -> 422, persisted fields), agreed 30 days honoured, Medium not tracked, partial payment -> ITC at risk pro-rata (590 pending -> 90), 40A(3) not flagged for 3 payees x 6000 same day or same payee on different days. UI (r37p3uifb5cf@test.in): menu item absent initially, /alerts/payables shows switched-off screen with link to Settings->Modules; switch module-switch-payables_alerts ON -> toast + sidebar-nav-payables-alerts under Reports & year end; alerts page summary 2 bills / ITC at risk 360 / to reverse 180 / MSME overdue 1 / due soon 1 / interest 2.81 (math verified); Rule 37 rows 190d Reverse ITC & 160d Pay before deadline (20 days left), ITC 180 each; MSME 50d Overdue (5 days late, interest>0), 40d Due within 7 days (5 days left). Bank rate 6.5 -> interest 3.17, Save disabled for unchanged/invalid, reset to 5.75. Ledger dialog: options Not MSME/Micro/Small/Medium, Udyam & days fields conditional, days 50 rejected (toast), blank saves, persisted (udyam upper-cased); Big Supplier as Small -> its 2 bills appear in MSME table; reverted to Not MSME afterwards. 26AS: accept='.txt,.csv,.xlsx' (no .xls); fake .xlsx -> 'This Excel file is damaged or not a real .xlsx...' toast.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/alerts/payables?as_of=bad", "issue": "Invalid as_of (e.g. 'bad', '2026-13-01') returns 500 (date.fromisoformat ValueError unhandled). Should be 400/422."},
+      {"endpoint": "GET /api/alerts/payables (MSME limit)", "issue": "Blank agreed days defaults to 45. Under MSMED Act s.15 when there is no written agreement the appointed day is 15 days (45 only if agreed in writing). Consider default 15 with an 'agreed in writing' option, or at least state it in the UI label."},
+      {"endpoint": "PUT /api/alerts/payables/bank-rate", "issue": "update_one without upsert - if a business has no settings doc the save silently does nothing yet returns 200 with 5.75."},
+      {"endpoint": "POST/PUT /api/ledgers", "issue": "msme_agreed_days > 45 error is the generic Pydantic text 'Input should be less than or equal to 45'; no Udyam format check (only max_length 19)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PayablesAlerts MSME table", "issues": ["Sub-line uses `capitalize` on whole div so it shows 'Micro · 45 Days' (capital D); apply capitalize only to the category span."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round37_p3_edge.py", "/app/backend/tests/test_round37_p3_alerts.py", "/app/test_reports/pytest/r37p3.xml", "/app/test_reports/pytest/r37p3_edge.xml"],
+  "action_items": [
+    "Return 400 for invalid as_of on /api/alerts/payables",
+    "Review MSME default limit (15 days without written agreement vs 45)",
+    "Use upsert=True in set_rate or guarantee a settings doc",
+    "Friendlier message for agreed days > 45; optional Udyam format validation",
+    "Fix 'Days' capitalisation in MSME table sub-line"
+  ],
+  "critical_code_review_comments": [
+    "payables_alerts: Rule 37 lists every sundry-creditor bill with GST >= 150 days, including ones where ITC may not have been claimed (blocked credit / RCM) - acceptable but could over-warn.",
+    "module_gate is router-level for ca-tools, alerts, eway, gst-recon - works; firm-level modules resolved via home_business_id."
+  ],
+  "updated_files": ["/app/backend/tests/test_round37_p3_edge.py"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100%"},
+  "seed_data_creation": "Edge suite creates its own TEST_37P3E business and deletes it by business_id. On r37p3uifb5cf@test.in: switched payables_alerts and ais_recon ON, bank rate changed and reset to 5.75, Big Supplier MSME set to Small then reverted to Not MSME (udyam value may remain stored but is hidden/ignored).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a; . ./.env; set +a; REACT_APP_BACKEND_URL=<url> python -m pytest -n 0 -q tests/test_round37_p3_alerts.py tests/test_round37_p3_edge.py. UI account r37p3uifb5cf@test.in now has payables_alerts + ais_recon ON (re-seed with tests/ui_setup_r37p3.py for a fresh OFF state)."
+}

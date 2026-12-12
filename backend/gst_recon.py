@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from auth import ANY
 from db import NO_ID, audit, clean, db, new_id, now_iso
 
-router = APIRouter(prefix="/api/gst-recon")
+router = APIRouter(prefix="/api/gst-recon", dependencies=[Depends(__import__("modules").module_gate)])
 TOL = 1.0
 HEADS = ("igst", "cgst", "sgst")
 RATES = (0, 0.1, 0.25, 1, 1.5, 3, 5, 6, 7.5, 12, 18, 28, 40)

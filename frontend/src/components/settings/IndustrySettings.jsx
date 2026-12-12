@@ -13,7 +13,7 @@ export const IndustryPicker = ({ value, onChange, testid = "industry" }) => (
         <I.icon className={`h-5 w-5 mt-0.5 ${on ? "text-emerald-600" : "text-slate-500"}`} /><div><div className="text-sm font-semibold">{I.label}</div><div className="text-xs text-slate-500">{I.price} + GST / yr</div></div></button>); })}</div>
     {hasModes(value.industry_type) && <div className="flex flex-wrap gap-2" data-testid={`${testid}-modes`}>{Object.entries(MODES).map(([m, l]) => (
       <button type="button" key={m} onClick={() => onChange({ ...value, industry_mode: m })} data-testid={`${testid}-mode-${m}`}
-        className={`rounded-full px-4 py-2 text-sm font-medium ${value.industry_mode === m ? "bg-[#0F172A] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{m === "billing" ? "Option 1: " : "Option 2: "}{l} ({m === "billing" ? "₹2,500" : "₹5,000"})</button>))}</div>}
+        className={`rounded-full px-4 py-2 text-sm font-medium ${value.industry_mode === m ? "bg-[#0F172A] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{m === "billing" ? "Option 1: " : "Option 2: "}{l} ({m === "billing" ? "₹2,500" : value.industry_type === "services" ? "₹6,000" : "₹10,000"})</button>))}</div>}
   </div>
 );
 

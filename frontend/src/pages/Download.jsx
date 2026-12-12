@@ -5,7 +5,7 @@ import { Download as DlIcon, Monitor, ShieldCheck, WifiOff, KeyRound } from "luc
 import { Button } from "@/components/ui/button";
 import { dmy } from "@/lib/format";
 import { PublicShell } from "@/components/PublicShell";
-import { EasyTallyLogo } from "@/components/Hannusoft";
+import { EasyTallyWordmark } from "@/components/Hannusoft";
 
 const STEPS = ["Download and install: it takes one click and opens EASYTALLY BOOKS straight to your books, with no login.",
   "If Windows says \"Windows protected your PC\", click More info → Run anyway. Use every feature free for 30 days.",
@@ -21,7 +21,7 @@ export default function DownloadPage() {
       <div className="max-w-5xl mx-auto px-5 py-14 space-y-10" data-testid="download-page">
         <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr] items-center">
           <div>
-            <EasyTallyLogo className="h-20 w-20 mb-5" testid="download-brand-logo" />
+            <EasyTallyWordmark className="h-28 mb-5" testid="download-brand-logo" />
             <h1 className="font-heading text-4xl sm:text-5xl font-extrabold tracking-tight">EASYTALLY BOOKS for Windows</h1>
             <p className="mt-4 text-lg text-slate-600">Standalone offline accounting software like Tally, with no internet needed. All features of EASYTALLY BOOKS, and your data stays on your PC.</p>
             <div className="mt-8 flex flex-wrap gap-3">

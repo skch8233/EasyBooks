@@ -318,3 +318,31 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - backend/ca_tools.py (/api/ca-tools): Form 3CD (10 key clauses auto-filled: 44AB, 40A(3) cash >10k, 269SS/T cash loans >20k, 43B open dues, TDS deducted/paid, turnover/GP/NP, GST expenditure split) and CARO 2020 (21 clauses with book hints) with per-clause status/remark per business+FY and Excel; 26AS/AIS import (TRACES ^ text, CSV, XLSX) reconciled per deductor by TAN first, else normalised name (Pvt/Private/P./Ltd/Limited, punctuation, case) only when the ledger has no TAN; UDIN register (firm level, 18-char check, duplicates blocked, revoke with reason, search, Excel); GSTR-9 tables 4/5/6/9/17 from monthly GSTR-1/3B + 9C turnover/ITC reconciliation with saved adjustment lines and Excel.
 - Modules: ca_audit, ais_recon, udin, gstr9 start OFF, switched at CA firm level; side-menu group "CA tools"; off -> hidden + gate screen.
 - Tests: test_round37_ca_tools.py (5) + modules (2) pass; tester probe file 7/9 (open: server-side module gate, corrupt xlsx -> 500); full regression 71 files green except a demo rate-limit test that passes standalone; iteration_57.
+
+## Round 37 Phase 3 Part 1 — Rule 37 & MSME alerts (Dec 2026)
+- New switchable module `payables_alerts` (starts OFF, server-gated 403): /alerts/payables page under Reports & year end.
+- Rule 37: supplier bills with GST aged >=150 days; 180-day reversal flag, ITC at risk pro-rata on part payments.
+- MSME (s.43B(h)): Micro/Small suppliers, agreed days (max 45), overdue/due-soon, interest at 3x bank rate (editable, saved per business).
+- Ledger dialog: MSME category, Udyam no, agreed days for creditors.
+- Fixes: 40A(3) per payee per day; damaged/.xls 26AS file gives clear message; eway/gst-recon/ca-tools/alerts blocked server-side when off; invalid as_of -> 400; bank-rate save upserts.
+- Tests: test_round37_p3_alerts.py, test_round37_p3_edge.py; report iteration_58 (100%).
+- Next: Phase 3 Event Management, then Hotel & Restaurant. Phase 4 queued.
+
+## Round 37 Phase 3 Part 1 follow-up + Part 2 Event Management (Dec 2026)
+- MSME: blank terms = 15 days (s.15) unless "agreed in writing" (up to 45; 0 honoured); Udyam format UDYAM-XX-00-0000000 validated; plain >45-day message. Rule 37 lists only bills where ITC was claimed (GST ledgers debited, not RCM).
+- Event Management industry (events, ₹5,000/yr, editable in Super Admin): events with client/date/venue/guests/budget by category; vendor bookings -> purchase bills (+ optional payment); client invoices and advances; budget vs booked vs billed; profit and margin per event. Vouchers tagged via an erp_projects record (kind=event). Module "events" server-gated; other industries get 403.
+- Tests: test_round37_events.py, test_round37_events_edge.py (18/18 with alerts suites); iteration_59.
+- Next: Round 38 logo replacement, then Hotel & Restaurant. Phase 4 queued.
+
+## Event fixes + Round 38 logo + Round 39 prices (Dec 2026)
+- Events: invoice form clears after save; cancelled events refuse/hide vendor billing; quick "Add client" (LedgerDialog) on event form; alerts header "Due date".
+- Round 38: new EasyTally Books logo from user's JPEG, background made transparent. easytally-mark.png (symbol on white tile: sidebar, nav, footer, login/signup/forgot, offline unlock), easytally-logo.png (symbol, transparent), easytally-logo-full.png (wordmark: download page, mobile login/signup, purchase email), favicon.ico/logo192/512/apple-touch (symbol), backend/assets logo for PDFs, offline/desktop/icon.ico.
+- Round 39: BASE_PRICE retail/services 6,000; college/hospital/events 15,000; wholesale complete/construction/manufacturing/mfg add-on 10,000; Billing Only 2,500; 3-8 user plans kept (MULTI_PRICE; events multi 18,500). One-time migration of saved Super Admin base-plan overrides. Pricing page reads live prices from /api/public/plans. Tests: test_round39_prices.py; iteration_60.
+- Next: Hotel & Restaurant (₹15,000). Phase 4 queued.
+
+## Hotel & Restaurant + 3-8 user prices x1.5 + small fixes (Dec 2026)
+- 3-8 user plans = 1-2 user price x 1.5 (MULTI_PRICE): Retail/Services 9,000; Wholesale/Construction/Manufacturing 15,000; College/Hospital/Hotel/Events 22,500; Billing Only 3,750. Manufacturing add-on has no multi tier (stays 10,000). One-time migration round39_multi.
+- Small fixes: cancelled event's Cost excludes open bookings; Super Admin shows "Add-on" for mfg_addon; HannusoftMark uses unique gradient id (useId) so it renders on mobile login.
+- Hotel & Restaurant industry (hotel, 15,000; module "hotel", backend/hotel.py, /api/hotel): menu (GST 5% default), tables with running bills + takeaway, KOT (new→preparing→ready→served, cancel only new), kitchen screen (10s refresh), table bill with discount: paid now (sales + receipt, Restaurant Walk-in Guests), credit to a debtor, or charge to room; rooms (GST 5% ≤₹7,500/night, 18% above), check-in (GRC no.), extras, advances, checkout = one GST room invoice + receipt, due tracked. Pages /hotel/tables, /hotel/kitchen, /hotel/rooms. Tests: test_round37_hotel.py; seed tests/ui_setup_r37ht.py.
+- Room checkout: room nights + extras -> Room Revenue (SAC 996311); restaurant charged to room -> separate invoice to Restaurant Sales (SAC 996331). Table bill claims the order atomically before posting. iteration_61.
+- Round 37 Phase 3 complete. Next: Phase 4 (practice management + HR).

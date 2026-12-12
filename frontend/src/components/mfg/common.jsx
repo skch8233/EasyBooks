@@ -32,7 +32,7 @@ export const AddonCard = () => {
   return (
     <Card className="max-w-2xl space-y-3" data-testid="mfg-addon-card">
       <div className="flex items-center gap-3"><div className="h-10 w-10 rounded-lg bg-emerald-50 flex items-center justify-center"><Factory className="h-5 w-5 text-emerald-700" /></div>
-        <div><div className="font-heading text-lg font-bold">Manufacturing add-on</div><div className="text-sm text-slate-500">₹15,000 + GST per year, added to your current plan</div></div></div>
+        <div><div className="font-heading text-lg font-bold">Manufacturing add-on</div><div className="text-sm text-slate-500">₹10,000 + GST per year, added to your current plan</div></div></div>
       <p className="text-sm text-slate-600">BOM, production planning with material requirements, production orders, WIP, job work, quality control and scrap, with automatic costing that flows into your stock and final accounts.</p>
       {industry?.industry_mode === "billing" ? <p className="text-sm text-amber-700">Manufacturing needs a full-accounting plan. Billing Only plans can't add it.</p> :
         !isAdmin ? <p className="text-sm text-slate-500">Ask your admin to switch it on.</p> :

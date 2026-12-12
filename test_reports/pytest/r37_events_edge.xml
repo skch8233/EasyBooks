@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="7" time="6.196" timestamp="2026-12-12T15:29:43.227331+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round37_events_edge" name="test_overpayment_no_orphan_voucher" time="1.199"><failure message="AssertionError: orphan vouchers left after 400: [{'id': 'fee47555-4b06-4536-b0bc-21b319809b2c', 'voucher_no': 'PUR/2026-27/0001', 'voucher_type': 'purchase', 'date': '2026-12-12', 'reference_no': 'OP-1', 'narration': 'EVT/0001 TEST_Ev · Venue', 'amount': 1180.0}]&#10;assert [{'id': 'fee4...-12-12', ...}] == []&#10;  &#10;  Left contains one more item: {'id': 'fee47555-4b06-4536-b0bc-21b319809b2c', 'voucher_no': 'PUR/2026-27/0001', 'voucher_type': 'purchase', 'date': '2026-12-12', ...}&#10;[+1 more line; full report in element text]">s = &lt;requests.sessions.Session object at 0xfbd7a2fa9150&gt;
+
+    def test_overpayment_no_orphan_voucher(s):
+        cl, ven = led(s, "Cl OP", "sundry_debtors"), led(s, "Ven OP", "sundry_creditors")
+        ev = mk_event(s, cl)
+        b = s.post(f"{API}events/{ev['id']}/bookings", json={"vendor_ledger_id": ven, "category": "Venue", "description": "Hall", "amount": 1000, "booking_date": T}).json()
+        r = s.post(f"{API}events/bookings/{b['id']}/bill", json={"bill_no": "OP-1", "date": T, "advance_paid": 99999, "money_ledger_id": money(s)})
+        assert r.status_code == 400
+        d = s.get(f"{API}events/{ev['id']}").json()
+&gt;       assert d["documents"] == [], f"orphan vouchers left after 400: {d['documents']}"
+E       AssertionError: orphan vouchers left after 400: [{'id': 'fee47555-4b06-4536-b0bc-21b319809b2c', 'voucher_no': 'PUR/2026-27/0001', 'voucher_type': 'purchase', 'date': '2026-12-12', 'reference_no': 'OP-1', 'narration': 'EVT/0001 TEST_Ev · Venue', 'amount': 1180.0}]
+E       assert [{'id': 'fee4...-12-12', ...}] == []
+E         
+E         Left contains one more item: {'id': 'fee47555-4b06-4536-b0bc-21b319809b2c', 'voucher_no': 'PUR/2026-27/0001', 'voucher_type': 'purchase', 'date': '2026-12-12', ...}
+E         Use -v to get more diff
+
+tests/test_round37_events_edge.py:67: AssertionError</failure></testcase><testcase classname="tests.test_round37_events_edge" name="test_validation" time="0.947" /><testcase classname="tests.test_round37_events_edge" name="test_cancelled_event" time="0.619" /><testcase classname="tests.test_round37_events_edge" name="test_cross_tenant" time="0.874" /><testcase classname="tests.test_round37_events_edge" name="test_wholesale_no_events" time="0.601"><failure message="AssertionError: assert 200 in (403, 404)&#10; +  where 200 = &lt;Response [200]&gt;.status_code&#10; +    where &lt;Response [200]&gt; = get('https://bharat-books-10--8pob58tc.preview.emergentagent.com/api/events')&#10; +      where get = &lt;requests.sessions.Session object at 0xfbd7a2f468d0&gt;.get">def test_wholesale_no_events():
+        w = signup("w", "wholesale")
+        m = w.get(f"{API}modules").json()["modules"]
+        print("wholesale events module:", m.get("events"))
+&gt;       assert w.get(f"{API}events").status_code in (403, 404)
+E       AssertionError: assert 200 in (403, 404)
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+E        +    where &lt;Response [200]&gt; = get('https://bharat-books-10--8pob58tc.preview.emergentagent.com/api/events')
+E        +      where get = &lt;requests.sessions.Session object at 0xfbd7a2f468d0&gt;.get
+
+tests/test_round37_events_edge.py:111: AssertionError</failure></testcase><testcase classname="tests.test_round37_events_edge" name="test_msme_ledger_rules" time="0.646" /><testcase classname="tests.test_round37_events_edge" name="test_msme_limits" time="1.226"><failure message="KeyError: 'msme'">def test_msme_limits():
+        w = signup("l", "wholesale")
+        d0 = led(w, "NoWrit", "sundry_creditors", msme_category="micro")
+        d1 = led(w, "Writ30", "sundry_creditors", msme_category="small", msme_written_agreement=True, msme_agreed_days=30)
+        d2 = led(w, "Writ0", "sundry_creditors", msme_category="micro", msme_written_agreement=True, msme_agreed_days=0)
+        pur = next(l["id"] for l in w.get(f"{API}ledgers").json() if l["group"] == "purchase")
+        bd = (date.today() - timedelta(days=20)).isoformat()
+        for i, p in enumerate([d0, d1, d2]):
+            r = w.post(f"{API}vouchers", json={"voucher_type": "purchase", "date": bd, "reference_no": f"B{i}", "party_ledger_id": p, "account_ledger_id": pur,
+                                              "gst_type": "intra", "items": [{"description": "x", "qty": 1, "rate": 1000, "gst_rate": 18}]})
+            assert r.status_code == 200, r.text
+        a = w.get(f"{API}alerts/payables").json()
+&gt;       m = {x["party"]: x for x in a["msme"]}
+                                    ^^^^^^^^^
+E       KeyError: 'msme'
+
+tests/test_round37_events_edge.py:138: KeyError</failure></testcase></testsuite></testsuites>

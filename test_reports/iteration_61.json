@@ -1,0 +1,37 @@
+{
+  "summary": "Round 37 Phase 3 part 3 (Hotel & Restaurant) + Round 39 multi-user prices + small fixes. Backend: the 7 suites you asked for passed 44/44. I also added test_round37_hotel_edge.py (6/6 pass), which covers: non-hotel business gets 403 on /api/hotel/*, billing blocked while a KOT is new or preparing, KOT on a billed order gives 400, served after billing is allowed but cancel is not, credit bill needs a Sundry Debtors ledger, check-out before the check-in date (future check-in) gives 400, overpaying gives 400, charge/advance/charge-to-room after checkout gives 400 and the order stays open, a viewer cannot write (menu/order/room/KOT status all 403), room GST is 5% at 7500 and 18% at 7501. UI tests on r37htuid953ed all passed: T1 showed ₹903, the order panel opened, plus buttons and sending a KOT made KOT/0002 (₹1,260), the kitchen moved KOT/0001 new->preparing->ready and cancelled KOT/0002 (table back to ₹903), billing with 10% discount and Paid now gave SAL/2026-27/0001 ₹812.70 and T1 became free, Takeaway made ORD/0002, the Menu tab added an item. Charge-to-room from T2 put the restaurant line on room 101's folio (8,400 + 294 = 8,694). On 101 I added a charge (+236) and an advance of 1000 (RCT), then checked out: SAL/2026-27/0002, and 101 shows Vacant. Room 102 check-in worked. The room 201 form shows GST 18%. /pricing shows every 3-8 user value as specified (9,000 / 15,000 / 22,500 / 3,750). The Super Admin plans list shows all *_multi plans at the right prices and mfg_addon as 'Manufacturing · Add-on'. /solutions and the signup page list Hotel & Restaurant. On mobile 390 /login the Hannusoft H logo is visible. The cancelled event EVT/0003 Cost stat is ₹0 with a booked booking of ₹10,000, which is correct.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/hotel/orders/{oid}/bill (mode=room)", "issue": "Race: charges are pushed onto the stay BEFORE the order is moved from open to billed (line 224 vs 245). If two bill requests run at the same time, the room gets the charges twice and the second request still returns 409. Claim the order first (set status 'billing'), as checkout already does."},
+      {"endpoint": "POST /api/hotel/orders/{oid}/bill (mode=room)", "issue": "Restaurant lines charged to a room are invoiced at checkout under Room Revenue with SAC 996311 (accommodation), not Restaurant Sales / 996331. Accounting and GST classification point to check."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Rooms > checkout form", "issues": ["The 'Paid now' input shows the balance (e.g. 7930) as a placeholder, so it looks filled in. Leaving it empty sends paid=0 and the full balance stays due on Hotel Guests. Users may think they recorded payment. Prefill the value or add a hint."]},
+      {"screen": "Events > cancelled event > Budget vs actual tab", "issues": ["The Cost stat now leaves out open bookings (₹0), but the Budget vs actual table still shows Booked ₹10,000 and a red 'Over by ₹10,000' for the cancelled event. The two do not match."]},
+      {"screen": "Tables & Billing header", "issues": ["The add-table name input placeholder 'T1' looks like a real value next to the seats value 4. Minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round37_hotel_edge.py", "/app/backend/tests/test_round37_hotel.py", "/app/test_reports/pytest/r37_hotel_edge.xml"],
+  "action_items": [
+    "Optional: in bill_order mode=room, claim the order atomically before pushing charges to the stay",
+    "Optional: show restaurant charges in the room bill as restaurant service (SAC 996331 / Restaurant Sales) or document why they are not",
+    "Optional: make the Budget vs actual 'Booked' amount for a cancelled event match the Cost stat",
+    "Optional: make the checkout 'Paid now' field clearer (it is a placeholder, not a value)"
+  ],
+  "critical_code_review_comments": [
+    "hotel.py bill_order room mode: non-atomic sequence (push charges, then update the order) gives duplicate charges under concurrency",
+    "hotel.py check_in allows a future check_in date, and list_stays/get_stay use max(today, check_in). This is fine, but nights are max(1, ...), so a same-day checkout counts 1 night (intended)",
+    "hotel.py edit_menu/update_one filters by id only (after a _get with business_id). Safe, but add business_id to be consistent"
+  ],
+  "updated_files": ["/app/backend/tests/test_round37_hotel_edge.py"],
+  "success_rate": {"backend": "100% (50/50)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "The UI test changed the hotel test account r37htuid953ed as the flows required: ORD/0001 billed (SAL/0001), KOT/0002 cancelled, ORD/0002 takeaway left open, ORD/0003 (T2) charged to room 101, room 101 checked out (SAL/0002, advance RCT/0002, charge TEST_Laundry), menu item TEST_Masala dosa added, room 102 now has in-house guest TEST_Guest Asha. Pytest businesses were cleaned up.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The hotel UI account's seeded state is used up: T1 is free, 101 is vacant, 102 is occupied by TEST_Guest Asha. Re-seed or use the edge test file. Pick = shadcn Select: click data-testid trigger, then role=option. Menu ids: naan 831028ca..., dal 5ab91891..., paneer 25459d29..., chicken afe5251d.... Run the backend suites with -n 0."
+}

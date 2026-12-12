@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from auth import ANY, WRITE
 from db import db, NO_ID, new_id, now_iso, audit, clean
 
-router = APIRouter(prefix="/api/eway-bills")
+router = APIRouter(prefix="/api/eway-bills", dependencies=[Depends(__import__("modules").module_gate)])
 
 
 class EwayIn(BaseModel):

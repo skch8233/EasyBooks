@@ -1,15 +1,19 @@
-export const HannusoftMark = ({ size = 32, className = "" }) => (
+import { useId } from "react";
+export const HannusoftMark = ({ size = 32, className = "" }) => {
+  const gid = `hsg${useId().replace(/:/g, "")}`;
+  return (
   <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
     <defs>
-      <linearGradient id="hsg" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stopColor="#EC1C7A" />
         <stop offset="100%" stopColor="#FF7A00" />
       </linearGradient>
     </defs>
-    <circle cx="32" cy="32" r="30" fill="url(#hsg)" />
+    <circle cx="32" cy="32" r="30" fill={`url(#${gid})`} />
     <path d="M21 17h7v12h8V17h7v30h-7V35h-8v12h-7z" fill="#fff" />
   </svg>
-);
+  );
+};
 
 export const HannusoftLogo = ({ size = 36, dark = false, className = "" }) => (
   <div className={`flex items-center gap-2 ${className}`} data-testid="hannusoft-logo">
@@ -38,5 +42,9 @@ export const MadeBy = ({ dark = false }) => (
 );
 
 export const EasyTallyLogo = ({ className = "h-10 w-10", testid = "easytally-logo" }) => (
-  <img src={`${process.env.PUBLIC_URL}/easytally-logo.png`} alt="Easytally® Books" className={`shrink-0 object-contain ${className}`} data-testid={testid} draggable="false" />
+  <img src={`${process.env.PUBLIC_URL}/easytally-mark.png`} alt="EasyTally Books" className={`shrink-0 object-contain ${className}`} data-testid={testid} draggable="false" />
+);
+
+export const EasyTallyWordmark = ({ className = "h-20", testid = "easytally-wordmark" }) => (
+  <img src={`${process.env.PUBLIC_URL}/easytally-logo-full.png`} alt="EasyTally Books" className={`w-auto object-contain ${className}`} data-testid={testid} draggable="false" />
 );

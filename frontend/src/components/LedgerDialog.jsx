@@ -9,7 +9,7 @@ import { api, errMsg } from "@/lib/api";
 import { STATES } from "@/lib/format";
 import { fillEmpty, useGstinAutofill } from "@/lib/gstin";
 
-const EMPTY = { name: "", group: "sundry_debtors", opening_balance: 0, opening_type: "Dr", gstin: "", state: "", phone: "", email: "", address: "", credit_days: "", dep_method: "none", dep_rate: 0, dep_cost: 0, expense_kind: "", pan: "", tds_section: "", deductee_type: "others", subgroup_id: "" };
+const EMPTY = { name: "", group: "sundry_debtors", opening_balance: 0, opening_type: "Dr", gstin: "", state: "", phone: "", email: "", address: "", credit_days: "", dep_method: "none", dep_rate: 0, dep_cost: 0, expense_kind: "", pan: "", tds_section: "", deductee_type: "others", subgroup_id: "", msme_udyam: "", msme_category: "", msme_agreed_days: "", msme_written_agreement: false };
 const NATURE_DEFAULT = { asset: "Dr", expense: "Dr", liability: "Cr", income: "Cr" };
 
 const F = ({ label, children }) => <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
@@ -29,10 +29,10 @@ export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...f, subgroup_id: f.subgroup_id || null, opening_balance: Number(f.opening_balance) || 0, credit_days: f.credit_days === "" || f.credit_days == null ? null : Number(f.credit_days), dep_method: f.dep_method || "none", dep_rate: Number(f.dep_rate) || 0, dep_cost: Number(f.dep_cost) || 0, expense_kind: ["indirect_expense", "direct_expense"].includes(f.group) ? f.expense_kind || "" : "" };
-      ledger ? await api.put(`/ledgers/${ledger.id}`, body) : await api.post("/ledgers", body);
+      const body = { ...f, subgroup_id: f.subgroup_id || null, opening_balance: Number(f.opening_balance) || 0, credit_days: f.credit_days === "" || f.credit_days == null ? null : Number(f.credit_days), msme_udyam: (f.msme_udyam || "").toUpperCase().trim(), msme_category: f.msme_category || "", msme_written_agreement: !!f.msme_written_agreement, msme_agreed_days: !f.msme_written_agreement || f.msme_agreed_days === "" || f.msme_agreed_days == null ? null : Number(f.msme_agreed_days), dep_method: f.dep_method || "none", dep_rate: Number(f.dep_rate) || 0, dep_cost: Number(f.dep_cost) || 0, expense_kind: ["indirect_expense", "direct_expense"].includes(f.group) ? f.expense_kind || "" : "" };
+      const { data } = ledger ? await api.put(`/ledgers/${ledger.id}`, body) : await api.post("/ledgers", body);
       toast.success(`Ledger "${f.name}" saved`);
-      onSaved();
+      onSaved(data);
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
 
@@ -81,6 +81,13 @@ export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
               </Select>
             </F>
             <F label="Phone (WhatsApp)"><Input className="h-11" value={f.phone} onChange={set("phone")} data-testid="ledger-phone-input" /></F>
+            {f.group === "sundry_creditors" && <>
+              <F label="MSME category (Udyam)"><select className="h-11 w-full rounded-md border bg-white px-3 text-sm" value={f.msme_category || ""} onChange={set("msme_category")} data-testid="ledger-msme-category-select">
+                <option value="">Not MSME</option><option value="micro">Micro</option><option value="small">Small</option><option value="medium">Medium (no 45-day rule)</option></select></F>
+              {f.msme_category && <F label="Udyam registration no."><Input className="h-11 font-mono uppercase" maxLength={19} placeholder="UDYAM-MH-01-0012345" value={f.msme_udyam || ""} onChange={set("msme_udyam")} data-testid="ledger-msme-udyam-input" /></F>}
+              {["micro", "small"].includes(f.msme_category) && <F label="Payment terms"><label className="flex h-11 items-center gap-2 text-sm"><input type="checkbox" checked={!!f.msme_written_agreement} onChange={(e) => setF({ ...f, msme_written_agreement: e.target.checked })} data-testid="ledger-msme-written-checkbox" />Agreed in writing (else 15 days, MSMED Act s.15)</label></F>}
+              {["micro", "small"].includes(f.msme_category) && f.msme_written_agreement && <F label="Agreed payment days (max 45, blank = 45)"><Input className="h-11 num" type="number" min="0" max="45" value={f.msme_agreed_days ?? ""} onChange={set("msme_agreed_days")} data-testid="ledger-msme-days-input" /></F>}
+            </>}
             {f.group === "sundry_debtors" && <F label="Credit days (blank = company default)"><Input className="h-11 num" type="number" min="0" max="365" value={f.credit_days ?? ""} onChange={set("credit_days")} data-testid="ledger-credit-days-input" /></F>}
             <F label="Email"><Input className="h-11" value={f.email} onChange={set("email")} data-testid="ledger-email-input" /></F>
             <div className="sm:col-span-2"><F label="Address"><Input className="h-11" value={f.address} onChange={set("address")} data-testid="ledger-address-input" /></F></div>

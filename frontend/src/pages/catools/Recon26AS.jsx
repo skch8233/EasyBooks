@@ -28,7 +28,7 @@ export default function Recon26AS() {
   return (
     <div className="space-y-6" data-testid="ca-26as-page">
       <ToolHead title="26AS / AIS reconciliation" sub={`FY ${fy}. Download Form 26AS from TRACES (View Form 26AS → Export as Text) or the AIS/26AS Excel/CSV, upload it here, and TDS is matched deductor by deductor with the TDS Receivable entries in the books - by TAN first, then by name.`}>
-        <input ref={ref} type="file" accept=".txt,.csv,.xlsx,.xls" className="hidden" onChange={(e) => upload(e.target.files[0])} data-testid="26as-file-input" />
+        <input ref={ref} type="file" accept=".txt,.csv,.xlsx" className="hidden" onChange={(e) => upload(e.target.files[0])} data-testid="26as-file-input" />
         {canWrite && <Button disabled={busy} onClick={() => ref.current.click()} data-testid="26as-upload-button"><Upload className="h-4 w-4 mr-1" />{busy ? "Reading..." : "Upload 26AS / AIS file"}</Button>}
       </ToolHead>
       {d && !d.imported && <div className="rounded-xl border border-dashed bg-white p-8 text-center text-slate-500" data-testid="26as-empty">No file imported for FY {fy} yet.</div>}

@@ -1,5 +1,5 @@
 """Round 37: optional module switchboard. Admin switches modules on/off per business; off = hidden from menu and screens, data kept."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from auth import ADMIN, ANY
@@ -29,6 +29,7 @@ MODULES = {
     "ais_recon": ("26AS / AIS reconciliation", "CA tools", "Import the 26AS / AIS file from the portal and match TDS with the books", ["ca-26as"], None, False),
     "udin": ("UDIN register", "CA tools", "Register of UDINs generated on the ICAI portal for every report you sign", ["ca-udin"], None, False),
     "gstr9": ("GSTR-9 / 9C working", "CA tools", "Annual return tables from the books and the 9C turnover / ITC reconciliation", ["ca-gstr9"], None, False),
+    "payables_alerts": ("Rule 37 & MSME payment alerts", "GST", "Warn on supplier bills nearing 180 days unpaid (ITC reversal) and MSME 45-day limits with 43B(h) and interest", ["payables-alerts"], None, False),
     "pos": ("POS billing", "Industry", "Fast counter billing with barcode", ["pos"], ["retail"], True),
     "college": ("Students & fees", "Industry", "Student directory and fee collection", ["students"], ["college"], True),
     "payroll": ("Staff payroll", "Industry", "Monthly salary with payslips", ["payroll"], ["college"], True),
@@ -36,6 +37,8 @@ MODULES = {
     "recurring": ("Recurring bills", "Industry", "Monthly retainer bills", ["recurring"], ["services"], True),
     "tds_receipts": ("Receipts & TDS", "Industry", "Receipts with TDS deducted by clients", ["tds"], ["services"], True),
     "construction": ("BOQ, RA bills & site labour", "Industry", "BOQ, measurement book, RA bills, labour", ["con-billing", "con-labour"], ["construction"], True),
+    "events": ("Events, budgets & vendor bookings", "Industry", "Event-wise budgets, vendor bookings, client billing and profit", ["events"], ["events"], True),
+    "hotel": ("Tables, kitchen orders & rooms", "Industry", "Table billing, kitchen order tickets, room check-in and room bills", ["hotel-tables", "hotel-kitchen", "hotel-rooms"], ["hotel"], True),
     "manufacturing": ("Manufacturing", "Industry", "BOM, planning, production orders, job work", ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"], ["manufacturing"], True),
 }
 
@@ -83,3 +86,19 @@ async def set_modules(body: ModulesIn, user=Depends(ADMIN)):
     if changed:
         await audit("settings", user["business_id"], "modules", user, note=", ".join(f"{MODULES[k][0]} {'on' if v else 'off'}" for k, v in changed.items()))
     return {"modules": await effective(user["business_id"], firm)}
+
+
+GATED = (("/api/ca-tools/audit", "ca_audit"), ("/api/ca-tools/26as", "ais_recon"), ("/api/ca-tools/udin", "udin"), ("/api/ca-tools/gstr9", "gstr9"),
+         ("/api/alerts/payables", "payables_alerts"), ("/api/eway-bills", "eway"), ("/api/gst-recon", "gst_recon"), ("/api/events", "events"), ("/api/hotel", "hotel"))
+
+
+async def module_gate(request: Request, user=Depends(ANY)):
+    """Server-side block for switched-off modules (screens are hidden in the app as well)."""
+    mid = next((m for p, m in GATED if request.url.path.startswith(p)), None)
+    if not mid:
+        return
+    mods = await effective(user["business_id"], user.get("home_business_id") or "")
+    if mid not in mods and MODULES[mid][4] is not None:
+        raise HTTPException(403, f"{MODULES[mid][0]} is not part of this business's industry")
+    if mid in mods and not mods[mid]["on"]:
+        raise HTTPException(403, f"{mods[mid]['label']} is switched off. The Admin can switch it on in Settings → Modules.")

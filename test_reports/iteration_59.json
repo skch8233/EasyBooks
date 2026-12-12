@@ -1,0 +1,43 @@
+{
+  "summary": "Round 37 Phase 3 (MSME fixes + Event Management). Main-agent suites: 11/11 pass (test_round37_p3_alerts, p3_edge, events). New edge suite test_round37_events_edge.py: 4/7 pass, with 1 real bug, 1 minor bug and 1 design gap. UI checked on desktop 1920x1080, all pass: Events nav, list row EVT/0001 (4,00,000 / 5,00,000 / 3,90,000 / 1,10,000), detail stats, Budget tab 'Over by 10,000', booking created, bill posted with payment, Cancel hidden once billed, a booked line cancelled, invoice and receipt created with documents and stats updating, new event with 2 budget lines opened its detail, edit saved, changing the client after an invoice shows the error toast, the Modules switch turns the menu off and /events shows the switched-off screen while the API returns 403 (switched back on afterwards). Ledger dialog: the days input shows only when the box is ticked, 60 days gives the plain 45-day toast, a bad Udyam shows the format toast, and a lowercase Udyam is saved in uppercase. The Alerts sub-line shows '15 days (no written agreement)'. /solutions, /pricing and /signup list Event Management at Rs 5,000.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/events/bookings/{id}/bill", "issue": "When advance_paid is more than the bill total, the purchase voucher is created BEFORE the check, then 400 is returned. This leaves an orphan purchase voucher tagged to the event (it shows in documents and P&L) while the booking stays 'booked'. Retrying with the same bill no. then fails as a duplicate bill. Reproduced: booking 1000 + 18%, advance_paid 99999 -> 400, PUR/2026-27/0001 left behind. Fix: check advance_paid against the computed total (amount*(1+gst_rate/100)) before create_voucher, or delete/cancel v1 on failure.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/alerts/payables", "issue": "A ledger with msme_written_agreement=true and msme_agreed_days=0 gets limit 45, not 0, because of `led.get('msme_agreed_days') or 45` in payables_alerts.py line 49. The ledger API accepts 0 (validator allows 0..45). Use `45 if days is None else min(days, 45)`, or reject 0 in the validator."},
+      {"endpoint": "/api/events/*", "issue": "A non-events business (e.g. wholesale) gets 200 on GET/POST /api/events. module_gate only blocks modules that apply to the industry and are switched off, so other industries can create events through the API. Add an industry check (403/404 when 'events' is not in effective modules)."},
+      {"endpoint": "POST /api/events/bookings/{id}/bill", "issue": "Does not check whether the event is Cancelled (add_booking and invoice do). Minor."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Ledger dialog", "issues": ["MSME category and TDS section use native <select>, while Group, State and Dr/Cr use the shadcn Select. This is inconsistent. Settings > Company 'Business type' is also a native select."]},
+      {"screen": "Rule 37 & MSME alerts", "issues": ["The MSME table column header still says 'DUE (<=45 DAYS)' while rows now use a 15-day limit. Consider 'Due date'."]},
+      {"screen": "Event billing tab", "issues": ["The invoice form keeps its amount after success, so a second click creates a duplicate invoice. Consider resetting it or asking for confirmation."]},
+      {"screen": "Event form", "issues": ["There is no quick 'add client' option. A new events user with no Sundry Debtor ledger cannot create an event until they go to Ledgers."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round37_events_edge.py", "/app/backend/tests/test_round37_events.py", "/app/backend/tests/test_round37_p3_alerts.py", "/app/backend/tests/test_round37_p3_edge.py", "/app/test_reports/pytest/r37p3_events.xml", "/app/test_reports/pytest/r37_events_edge.xml"],
+  "action_items": [
+    "HIGH: events.py bill_booking - validate advance_paid against the bill total BEFORE create_voucher (no orphan purchase voucher on 400)",
+    "payables_alerts.py line 49 - treat agreed days 0 as 0, not 45 (or disallow 0 in the RoutesLedgers validator)",
+    "Block /api/events for businesses whose industry is not events (module_gate: `mid not in mods` -> 403)",
+    "bill_booking: reject when the event is Cancelled (optional)",
+    "Alerts MSME column header 'Due (<=45 days)' -> 'Due date'"
+  ],
+  "critical_code_review_comments": [
+    "events.bill_booking: the side effect (voucher create) happens before validation; the same pattern applies to the payment step if create_voucher for v2 fails after v1 succeeds (no rollback).",
+    "events.list_events runs _pnl (2 queries) per event: N+1, fine for small counts.",
+    "Events P&L budget rows use the booking amount; a debit note against a billed booking lowers billed_cost but not the budget 'billed' column (expected-ish, document it)."
+  ],
+  "updated_files": ["/app/backend/tests/test_round37_events_edge.py"],
+  "success_rate": {"backend": "15/18 tests pass (83%): 11/11 main-agent tests plus 4/7 new edge tests; the 3 failures are the issues reported above", "frontend": "100% of requested UI flows"},
+  "seed_data_creation": "On r37evuic3fd6f@test.in, added to EVT/0001: booking TEST_Photo shoot (billed, PUR/2026-27/0002 plus PMT 5,000), booking TEST_Cards (cancelled), invoice SAL/2026-27/0002 (10,000) and receipt RCT/2026-27/0001 (50,000). New event EVT/0002 TEST_Corporate Gala was created. EVT/0001 figures therefore changed (Income 5,10,000, Cost 4,10,000, Profit 1,00,000). Reseed with ui_setup_r37ev.py for the original numbers. The TEST_Other Client ledger and the TEST_MSME Vendor UI ledger were deleted. The edge suite cleans up the businesses it signs up.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a; . ./.env; set +a; REACT_APP_BACKEND_URL=<url> python -m pytest -n 0 -q tests/test_round37_events_edge.py (3 expected failures until fixed). payables_alerts is OFF by default for new businesses, so switch it on via PUT /api/modules. Pick components are shadcn Select (click trigger -> role=option); ledger MSME category is a native select.",
+  "rca of the issue": "Orphan voucher: in events.py lines 200-206, create_voucher(v1) runs, and then `if body.advance_paid > v1['totals']['total']` raises HTTPException without reversing v1. The duplicate-bill guard (line 193) then blocks the retry. Mitigation: compute the total first, or wrap the work in a try and cancel v1 on error."
+}

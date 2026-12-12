@@ -663,3 +663,73 @@ User's words (verbatim summary of the full list the user sent):
   - Phase 1 = gap check + module switchboard.
   - Phase 2 = CA tools: tax audit and company audit schedules, 26AS/AIS reconciliation (portal file import), UDIN register, GSTR-9 (and 9C working).
   - Then the rest of CA tools and GST (working papers, sampling, ledger scrutiny red flags, net worth, turnover, CMA, MSME 45-day), then the other lists. Report after each phase.
+
+---
+## Round 37 Phase 3 — START NOW (user's words)
+"Event Management: Add the Event Management industry with event-wise budgets, vendor bookings and profit"
+"Rule 37 and MSME Alerts: Warn on supplier bills nearing 180 days unpaid and MSME 45-day limits"
+"Hotel & Restaurant: Add the Hotel & Restaurant industry with table billing, kitchen orders and room bills"
+- Build each as a switchable module or industry, on the existing accounting engine, with no duplicates. Order: Rule 37 + MSME alerts, then Hotel & Restaurant, then Event Management. Report after each.
+- New industries appear on the website "Solutions by Industry" and in sign-up. Pricing: editable in Super Admin. Start at ₹5,000/year + GST each until the user decides.
+- Also fix these correctness issues found in Phase 2:
+  - 40A(3) must total cash payments per payee per day.
+  - A damaged 26AS Excel file must give a clear error, with .xls removed from the picker unless it can be read.
+  - Switched-off modules must also be blocked on the server.
+
+## Round 37 Phase 4 (queued after Phase 3: alerts + Hotel & Restaurant + Event Management)
+User's words: "Practice management: task allotment, staff timesheets, client billing, fee reminders, document vault, DSC expiry alerts." and "HR: attendance, leave, PF, ESI, salary slips, employee self-service."
+- Practice management: for CA firms, as a switchable module under CA tools, linked to CA Clients.
+- HR: a switchable module for any business. Reuse the existing payroll (built for College) and the site labour attendance (built for Construction); do not duplicate them.
+- PF/ESI: calculate and prepare the challan/ECR files only, with no live EPFO/ESIC filing. Employee self-service is a staff login that shows their own slips and leave only.
+
+## Round 37 Phase 5 (queued after Phase 4)
+User's words: "Income tax and ROC: advance tax estimate, tax audit data, ITR-ready export, AOC-4 and MGT-7 data, ROC due date tracker." and "Banking: Account Aggregator bank feeds, bulk vendor payments, dynamic UPI QR with auto receipt matching, loan and EMI tracker."
+- Income tax & ROC: switchable modules. Reuse the Form 3CD schedules for the tax audit data. Prepare ITR-ready, AOC-4 and MGT-7 data as export files only, with no live portal filing.
+- Banking:
+  - Loan and EMI tracker: build it fully.
+  - Bulk vendor payments: prepare the bank's bulk-upload file (NEFT/RTGS format) only.
+  - Dynamic UPI QR: generate a standard UPI QR with the amount and invoice reference. Matching works through the existing bank statement upload, because live payment confirmation needs a payment partner.
+  - Account Aggregator: needs a licensed AA/FIU partner. List it in the gap report and do NOT fake it.
+
+---
+## Round 38 — replace the logo again (do right after the current Phase 3 part finishes)
+User's words: "please add new logo of easytally books"
+New logo URL: https://customer-assets-m6fa6gv7.emergentagent.net/job_bharat-books-10--8pob58tc/artifacts/6f86653d25627811_new%20logo%20estly.jpeg
+- The logo shows a navy outline open book with green tally marks (four strokes plus a diagonal), and the words "EasyTally" in navy and "Books" in green underneath, on an off-white background (1024x1024 JPEG).
+- It REPLACES the Round 36 logo everywhere Round 36 placed it: website header and footer, login, sign-up, forgot password, offline unlock screen, sidebar, download page, favicon and touch icons, client report PDFs, the licence email, and the offline app and installer icon.
+- Make the background transparent. For small spots (favicon, sidebar, app icon), use the book symbol alone. Download it into the app's files and don't hotlink it. Keep "by Hannusoft Private Limited" and the light theme.
+
+---
+## Round 39 — New price list (apply right after Round 38 logo, before Hotel & Restaurant)
+User's words: "new price list shopkeepers and service provider cost 6000plus gst and colleges restaurent eventmanagement hospital cost 15000 plus gst and all other 10000 plus gst annually"
+Yearly prices, all + GST:
+- Retail / Shopkeepers: ₹6,000
+- Service Agencies / Service providers (complete plan): ₹6,000
+- Colleges & Institutes: ₹15,000
+- Hotel & Restaurant: ₹15,000
+- Event Management: ₹15,000
+- Hospitals & Clinics: ₹15,000
+- All other industries: ₹10,000. This covers Wholesalers & Distributors (complete), Construction & Contractors, and Manufacturing (both the industry and the add-on).
+Assumptions (the user said "do what you think right"):
+- The Billing Only ₹2,500 plan stays unchanged.
+- The 3–8 user plan prices stay as set in Super Admin, editable there.
+- Existing paid customers keep their current price until their next renewal.
+- New prices apply to new purchases and renewals.
+Update every place prices show: the website Pricing page, Solutions by Industry, sign-up, the Subscription page, Super Admin plan settings, the GST invoice/licence email, and the offline Buy page.
+- USER CONFIRMATION (Round 39): "yes its stay as it is, yes, no update all from now".
+  - Billing Only ₹2,500 stays as it is.
+  - The 3–8 user plans stay as they are.
+  - Existing customers: NO price protection; new prices apply to everyone from now. Any renewal, upgrade, trial-to-paid or new purchase from today uses the new prices, including existing customers.
+  - Periods already paid are not changed or re-charged.
+
+---
+## Round 40 (queued after Hotel & Restaurant) — Help chatbot
+User's words: "also build a ai based chatbox which solve the user problems related about software"
+- A help chat inside the app and on the website that answers users' questions about how to use EASYTALLY BOOKS.
+- USER DECISION: "c" = Both. First a FREE help bot that searches built-in help articles for every screen and answers with steps and links. Only when the bot cannot answer does it fall back to real AI chat (Claude Haiku 5.5 on the Emergent universal key, Hindi or English, answering only about EASYTALLY BOOKS usage). This is a deliberate exception to the free-only rule, for the help chat ONLY. Add a "Talk to support" button that raises a ticket to Super Admin when the chat cannot solve the problem. Show the chat inside the online app and on the website; offline shows the free help bot only (no internet AI). Super Admin can switch the AI fallback off and see usage.
+- USER DECISION (3–8 user plans): "increase multiuser plan by 50% all". Each 3–8 user plan = its 1–2 user price × 1.5, all + GST yearly:
+  - Retail and Services: ₹9,000
+  - Wholesale complete, Construction, Manufacturing and the add-on: ₹15,000
+  - Colleges, Hospitals, Hotel & Restaurant, Event Management: ₹22,500
+  - Billing Only, if it has a 3–8 user plan: ₹3,750
+  Applies to everyone from now. Super Admin can still edit.

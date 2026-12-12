@@ -53,7 +53,7 @@ def test_ca_tools_default_off_and_switch(s):
 def test_3cd_and_caro(s):
     d = s.get(f"{API}ca-tools/audit/3cd", params={"fy": FY}).json()
     a = d["data"]
-    assert len(a["cash_40a3"]) == 1 and a["cash_40a3"][0]["amount"] == 15000
+    assert len(a["cash_40a3"]) == 1 and a["cash_40a3"][0]["amount"] == 20000  # 15000 + 5000 same payee, same day
     assert len(a["cash_269"]) == 1 and a["cash_269"][0]["type"].startswith("taken")
     assert {c["no"] for c in d["clauses"]} >= {"21b", "31", "40", "44"}
     assert s.put(f"{API}ca-tools/audit/3cd", params={"fy": FY}, json={"no": "21b", "status": "qualified", "remark": "Rent paid in cash"}).status_code == 200

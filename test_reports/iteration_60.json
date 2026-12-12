@@ -1,0 +1,37 @@
+{
+  "summary": "Tested Round 37 event fixes, the Round 38 logo and Round 39 prices. Backend: the 9 requested regression files all passed (45/45). GET /api/public/plans returns every requested price, the multi-user plans are unchanged (construction_multi 13500, manufacturing_multi 18500, events_multi 18500) and mfg_addon is 10000. Events UI passed: 'Add client' opens the ledger dialog with Sundry Debtors already chosen, and saving selects the new client. After 'Create invoice' the amount box is empty and the button is disabled. On a Cancelled event, 'Enter bill' gives the error toast. The logo shows correctly on login, sidebar, nav, footer, signup and forgot password. /download shows the full wordmark. favicon.ico and the PNGs are served with transparent backgrounds, and the client report PDF renders with the book logo. The Subscription page shows 15,000 + GST (17,700 total) for the events user, and the Super Admin plans list shows the new prices. One real bug: /pricing and /solutions compute the 3–8 user price as base + 3,500, so 4 rows disagree with the backend.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "business.py MULTI_PRICE", "issue": "wholesale_complete_multi (8,500) is now cheaper than the single-user wholesale_complete (10,000). Kept on purpose because '3-8 user plans unchanged', but a 3-8 user buyer pays less than a 1-2 user buyer. Ask the user to confirm."},
+      {"endpoint": "Super Admin plans list", "issue": "mfg_addon row shows industry 'Manufacturing · Complete' instead of add-on (cosmetic)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Pricing.jsx (also shown on /solutions)", "issue": "The '3–8 users' line is hardcoded as inr(price + 3500), not taken from the backend multi plan price. Four rows are wrong: Retail shows 9,500 (backend 8,500), Wholesale Option 2 shows 13,500 (backend 8,500), Services Option 2 shows 9,500 (backend 8,500), Manufacturing shows 13,500 (backend 18,500). Customers see a different price than checkout charges.", "selector": "[data-testid^='pricing-multi-']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Event detail (Cancelled event)", "issues": ["The 'Enter bill' button still shows for bookings of a cancelled event. The backend correctly refuses, but hiding or disabling the button would be clearer. The Cost card still counts open bookings of the cancelled event."]},
+      {"screen": "Login on mobile (390px)", "issues": ["The Hannusoft 'H' circle next to 'Hannusoft Private Limited' is invisible. Likely cause: HannusoftMark uses a fixed SVG gradient id 'hsg', and the first copy (desktop panel) is hidden on mobile, so the visible copy loses its gradient fill. This predates this round."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round39_prices.py", "/app/backend/tests/test_round37_events.py", "/app/backend/tests/test_round37_events_edge.py", "/app/test_reports/pytest/r39.xml"],
+  "action_items": [
+    "Pricing.jsx: show the real 3–8 user price from PLANS / /api/public/plans (or a MULTI map in lib/industry.js) instead of price + 3500.",
+    "Confirm with the user that wholesale_complete_multi 8,500 < wholesale_complete 10,000 is intended. The same squeeze applies to retail and services multi at 8,500 vs base 6,000.",
+    "Optional: hide 'Enter bill' / 'Create invoice' when the event status is Cancelled.",
+    "Optional: give each HannusoftMark its own SVG gradient id (e.g. React useId) so the mark renders when another copy is hidden."
+  ],
+  "critical_code_review_comments": [
+    "apply_round39_prices runs update_one for each base key even when no override exists. That is harmless (no upsert). It runs once, guarded by migrations._id.",
+    "The multi-user price lives in two places (backend MULTI_PRICE and frontend +3500), so they drifted apart. The frontend should get prices from one source."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "92%"},
+  "seed_data_creation": "In test account r37evuic3fd6f@test.in (TEST_Utsav Events), created through the UI: ledger 'TEST_Client 1797090234' (Sundry Debtors), event 'TEST_UI Event' (not saved, form only), event EVT/0003 'TEST_UIBill 1797090329' (now Cancelled) with one booking (Annapurna Caterers, 10,000) and sales invoice SAL/2026-27/0003 (5,900). These were not deleted because there is no delete-event API.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Prices: backend BASE_PRICE / MULTI_PRICE in business.py are correct per the brief. The frontend Pricing.jsx multi line is the bug. Pick dropdowns are shadcn Selects: click data-testid trigger, then role=option. Events route /events, tabs con-tab-bookings / con-tab-billing. Super Admin is at /platform, tab super-tab-plans. Not tested: the offline unlock screen, the licence email content (only code-checked: emailer.py uses /easytally-logo-full.png), and MSME alerts header 'Due date' (code-checked in PayablesAlerts.jsx; covered by the passing p3 tests)."
+}

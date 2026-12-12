@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet } from "lucide-react";
+import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet, AlarmClock, PartyPopper, UtensilsCrossed, ChefHat, BedDouble } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -29,6 +29,7 @@ const NAV = [
   { to: "/year-end", label: "Depreciation & Tax", icon: BarChart3, id: "year-end" },
   { to: "/final-accounts", label: "Final Accounts", icon: BarChart3, id: "final-accounts" },
   { to: "/ca", label: "CA Clients", icon: Users, id: "ca" },
+  { to: "/alerts/payables", label: "Rule 37 & MSME alerts", icon: AlarmClock, id: "payables-alerts" },
   { to: "/ca-tools/audit", label: "Audit schedules (3CD/CARO)", icon: ClipboardCheck, id: "ca-audit" },
   { to: "/ca-tools/26as", label: "26AS / AIS reconciliation", icon: FileSearch, id: "ca-26as" },
   { to: "/ca-tools/udin", label: "UDIN register", icon: Stamp, id: "ca-udin" },
@@ -50,7 +51,7 @@ const NAV = [
   { to: "/super-admin", label: "Super Admin", icon: Building2, id: "platform", superadmin: true, online: true },
 ];
 
-const ICONS = { pos: ShoppingCart, students: GraduationCap, payroll: Wallet, patients: Stethoscope, pharmacy: Pill, recurring: Repeat, tds: Receipt, "sales-register": FileText, "create-invoice": PlusCircle, invoices: ListOrdered, clients: BookUser, "con-billing": HardHat, "con-labour": Users };
+const ICONS = { pos: ShoppingCart, students: GraduationCap, payroll: Wallet, patients: Stethoscope, pharmacy: Pill, recurring: Repeat, tds: Receipt, "sales-register": FileText, "create-invoice": PlusCircle, invoices: ListOrdered, clients: BookUser, "con-billing": HardHat, "con-labour": Users, events: PartyPopper, "hotel-tables": UtensilsCrossed, "hotel-kitchen": ChefHat, "hotel-rooms": BedDouble };
 const navItems = (ind) => {
   if (!ind) return NAV;
   const cfg = navFor(ind.industry_type, ind.industry_mode);
@@ -72,10 +73,10 @@ const MFG_NAV = [
 ];
 
 const GROUPS = [
-  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers", "ai-books"] },
+  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "events", "hotel-tables", "hotel-kitchen", "hotel-rooms", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers", "ai-books"] },
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "groups-centres", "stock", "reminders", "erp"] },
-  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "gst-recon", "tds-rules", "eway"] },
+  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "gst-recon", "tds-rules", "eway", "payables-alerts"] },
   { id: "catools", label: "CA tools", ids: ["ca-audit", "ca-26as", "ca-udin", "ca-gstr9"] },
   { id: "admin", label: "Business & settings", ids: ["ca", "approvals", "audit", "settings", "migration", "share-earn", "subscription", "licence", "platform"] },
 ];
@@ -190,7 +191,7 @@ const LockGate = ({ children }) => {
   const { biz, user, logout, industry, modules } = useApp();
   const { pathname } = useLocation();
   const off = offNav(modules);
-  if (modules && off.size && [...NAV, ...MFG_NAV].some((n) => off.has(n.id) && n.to !== "/" && isOn(n, pathname))) return <ModuleOff />;
+  if (modules && off.size && [...NAV, ...navItems(industry), ...MFG_NAV].some((n) => off.has(n.id) && n.to !== "/" && isOn(n, pathname))) return <ModuleOff />;
   if (!biz?.locked || user?.is_superadmin || pathname.startsWith("/subscription")) return children;
   const susp = biz.status === "suspended";
   return (

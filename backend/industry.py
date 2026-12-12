@@ -16,7 +16,7 @@ from db import db, NO_ID, new_id, now_iso, audit, clean
 from routes_vouchers import create_voucher
 
 router = APIRouter(prefix="/api")
-Ind = Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing"]
+Ind = Literal["retail", "college", "hospital", "wholesale", "services", "construction", "manufacturing", "events", "hotel"]
 Mode = Literal["billing", "complete"]
 
 

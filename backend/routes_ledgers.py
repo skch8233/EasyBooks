@@ -2,13 +2,14 @@ import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from accounting import GROUPS, GROUP_MAP
 from auth import ADMIN, ANY, WRITE
 from db import db, NO_ID, new_id, now_iso, audit, clean
 
 router = APIRouter(prefix="/api")
+UDYAM_RE = re.compile(r"UDYAM-[A-Z]{2}-\d{2}-\d{7}")
 
 
 class LedgerIn(BaseModel):
@@ -30,6 +31,25 @@ class LedgerIn(BaseModel):
     tds_section: str = ""
     deductee_type: Literal["individual", "huf", "company", "firm", "others"] = "others"
     subgroup_id: Optional[str] = None
+    msme_udyam: str = ""
+    msme_category: Literal["", "micro", "small", "medium"] = ""
+    msme_written_agreement: bool = False
+    msme_agreed_days: Optional[int] = None
+
+    @field_validator("msme_udyam")
+    @classmethod
+    def _udyam(cls, v):
+        v = (v or "").strip().upper()
+        if v and not UDYAM_RE.fullmatch(v):
+            raise ValueError("Udyam number should look like UDYAM-MH-01-0012345 (state code, 2-digit district, 7 digits)")
+        return v
+
+    @field_validator("msme_agreed_days")
+    @classmethod
+    def _days(cls, v):
+        if v is not None and not 0 <= v <= 45:
+            raise ValueError("MSME suppliers must be paid within 45 days at most (MSMED Act s.15). Enter 45 or fewer days.")
+        return v
 
 
 @router.get("/groups")

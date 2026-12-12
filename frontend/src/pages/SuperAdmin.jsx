@@ -147,7 +147,7 @@ const PlanRow = ({ p, onDone }) => {
   return (
     <tr className="border-t" data-testid={`plan-row-${p.key}`}>
       <Td><Input className="h-9" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid={`plan-name-${p.key}`} /><div className="text-xs text-slate-500 mt-1 font-mono">{p.key}</div></Td>
-      <Td>{INDUSTRIES[p.industry]?.short} · {p.mode === "billing" ? "Billing" : "Complete"}</Td>
+      <Td>{INDUSTRIES[p.industry]?.short} · {p.mode === "billing" ? "Billing" : p.mode === "addon" ? "Add-on" : "Complete"}</Td>
       <Td><Input className="h-9 w-28 num" type="number" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} data-testid={`plan-price-${p.key}`} /></Td>
       <Td><Input className="h-9 w-24 num" type="number" value={f.monthly_price} onChange={(e) => setF({ ...f, monthly_price: e.target.value })} data-testid={`plan-monthly-${p.key}`} /></Td>
       <Td><Input className="h-9 w-20 num" type="number" value={f.max_users} onChange={(e) => setF({ ...f, max_users: e.target.value })} data-testid={`plan-users-${p.key}`} /></Td>

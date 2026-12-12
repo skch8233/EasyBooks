@@ -6,7 +6,7 @@ import { errMsg } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { HannusoftLogo, Copyright, MadeBy, EasyTallyLogo } from "@/components/Hannusoft";
+import { HannusoftLogo, Copyright, MadeBy, EasyTallyLogo, EasyTallyWordmark } from "@/components/Hannusoft";
 import { OFFLINE } from "@/lib/offline";
 import { api } from "@/lib/api";
 import { useEffect } from "react";
@@ -56,7 +56,7 @@ export default function Login() {
       </div>
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-full max-w-md fade-up" data-testid="login-form">
-          <EasyTallyLogo className="h-16 w-16 mb-5 lg:hidden" testid="login-mobile-logo" />
+          <EasyTallyWordmark className="h-24 mb-5 lg:hidden" testid="login-mobile-logo" />
           <h2 className="font-heading text-3xl font-bold tracking-tight">Sign in</h2>
           <p className="mt-2 text-slate-500">Enter your email and password to open your books.</p>
           <div className="mt-8 space-y-5">

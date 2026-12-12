@@ -29,7 +29,7 @@ export default function Solutions() {
         <section className="max-w-6xl mx-auto px-5 py-16 grid gap-10 lg:grid-cols-2">
           <div><h2 className="font-heading text-2xl font-bold">What you get</h2>
             <ul className="mt-6 space-y-3">{I.points.map((p) => <li key={p} className="flex gap-3"><CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />{p}</li>)}</ul>
-            {hasModes(industry) && <div className="mt-6 rounded-xl border bg-slate-50 p-4 text-sm text-slate-700" data-testid="solution-modes">Two modes: <b>Billing Only</b> at ₹2,500 + GST / year, or the <b>Complete Accounting & Billing Set</b> at ₹5,000 + GST / year. Switch any time in Settings.</div>}
+            {hasModes(industry) && <div className="mt-6 rounded-xl border bg-slate-50 p-4 text-sm text-slate-700" data-testid="solution-modes">Two modes: <b>Billing Only</b> at ₹2,500 + GST / year, or the <b>Complete Accounting & Billing Set</b> at {industry === "services" ? "₹6,000" : "₹10,000"} + GST / year. Switch any time in Settings.</div>}
           </div>
           <div><h2 className="font-heading text-2xl font-bold">Your daily workflow</h2>
             <ol className="mt-6 space-y-4">{I.flow.map(([t, d], i) => <li key={t} className="flex gap-4"><span className="h-8 w-8 shrink-0 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-sm text-slate-600">{d}</div></div></li>)}</ol>

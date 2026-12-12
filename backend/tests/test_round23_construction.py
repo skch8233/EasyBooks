@@ -32,7 +32,7 @@ def test_industry_and_plan():
     con = d["industries"]["construction"]
     assert con["modes"] == ["complete"]
     prices = {p["key"]: p["price"] for p in con["plans"]}
-    assert prices["construction_complete"] == 10000 and prices["construction_complete_multi"] == 13500
+    assert prices["construction_complete"] == 10000 and prices["construction_complete_multi"] == 15000
     assert requests.post(f"{API}/auth/signup", json={"business_name": "x", "name": "x", "email": f"x{time.time()}@t.in", "password": "Test@1234",
                                                       "industry_type": "construction", "industry_mode": "billing"}).json()["user"]["business_id"]
 

@@ -59,7 +59,7 @@ def test_superadmin_config_accepts_construction(ctx):
 def test_superadmin_plans_list_construction(ctx):
     plans = {p["key"]: p for p in ctx["sup"].get(f"{API}/super/plans").json()}
     assert plans["construction_complete"]["price"] == 10000
-    assert plans["construction_complete_multi"]["price"] == 13500
+    assert plans["construction_complete_multi"]["price"] == 15000
     assert plans["construction_complete"]["industry"] == "construction"
 
 

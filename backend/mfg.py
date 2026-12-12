@@ -109,7 +109,7 @@ async def addon(body: AddonIn, user=Depends(ADMIN)):
     b = await get_business(user["business_id"])
     s = await status(user)
     if body.enable and not s["can_self_enable"] and not s["addon"]:
-        raise HTTPException(402, "The Manufacturing add-on (₹15,000 + GST / year) is switched on by our team after payment. Contact support from the Subscription page.")
+        raise HTTPException(402, "The Manufacturing add-on (₹10,000 + GST / year) is switched on by our team after payment. Contact support from the Subscription page.")
     mods = {**(b.get("modules") or {}), "mfg": body.enable}
     await db.businesses.update_one({"id": b["id"]}, {"$set": {"modules": mods}})
     await audit("business", b["id"], "mfg_addon", user, note="Manufacturing add-on " + ("on (trial)" if body.enable else "off"))

@@ -5,7 +5,7 @@ import { api, errMsg } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { Switch } from "@/components/ui/switch";
 
-const START_OFF = ["ca-audit", "ca-26as", "ca-udin", "ca-gstr9"];
+const START_OFF = ["ca-audit", "ca-26as", "ca-udin", "ca-gstr9", "payables-alerts"];
 export const offNav = (modules) => {
   const on = new Set(Object.values(modules || {}).filter((m) => m.on).flatMap((m) => m.nav));
   return new Set([...Object.values(modules || {}).filter((m) => !m.on).flatMap((m) => m.nav), ...START_OFF.filter((id) => !on.has(id))]);

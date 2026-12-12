@@ -45,7 +45,7 @@ def f():
 def test_plans_and_access():
     d = requests.get(f"{API}/public/industries").json()["industries"]["manufacturing"]
     prices = {p["key"]: p["price"] for p in d["plans"]}
-    assert prices["manufacturing_complete"] == 15000 and prices["mfg_addon"] == 15000
+    assert prices["manufacturing_complete"] == 10000 and prices["mfg_addon"] == 10000
     s, bid = _signup("retail")
     try:
         assert s.get(f"{API}/mfg/boms").status_code == 403

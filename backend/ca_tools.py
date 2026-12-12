@@ -10,11 +10,12 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from accounting import GROUP_MAP
+from modules import module_gate
 from auth import ANY, require_roles
 from db import NO_ID, audit, clean, db, new_id, now_iso
 from routes_reports import _ledgers, _moves, _pl, closing_signed
 
-router = APIRouter(prefix="/api/ca-tools")
+router = APIRouter(prefix="/api/ca-tools", dependencies=[Depends(module_gate)])
 WRITE = require_roles("admin", "accountant", write=True)
 FY = Query(pattern=r"^\d{4}-\d{2}$")
 TAN_RE = re.compile(r"^[A-Z]{4}\d{5}[A-Z]$")
@@ -60,15 +61,21 @@ async def _auto(bid: str, fy: str) -> dict:
     _, bal = await closing_signed(bid, t)
     sales = pl["totals"].get("sales", 0)
     cash40a, cash269 = [], []
+    per_day = defaultdict(lambda: {"amount": 0.0, "vouchers": []})
     for v in vs:
         cash = sum(e.get("credit", 0) - e.get("debit", 0) for e in v["entries"] if grp(e["ledger_id"]) == "cash")
         for e in v["entries"]:
             g, amt = grp(e["ledger_id"]), max(e.get("debit", 0), e.get("credit", 0))
-            if cash > 0 and e.get("debit", 0) > 10000 and g in ("purchase", "direct_expense", "indirect_expense"):
-                cash40a.append({"date": v["date"], "voucher_no": v.get("voucher_no"), "ledger": led[e["ledger_id"]]["name"], "amount": r2(e["debit"])})
+            if cash > 0 and e.get("debit", 0) > 0 and g in ("purchase", "direct_expense", "indirect_expense", "sundry_creditors"):
+                payee = v.get("party_ledger_id") if v.get("party_ledger_id") in led else e["ledger_id"]
+                k = per_day[(v["date"], payee)]
+                k["amount"] += e["debit"]
+                k["vouchers"].append(v.get("voucher_no") or "")
             if g == "loans" and amt > 20000 and any(grp(x["ledger_id"]) == "cash" for x in v["entries"]):
                 cash269.append({"date": v["date"], "voucher_no": v.get("voucher_no"), "ledger": led[e["ledger_id"]]["name"], "amount": r2(amt),
                                 "type": "taken (269SS)" if e.get("credit", 0) else "repaid (269T)"})
+    cash40a = [{"date": d, "payee": led[p]["name"], "voucher_no": ", ".join(sorted(set(x["vouchers"]))), "ledger": led[p]["name"], "amount": r2(x["amount"])}
+               for (d, p), x in sorted(per_day.items()) if x["amount"] > 10000]
     bal_rows = lambda pred: [{"ledger": l["name"], "balance": r2(abs(bal.get(lid, 0)))} for lid, l in led.items() if pred(l) and abs(bal.get(lid, 0)) >= 1]
     statutory = bal_rows(lambda l: l["group"] in ("duties_taxes",) or re.search(r"tds|tcs|pf|esi|professional tax|gst", l["name"], re.I) and l["group"] in ("current_liabilities", "duties_taxes"))
     fixed = bal_rows(lambda l: l["group"] == "fixed_assets")
@@ -102,7 +109,7 @@ def _hints(kind, a):
     if kind == "3cd":
         return {"8": a["audit_44ab"], "13": "Mercantile system (as kept in EASYTALLY BOOKS)", "14": "Lower of cost or net realisable value (confirm)",
                 "18": f"{len(a['fixed_assets'])} fixed asset ledger(s); see Depreciation & Tax for the IT Act block-wise working",
-                "21b": f"{len(a['cash_40a3'])} cash expense payment(s) above ₹10,000", "26": f"{len(a['statutory_dues'])} statutory liability balance(s) open at year end",
+                "21b": f"{len(a['cash_40a3'])} payee-day(s) with cash payments above ₹10,000 in total", "26": f"{len(a['statutory_dues'])} statutory liability balance(s) open at year end",
                 "31": f"{len(a['cash_269'])} cash loan transaction(s) above ₹20,000", "34": f"{len(a['tds'])} TDS ledger(s)",
                 "40": f"Turnover ₹{a['turnover']:,.2f} · GP {a['gp_pct']}% · NP {a['np_pct']}%",
                 "44": f"Registered ₹{a['gst_expenditure'].get('registered', 0):,.2f} · Unregistered ₹{a['gst_expenditure'].get('unregistered', 0):,.2f}"}
@@ -171,10 +178,15 @@ def _num(s):
 
 def parse_26as(name: str, raw: bytes) -> list:
     rows = []
-    if name.lower().endswith((".xlsx", ".xls")):
+    if name.lower().endswith(".xls"):
+        raise HTTPException(400, "Old .xls files can't be read. Open it in Excel and save as .xlsx or CSV, or upload the 26AS text file.")
+    if name.lower().endswith(".xlsx"):
         from openpyxl import load_workbook
-        ws = load_workbook(io.BytesIO(raw), read_only=True, data_only=True).active
-        lines = [[("" if c is None else str(c)) for c in r] for r in ws.iter_rows(values_only=True)]
+        try:
+            ws = load_workbook(io.BytesIO(raw), read_only=True, data_only=True).active
+            lines = [[("" if c is None else str(c)) for c in r] for r in ws.iter_rows(values_only=True)]
+        except Exception:  # noqa: BLE001 - damaged / not really an Excel file
+            raise HTTPException(400, "This Excel file is damaged or not a real .xlsx. Download it again from the portal, or upload the 26AS text / CSV file.") from None
     else:
         text = raw.decode("utf-8", "ignore")
         sep = "^" if text.count("^") > text.count(",") else ","

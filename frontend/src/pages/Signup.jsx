@@ -9,7 +9,7 @@ import { STATES } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { HannusoftLogo, Copyright, EasyTallyLogo } from "@/components/Hannusoft";
+import { HannusoftLogo, Copyright, EasyTallyLogo, EasyTallyWordmark } from "@/components/Hannusoft";
 import { PwMeter, pwProblem } from "@/lib/password";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -56,7 +56,7 @@ export default function Signup() {
       </div>
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-full max-w-xl fade-up" data-testid="signup-form">
-          <EasyTallyLogo className="h-16 w-16 mb-5 lg:hidden" testid="signup-mobile-logo" />
+          <EasyTallyWordmark className="h-24 mb-5 lg:hidden" testid="signup-mobile-logo" />
           <h2 className="font-heading text-3xl font-bold tracking-tight">Create your business account</h2>
           <p className="mt-2 text-slate-500">Already have an account? <Link to="/login" className="text-primary font-medium hover:underline" data-testid="goto-login-link">Sign in</Link></p>
           <div className="mt-8 space-y-2" data-testid="signup-industry-step"><Label>1. Select your industry</Label>

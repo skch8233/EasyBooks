@@ -51,6 +51,7 @@ import AuditSchedules from "@/pages/catools/AuditSchedules";
 import Recon26AS from "@/pages/catools/Recon26AS";
 import UdinRegister from "@/pages/catools/UdinRegister";
 import Gstr9 from "@/pages/catools/Gstr9";
+import PayablesAlerts from "@/pages/PayablesAlerts";
 import AiBooks from "@/pages/AiBooks";
 import GroupsCentres from "@/pages/GroupsCentres";
 import YearClosing from "@/pages/YearClosing";
@@ -66,6 +67,10 @@ import Pharmacy from "@/pages/industry/Pharmacy";
 import Recurring from "@/pages/industry/Recurring";
 import Tds from "@/pages/industry/Tds";
 import ConBilling from "@/pages/industry/ConBilling";
+import Events from "@/pages/industry/Events";
+import HotelTables from "@/pages/industry/HotelTables";
+import HotelKitchen from "@/pages/industry/HotelKitchen";
+import HotelRooms from "@/pages/industry/HotelRooms";
 import ConLabour from "@/pages/industry/ConLabour";
 import MfgDashboard from "@/pages/mfg/MfgDashboard";
 import MfgBoms from "@/pages/mfg/MfgBoms";
@@ -134,6 +139,7 @@ function App() {
             <Route path="ca-tools/26as" element={<Recon26AS />} />
             <Route path="ca-tools/udin" element={<UdinRegister />} />
             <Route path="ca-tools/gstr9" element={<Gstr9 />} />
+            <Route path="alerts/payables" element={<PayablesAlerts />} />
             <Route path="ai-books" element={<AiBooks />} />
             <Route path="groups-centres" element={<GroupsCentres />} />
             <Route path="year-closing" element={<YearClosing />} />
@@ -154,6 +160,10 @@ function App() {
             <Route path="tds" element={<Tds />} />
             <Route path="con/billing" element={<ConBilling />} />
             <Route path="con/labour" element={<ConLabour />} />
+            <Route path="events" element={<Events />} />
+            <Route path="hotel/tables" element={<HotelTables />} />
+            <Route path="hotel/kitchen" element={<HotelKitchen />} />
+            <Route path="hotel/rooms" element={<HotelRooms />} />
             <Route path="mfg" element={<MfgDashboard />} />
             <Route path="mfg/boms" element={<MfgBoms />} />
             <Route path="mfg/orders" element={<MfgOrders />} />
