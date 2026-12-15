@@ -27,7 +27,7 @@ const NewRFQ = () => {
   };
   return (
     <div className="rounded-xl border bg-white p-5 grid gap-4 sm:grid-cols-3 max-w-4xl" data-testid="rfq-form">
-      <div className="space-y-1"><Label>Project *</Label><Sel value={f.project_id} disabled={!!f.pr_id} onChange={(v) => setF({ ...f, project_id: v })} placeholder="Select project" opts={projects.map((p) => [p.id, `${p.code} · ${p.name}`])} testid="rfq-project-select" /></div>
+      {projects.length > 0 && <div className="space-y-1"><Label>Project *</Label><Sel value={f.project_id} disabled={!!f.pr_id} onChange={(v) => setF({ ...f, project_id: v })} placeholder="Select project" opts={projects.map((p) => [p.id, `${p.code} · ${p.name}`])} testid="rfq-project-select" /></div>}
       <div className="space-y-1"><Label>Date</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} data-testid="rfq-date-input" /></div>
       <div className="space-y-1"><Label>Quotes due by</Label><Input type="date" value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} data-testid="rfq-due-input" /></div>
       <div className="sm:col-span-3 space-y-1"><Label>Invite vendors * ({f.vendor_ids.length} selected)</Label>

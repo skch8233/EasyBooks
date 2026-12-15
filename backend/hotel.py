@@ -37,6 +37,7 @@ class MenuIn(BaseModel):
     gst_rate: float = Field(5, ge=0, le=28)
     veg: bool = True
     active: bool = True
+    code: str = Field("", max_length=40)
 
 
 @router.get("/menu")
@@ -49,6 +50,8 @@ async def add_menu(body: MenuIn, user=Depends(WRITE)):
     bid = user["business_id"]
     if await db.hotel_menu.find_one({"business_id": bid, "name_lower": body.name.strip().lower()}):
         raise HTTPException(400, f"{body.name} is already on the menu")
+    if body.code.strip() and await db.hotel_menu.find_one({"business_id": bid, "code": body.code.strip()}):
+        raise HTTPException(400, f"Code {body.code.strip()} is already used by another dish")
     doc = {**body.model_dump(), "name": body.name.strip(), "name_lower": body.name.strip().lower(), "id": new_id(), "business_id": bid, "created_at": now_iso()}
     await db.hotel_menu.insert_one({**doc})
     return clean(doc)
@@ -60,6 +63,8 @@ async def edit_menu(mid: str, body: MenuIn, user=Depends(WRITE)):
     await _get("hotel_menu", bid, mid, "Menu item")
     if await db.hotel_menu.find_one({"business_id": bid, "name_lower": body.name.strip().lower(), "id": {"$ne": mid}}):
         raise HTTPException(400, f"{body.name} is already on the menu")
+    if body.code.strip() and await db.hotel_menu.find_one({"business_id": bid, "code": body.code.strip(), "id": {"$ne": mid}}):
+        raise HTTPException(400, f"Code {body.code.strip()} is already used by another dish")
     upd = {**body.model_dump(), "name": body.name.strip(), "name_lower": body.name.strip().lower()}
     await db.hotel_menu.update_one({"id": mid}, {"$set": upd})
     return {"id": mid, **upd}
@@ -155,7 +160,7 @@ async def send_kot(oid: str, body: KotIn, user=Depends(WRITE)):
         m = menu.get(i.menu_id)
         if not m or not m.get("active", True):
             raise HTTPException(400, "A menu item is not available")
-        lines.append({"line_id": new_id(), "menu_id": m["id"], "name": m["name"], "qty": i.qty, "rate": m["price"], "gst_rate": m["gst_rate"], "veg": m.get("veg", True), "note": i.note})
+        lines.append({"line_id": new_id(), "menu_id": m["id"], "name": m["name"], "qty": i.qty, "rate": m["price"], "gst_rate": m["gst_rate"], "veg": m.get("veg", True), "category": m.get("category", ""), "note": i.note})
     no = await _next(bid, "kot", "KOT")
     kot = {"id": new_id(), "business_id": bid, "number": no, "order_id": oid, "order_no": o["number"], "table_name": o["table_name"], "items": lines,
            "status": "new", "created_by": user["name"], "created_at": now_iso()}

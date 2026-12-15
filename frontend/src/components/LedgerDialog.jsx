@@ -14,14 +14,14 @@ const NATURE_DEFAULT = { asset: "Dr", expense: "Dr", liability: "Cr", income: "C
 
 const F = ({ label, children }) => <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
 
-export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved }) => {
+export const LedgerDialog = ({ open, ledger, groups, onClose, onSaved, defaultGroup }) => {
   const [f, setF] = useState(EMPTY);
   const [tdsSecs, setTdsSecs] = useState([]);
   const [subs, setSubs] = useState([]);
   useEffect(() => { if (open) api.get("/subgroups").then((r) => setSubs(r.data)).catch(() => {}); }, [open]);
   useEffect(() => { if (open) api.get("/tds/config").then((r) => setTdsSecs(r.data.sections)).catch(() => {}); }, [open]);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setF(open && ledger ? { ...EMPTY, ...ledger } : EMPTY); }, [open, ledger]);
+  useEffect(() => { setF(open && ledger ? { ...EMPTY, ...ledger } : { ...EMPTY, ...(defaultGroup ? { group: defaultGroup } : {}) }); }, [open, ledger, defaultGroup]);
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e });
   useGstinAutofill(!open || (ledger && f.gstin === ledger.gstin) ? "" : f.gstin, (d) => setF((x) => ({ ...fillEmpty(x, { name: d.name, address: d.address, phone: d.phone, email: d.email }), state: d.state || x.state })));
   const party = ["sundry_debtors", "sundry_creditors"].includes(f.group);

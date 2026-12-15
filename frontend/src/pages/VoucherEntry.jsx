@@ -21,7 +21,7 @@ import { SIMPLE, emptyItem, emptyLine, fromVoucher } from "@/components/voucher/
 import { FormatPicker, GstMetaFields } from "@/components/GstMetaFields";
 
 const blank = (type, date, ledgers) => ({
-  date, narration: "", reference_no: "", advanced: false,
+  date, narration: "", reference_no: "", invoice_no: "", advanced: false,
   simple: { a: ledgers.find((l) => l.system_key === "cash")?.id || "", b: "", amount: "" },
   lines: [emptyLine(), emptyLine()],
   party: "", account: ledgers.find((l) => l.system_key === (["sales", "credit_note"].includes(type) ? "sales" : "purchase"))?.id || "",
@@ -29,7 +29,7 @@ const blank = (type, date, ledgers) => ({
 });
 
 function buildPayload(type, f) {
-  const base = { voucher_type: type, date: f.date, narration: f.narration, reference_no: f.reference_no, project_id: f.project_id || null, invoice_format: f.invoice_format || "goods", gst_meta: f.gst_meta || {} };
+  const base = { voucher_type: type, date: f.date, narration: f.narration, reference_no: f.reference_no, invoice_no: type === "sales" ? (f.invoice_no || "").trim() : "", project_id: f.project_id || null, invoice_format: f.invoice_format || "goods", gst_meta: f.gst_meta || {} };
   if (ITEM_TYPES.includes(type)) {
     return { ...base, cost_centre_id: f.cost_centre_id || null, location_id: f.location_id || null, party_ledger_id: f.party, account_ledger_id: f.account, gst_type: f.gstType,
       items: f.items.map((i) => ({ ...i, qty: Number(i.qty) || 0, rate: Number(i.rate) || 0, gst_rate: Number(i.gst_rate) || 0 })) };
@@ -59,7 +59,7 @@ export default function VoucherEntry() {
   useEffect(() => { api.get("/cost-centres").then((r) => setCentres(r.data.centres)).catch(() => {}); }, []);
   const [locs, setLocs] = useState([]);
   useEffect(() => { api.get("/stock-locations").then((r) => setLocs(r.data.filter((l) => l.active))).catch(() => {}); }, []);
-  useEffect(() => { api.get("/erp/projects").then((r) => setProjects(r.data)).catch(() => setProjects([])); }, []);
+  useEffect(() => { api.get("/erp/projects").then((r) => setProjects((r.data || []).filter((p) => p.kind !== "event"))).catch(() => setProjects([])); }, []);
   const loadStock = () => api.get("/stock-items").then((r) => setStock(r.data.items)).catch(() => {});
   useEffect(() => { loadStock(); }, []);
 
@@ -102,7 +102,7 @@ export default function VoucherEntry() {
         setF({ ...blank(type, f.date, ledgers), project_id: f.project_id, invoice_format: f.invoice_format });
         return;
       }
-      toast.success(`${VT[type].label} ${data.voucher_no} saved${payload.tds?.action === "deduct" ? ` with TDS ₹${payload.tds.tds}` : ""}`);
+      toast.success(`${VT[type].label} ${data.invoice_no || data.voucher_no} saved${payload.tds?.action === "deduct" ? ` with TDS ₹${payload.tds.tds}` : ""}`);
       const fresh = await api.get("/ledgers");
       setLedgers(fresh.data);
       loadStock();
@@ -141,7 +141,7 @@ export default function VoucherEntry() {
       )}
       {last && !id && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm" data-testid="last-saved-banner">
-          <CheckCircle2 className="h-5 w-5 text-emerald-600" /> Saved <b className="font-mono">{last.voucher_no}</b> for {last.party_name}
+          <CheckCircle2 className="h-5 w-5 text-emerald-600" /> Saved <b className="font-mono">{last.invoice_no || last.voucher_no}</b> for {last.party_name}
           <span className="ml-auto flex gap-2"><WhatsAppButton voucher={last} testid="whatsapp-last-voucher-button" />
           <Button variant="outline" onClick={() => printVoucher(last, settings)} data-testid="print-last-voucher-button"><Printer className="h-4 w-4 mr-1" /> Print</Button></span>
         </div>
@@ -150,12 +150,14 @@ export default function VoucherEntry() {
         <div className="grid gap-5 sm:grid-cols-3">
           <div className="space-y-2"><Label>Voucher No.</Label><div className="h-11 flex items-center rounded-md bg-slate-100 px-3 font-mono text-sm" data-testid="voucher-number">{vno}</div></div>
           <div className="space-y-2"><Label>Date</Label><DateInput value={f.date} onChange={(date) => setF({ ...f, date })} testid="voucher-date-input" /></div>
-          <div className="space-y-2"><Label>{isItem ? "Invoice / Ref No." : "Reference No."}</Label><Input className="h-11" value={f.reference_no} onChange={(e) => setF({ ...f, reference_no: e.target.value })} data-testid="voucher-reference-input" /></div>
+          {type === "sales" ? <div className="space-y-2"><Label>Invoice No.</Label><Input className="h-11 font-mono" value={f.invoice_no} placeholder={vno && vno !== "—" ? `${vno} (auto)` : "Auto"} maxLength={40} onChange={(e) => setF({ ...f, invoice_no: e.target.value })} data-testid="voucher-invoice-no-input" /></div>
+            : <div className="space-y-2"><Label>{type === "purchase" ? "Supplier Invoice No." : isItem ? "Invoice / Ref No." : "Reference No."}</Label><Input className="h-11" value={f.reference_no} onChange={(e) => setF({ ...f, reference_no: e.target.value })} data-testid="voucher-reference-input" /></div>}
         </div>
+        {type === "sales" && <div className="-mt-2 text-xs text-slate-500">Leave Invoice No. blank to use the voucher number. You can change it later; every change is recorded in the audit log.</div>}
         <div className="grid gap-5 sm:grid-cols-3">
-          <div className="space-y-2"><Label>Project (optional)</Label>
+          {projects.length > 0 && <div className="space-y-2"><Label>Project (optional)</Label>
             <select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.project_id || ""} onChange={(e) => setF({ ...f, project_id: e.target.value })} data-testid="voucher-project-select">
-              <option value="">Not tagged (general / head office)</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</select></div>
+              <option value="">Not tagged (general / head office)</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</select></div>}
           {isItem && centres.length > 0 && <div className="space-y-2"><Label>Cost centre (optional)</Label>
             <select className="h-11 w-full rounded-md border px-3 bg-white text-sm" value={f.cost_centre_id || ""} onChange={(e) => setF({ ...f, cost_centre_id: e.target.value })} data-testid="voucher-cost-centre-select">
               <option value="">None</option>{centres.map((c) => <option key={c.id} value={c.id}>{c.category} › {c.name}</option>)}</select></div>}

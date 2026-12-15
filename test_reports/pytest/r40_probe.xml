@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="16" time="14.911" timestamp="2026-12-12T16:44:12.203532+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round40_help_probe" name="test_free_answers[how to make invoice-/voucher/sales]" time="3.528"><failure message="AssertionError: {'articles': [{'id': 'create-invoice', 'title': 'Create a sales invoice', 'path': '/voucher/sales'}, {'id': 'eway', 't...ice show your company name, GSTIN, bank and UPI details or logo, first fill them under Settings &gt; Company, then Save.'}&#10;assert 'ai' == 'help'&#10;  &#10;  - help&#10;  + ai">q = 'how to make invoice', path = '/voucher/sales'
+
+    @pytest.mark.parametrize("q,path", [
+        ("how to make invoice", "/voucher/sales"),
+        ("how to file gstr 3b", "/reports/gstr-3b"),
+        ("GST return filing", "/reports/gstr-3b"),
+        ("how to add stock item", "/stock"),
+        ("payroll salary", "/hr"),
+        ("forgot password", "/forgot-password"),
+    ])
+    def test_free_answers(q, path):
+        r = requests.post(f"{API}help/ask", json={"question": q, "where": "web"}).json()
+&gt;       assert r["source"] == "help", r
+E       AssertionError: {'articles': [{'id': 'create-invoice', 'title': 'Create a sales invoice', 'path': '/voucher/sales'}, {'id': 'eway', 't...ice show your company name, GSTIN, bank and UPI details or logo, first fill them under Settings &gt; Company, then Save.'}
+E       assert 'ai' == 'help'
+E         
+E         - help
+E         + ai
+
+tests/test_round40_help_probe.py:47: AssertionError</failure></testcase><testcase classname="tests.test_round40_help_probe" name="test_free_answers[how to file gstr 3b-/reports/gstr-3b]" time="0.147" /><testcase classname="tests.test_round40_help_probe" name="test_free_answers[GST return filing-/reports/gstr-3b]" time="0.146" /><testcase classname="tests.test_round40_help_probe" name="test_free_answers[how to add stock item-/stock]" time="0.159" /><testcase classname="tests.test_round40_help_probe" name="test_free_answers[payroll salary-/hr]" time="0.132" /><testcase classname="tests.test_round40_help_probe" name="test_free_answers[forgot password-/forgot-password]" time="0.122" /><testcase classname="tests.test_round40_help_probe" name="test_ai_uncovered" time="1.792" /><testcase classname="tests.test_round40_help_probe" name="test_ai_hindi" time="3.049" /><testcase classname="tests.test_round40_help_probe" name="test_ai_offtopic" time="0.833" /><testcase classname="tests.test_round40_help_probe" name="test_ai_off" time="0.830" /><testcase classname="tests.test_round40_help_probe" name="test_ai_hourly_limit" time="0.494" /><testcase classname="tests.test_round40_help_probe" name="test_ticket_anon_needs_contact" time="0.133" /><testcase classname="tests.test_round40_help_probe" name="test_ticket_anon_phone_ok" time="0.152" /><testcase classname="tests.test_round40_help_probe" name="test_ticket_logged_in_business" time="1.305" /><testcase classname="tests.test_round40_help_probe" name="test_admin_guard" time="1.236" /><testcase classname="tests.test_round40_help_probe" name="test_validation" time="0.774" /></testsuite></testsuites>

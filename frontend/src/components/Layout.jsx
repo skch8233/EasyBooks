@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet, AlarmClock, PartyPopper, UtensilsCrossed, ChefHat, BedDouble } from "lucide-react";
+import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet, AlarmClock, PartyPopper, UtensilsCrossed, ChefHat, BedDouble, Printer } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useHotkeys } from "@/hooks/useHotkeys";
 import { MadeBy, Copyright, EasyTallyLogo } from "@/components/Hannusoft";
 import { OFFLINE } from "@/lib/offline";
+import EmployeeHome from "@/pages/EmployeeHome";
 import { ModuleOff, offNav } from "@/components/settings/ModulesSettings";
 import { toast } from "sonner";
 import { errMsg } from "@/lib/api";
@@ -34,6 +35,9 @@ const NAV = [
   { to: "/ca-tools/26as", label: "26AS / AIS reconciliation", icon: FileSearch, id: "ca-26as" },
   { to: "/ca-tools/udin", label: "UDIN register", icon: Stamp, id: "ca-udin" },
   { to: "/ca-tools/gstr9", label: "GSTR-9 / 9C working", icon: FileSpreadsheet, id: "ca-gstr9" },
+  { to: "/practice", label: "Practice management", icon: ClipboardCheck, id: "practice" },
+  { to: "/hr", label: "HR & Payroll", icon: Users, id: "hr" },
+  { to: "/hardware", label: "Hardware setup", icon: Printer, id: "hardware" },
   { to: "/eway-bill", label: "E-way Bill", icon: Package, id: "eway" },
   { to: "/tds-rules", label: "TDS Rules & Warnings", icon: Receipt, id: "tds-rules" },
   { to: "/reports/gstr-3b", label: "GST Returns", icon: Landmark, id: "gst", match: (p) => p.startsWith("/reports/gstr") },
@@ -73,12 +77,12 @@ const MFG_NAV = [
 ];
 
 const GROUPS = [
-  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "events", "hotel-tables", "hotel-kitchen", "hotel-rooms", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers", "ai-books"] },
+  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "hr", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "events", "hotel-tables", "hotel-kitchen", "hotel-rooms", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers", "ai-books"] },
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "groups-centres", "stock", "reminders", "erp"] },
   { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "gst-recon", "tds-rules", "eway", "payables-alerts"] },
-  { id: "catools", label: "CA tools", ids: ["ca-audit", "ca-26as", "ca-udin", "ca-gstr9"] },
-  { id: "admin", label: "Business & settings", ids: ["ca", "approvals", "audit", "settings", "migration", "share-earn", "subscription", "licence", "platform"] },
+  { id: "catools", label: "CA tools", ids: ["ca-audit", "ca-26as", "ca-udin", "ca-gstr9", "practice"] },
+  { id: "admin", label: "Business & settings", ids: ["ca", "approvals", "audit", "settings", "hardware", "migration", "share-earn", "subscription", "licence", "platform"] },
 ];
 const isOn = (n, pathname) => (n.match ? n.match(pathname) : n.to === "/" ? pathname === "/" : pathname.startsWith(n.to));
 
@@ -224,8 +228,9 @@ const PlanBanner = () => {
 
 export default function Layout() {
   const [open, setOpen] = useState(false);
-  const { canWrite, industry } = useApp();
+  const { canWrite, industry, user } = useApp();
   useHotkeys(canWrite && !isBillingOnly(industry));
+  if (user?.role === "employee") return <EmployeeHome />;
   return (
     <div className="min-h-screen lg:pl-64">
       <aside className="no-print hidden lg:block fixed inset-y-0 left-0 w-64 bg-[#0F172A]"><SideNav /></aside>

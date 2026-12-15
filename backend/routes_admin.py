@@ -98,6 +98,8 @@ class RestoreIn(BaseModel):
 @router.get("/settings")
 async def get_settings(user=Depends(ANY)):
     s = await db.settings.find_one({"business_id": user["business_id"]}, NO_ID)
+    if user.get("role") == "employee":
+        return {k: (s or {}).get(k) for k in ("business_id", "company_name", "logo_url")}
     return clean(s)
 
 

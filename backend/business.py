@@ -152,6 +152,8 @@ async def create_business(name: str, owner_email: str, phone: str = "", state: s
     if TEST_RUN.get():
         b["test_run"] = TEST_RUN.get()
     await db.businesses.insert_one(b)
+    if ind in ("retail", "hospital", "hotel"):  # Round 42: counter hardware on by default for counter-billing industries
+        await db.module_settings.update_one({"business_id": b["id"]}, {"$set": {"modules.hardware": True}}, upsert=True)
     await seed_business(b["id"], {"name": name.strip(), "state": state, "gstin": gstin, "phone": phone, "email": owner_email})
     b.pop("_id", None)
     return b

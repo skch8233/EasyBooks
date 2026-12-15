@@ -207,6 +207,8 @@ async def _icai_free(icai: str, mid: str):
 async def apply_five_year(body: ApplyIn, user=Depends(ANY)):
     if (user.get("home_role") or user["role"]) != "admin":
         raise HTTPException(403, "Only the CA firm admin can apply")
+    import ca
+    await ca.require_service_firm(user)
     m = await ensure_membership(user)
     if (m.get("five_year") or {}).get("status") in ("applied", "granted"):
         raise HTTPException(400, "You have already applied" if m["five_year"]["status"] == "applied" else "The 5-year free plan is already active")

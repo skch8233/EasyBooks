@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr
 
 from auth import ANY, ADMIN, ADMIN_WRITE, create_token
-from business import create_business, get_business, status_of
+from business import create_business, get_business, industry_of, status_of
 from db import db, NO_ID, now_iso, audit, clean
 
 router = APIRouter(prefix="/api/ca")
@@ -32,6 +32,15 @@ class AccessIn(BaseModel):
 
 def _home(user):
     return user.get("home_business_id") or user["business_id"], user.get("home_role") or user["role"]
+
+
+SERVICE_ONLY = "Adding CA clients is a Service Agencies feature. Your existing clients keep working, but new clients can be added only from a Service Agencies business."
+
+
+async def require_service_firm(user):
+    b = await get_business(_home(user)[0]) or {}
+    if not b or industry_of(b)[0] != "services":
+        raise HTTPException(403, SERVICE_ONLY)
 
 
 async def _summary(bid: str, role: str, current: str) -> dict:
@@ -88,6 +97,7 @@ async def add_client(body: ClientIn, user=Depends(ANY)):
         raise HTTPException(400, "Invalid GSTIN format")
     if _home(user)[1] == "viewer":
         raise HTTPException(403, "Viewers cannot add client businesses")
+    await require_service_firm(user)
     biz = await create_business(name, user["email"], body.phone, body.state, g)
     await db.settings.update_one({"business_id": biz["id"]}, {"$set": {"business_type": body.business_type}})
     await db.memberships.insert_one({"user_id": user["id"], "business_id": biz["id"], "role": "admin", "added_by": user["id"], "added_at": now_iso()})

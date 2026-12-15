@@ -8,7 +8,7 @@ API = os.environ["REACT_APP_BACKEND_URL"].rstrip("/") + "/api"
 
 def signup(name):
     e = f"test_ca_{uuid.uuid4().hex[:8]}@ex.in"
-    r = requests.post(f"{API}/auth/signup", json={"industry_type": "wholesale", "business_name": name, "name": name, "email": e, "password": "secret12", "state": "27-Maharashtra"})
+    r = requests.post(f"{API}/auth/signup", json={"industry_type": "services", "business_name": name, "name": name, "email": e, "password": "secret12", "state": "27-Maharashtra"})
     assert r.status_code == 200, r.text
     return r.json()["token"], e
 

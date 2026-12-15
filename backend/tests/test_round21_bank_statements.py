@@ -15,7 +15,7 @@ U = uuid.uuid4().hex[:6]
 @pytest.fixture(scope="module")
 def ca():
     s = requests.Session()
-    r = s.post(f"{API}/auth/login", json={"email": "admin@easybooks.in", "password": "Admin@123"})
+    r = s.post(f"{API}/auth/signup", json={"industry_type": "services", "business_name": f"TEST_CAFirm {uuid.uuid4().hex[:6]}", "name": "TEST CA", "email": f"test_ca_{uuid.uuid4().hex[:8]}@ex.in", "password": "secret12", "state": "27-Maharashtra"})
     s.headers.update({"Authorization": f"Bearer {r.json()['token']}"})
     build()
     c = s.post(f"{API}/ca/clients", json={"business_name": f"TEST_BankClient_{U}", "state": "Maharashtra", "business_type": "proprietorship"})

@@ -149,6 +149,16 @@ class FeeIn(BaseModel):
 async def collect_fee(body: FeeIn, user=Depends(WRITE)):
     bid = user["business_id"]
     s = await _get("students", bid, body.student_id)
+    lock = new_id()  # one fee entry per student at a time, so parallel clicks cannot overpay
+    if not await db.students.find_one_and_update({"id": s["id"], "business_id": bid, "fee_lock": None}, {"$set": {"fee_lock": lock}}):
+        raise HTTPException(409, "Another fee entry for this student is being saved. Please try again.")
+    try:
+        return await _collect_fee(body, user, bid, s)
+    finally:
+        await db.students.update_one({"id": s["id"], "fee_lock": lock}, {"$set": {"fee_lock": None}})
+
+
+async def _collect_fee(body, user, bid, s):
     v0 = _student_view(s, (await _paid_map(bid)).get(s["id"], 0))
     if body.amount > v0["balance"] + 0.005:
         raise HTTPException(400, f"Amount is more than the balance fee of {v0['balance']:.2f}")

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AccessCard } from "@/pages/CaClients";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, errMsg, setToken } from "@/lib/api";
@@ -47,6 +48,7 @@ export default function Settings() {
           {isAdmin && <TabsTrigger value="backup" className="px-4 py-2" data-testid="settings-tab-backup">Backup & Restore</TabsTrigger>}
           {<TabsTrigger value="industry" className="px-4 py-2" data-testid="settings-tab-industry">Industry</TabsTrigger>}
           <TabsTrigger value="modules" className="px-4 py-2" data-testid="settings-tab-modules">Modules</TabsTrigger>
+          {isAdmin && !OFFLINE && <TabsTrigger value="ca-access" className="px-4 py-2" data-testid="settings-tab-ca-access">CA access</TabsTrigger>}
           {!OFFLINE && <TabsTrigger value="messaging" className="px-4 py-2" data-testid="settings-tab-messaging">Email & WhatsApp</TabsTrigger>}
           <TabsTrigger value="password" className="px-4 py-2" data-testid="settings-tab-password">My Password</TabsTrigger>
         </TabsList>
@@ -57,6 +59,7 @@ export default function Settings() {
         {isAdmin && <TabsContent value="backup" className="mt-5"><BackupRestore /></TabsContent>}
         {<TabsContent value="industry" className="mt-5"><IndustrySettings /></TabsContent>}
         <TabsContent value="modules" className="mt-5"><ModulesSettings /></TabsContent>
+        {isAdmin && !OFFLINE && <TabsContent value="ca-access" className="mt-5"><AccessCard /></TabsContent>}
         {!OFFLINE && <TabsContent value="messaging" className="mt-5"><MessagingSettings /></TabsContent>}
         <TabsContent value="password" className="mt-5"><Password /></TabsContent>
       </Tabs>

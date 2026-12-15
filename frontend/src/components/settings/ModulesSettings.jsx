@@ -22,7 +22,7 @@ export const ModuleOff = () => (
 export const ModulesSettings = () => {
   const { modules, setModules, isAdmin } = useApp();
   const [busy, setBusy] = useState("");
-  const groups = useMemo(() => Object.entries(modules || {}).reduce((g, [k, m]) => ({ ...g, [m.group]: [...(g[m.group] || []), [k, m]] }), {}), [modules]);
+  const groups = useMemo(() => Object.entries(modules || {}).filter(([, m]) => !m.fixed).reduce((g, [k, m]) => ({ ...g, [m.group]: [...(g[m.group] || []), [k, m]] }), {}), [modules]);
   const flip = async (k, on) => {
     setBusy(k);
     try { const { data } = await api.put("/modules", { modules: { [k]: on } }); setModules(data.modules); toast.success(`${data.modules[k].label} switched ${on ? "on" : "off"}`); }

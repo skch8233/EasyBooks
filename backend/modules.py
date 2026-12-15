@@ -29,6 +29,9 @@ MODULES = {
     "ais_recon": ("26AS / AIS reconciliation", "CA tools", "Import the 26AS / AIS file from the portal and match TDS with the books", ["ca-26as"], None, False),
     "udin": ("UDIN register", "CA tools", "Register of UDINs generated on the ICAI portal for every report you sign", ["ca-udin"], None, False),
     "gstr9": ("GSTR-9 / 9C working", "CA tools", "Annual return tables from the books and the 9C turnover / ITC reconciliation", ["ca-gstr9"], None, False),
+    "hardware": ("Counter hardware", "Billing", "Thermal printer 58/80 mm, barcode scanner and cash drawer for POS, restaurant and pharmacy billing", ["hardware"], None, False),
+    "hr": ("HR & payroll", "Accounting", "Employees, attendance, leave, PF/ESI salary with ECR and ESI files, salary slips and employee self-service logins", ["hr"], None, False),
+    "practice": ("Practice management", "CA tools", "Task allotment, staff timesheets, client fee billing, fee reminders and DSC expiry alerts for your CA clients", ["practice"], None, False),
     "payables_alerts": ("Rule 37 & MSME payment alerts", "GST", "Warn on supplier bills nearing 180 days unpaid (ITC reversal) and MSME 45-day limits with 43B(h) and interest", ["payables-alerts"], None, False),
     "pos": ("POS billing", "Industry", "Fast counter billing with barcode", ["pos"], ["retail"], True),
     "college": ("Students & fees", "Industry", "Student directory and fee collection", ["students"], ["college"], True),
@@ -47,7 +50,7 @@ def _applies(m, ind: str) -> bool:
     return m[4] is None or ind in m[4]
 
 
-FIRM_LEVEL = {"ca_audit", "ais_recon", "udin", "gstr9"}  # CA tools are switched on once by the CA firm and work for every client
+FIRM_LEVEL = {"ca_audit", "ais_recon", "udin", "gstr9", "practice"}  # CA tools are switched on once by the CA firm and work for every client
 
 
 async def _saved(bid):
@@ -57,9 +60,18 @@ async def _saved(bid):
 async def effective(business_id: str, firm_id: str = "") -> dict:
     b = await get_business(business_id) or {}
     ind = industry_of(b)[0] if b else "wholesale"
-    saved, firm = await _saved(business_id), await _saved(firm_id or business_id)
-    return {k: {"label": m[0], "group": m[1], "description": m[2], "nav": m[3], "on": (firm if k in FIRM_LEVEL else saved).get(k, m[5])}
-            for k, m in MODULES.items() if _applies(m, ind)}
+    fid = firm_id or business_id
+    saved, firm = await _saved(business_id), await _saved(fid)
+    fb = b if fid == business_id else (await get_business(fid) or {})
+    service = bool(fb) and industry_of(fb)[0] == "services"  # Round 44: CA features belong to Service Agencies firms only
+    out = {k: {"label": m[0], "group": m[1], "description": m[2], "nav": m[3], "on": (firm if k in FIRM_LEVEL else saved).get(k, m[5])}
+           for k, m in MODULES.items() if _applies(m, ind) and (service or k not in FIRM_LEVEL)}
+    has = False
+    if not service:
+        uids = await db.users.distinct("id", {"business_id": fid})
+        has = bool(uids) and bool(await db.memberships.find_one({"user_id": {"$in": uids}, "business_id": {"$ne": fid}}, {"_id": 1}))
+    out["ca_clients"] = {"label": "CA Clients", "group": "", "description": "", "nav": ["ca"], "on": service or has, "fixed": True, "eligible": service}
+    return out
 
 
 @router.get("/modules")
@@ -75,7 +87,7 @@ class ModulesIn(BaseModel):
 async def set_modules(body: ModulesIn, user=Depends(ADMIN)):
     firm = user.get("home_business_id") or user["business_id"]
     current = await effective(user["business_id"], firm)
-    bad = [k for k in body.modules if k not in current]
+    bad = [k for k in body.modules if k not in current or current[k].get("fixed")]
     if bad:
         raise HTTPException(400, f"Unknown module for this business: {', '.join(bad)}")
     changed = {k: v for k, v in body.modules.items() if current[k]["on"] != v}
@@ -89,7 +101,7 @@ async def set_modules(body: ModulesIn, user=Depends(ADMIN)):
 
 
 GATED = (("/api/ca-tools/audit", "ca_audit"), ("/api/ca-tools/26as", "ais_recon"), ("/api/ca-tools/udin", "udin"), ("/api/ca-tools/gstr9", "gstr9"),
-         ("/api/alerts/payables", "payables_alerts"), ("/api/eway-bills", "eway"), ("/api/gst-recon", "gst_recon"), ("/api/events", "events"), ("/api/hotel", "hotel"))
+         ("/api/alerts/payables", "payables_alerts"), ("/api/eway-bills", "eway"), ("/api/gst-recon", "gst_recon"), ("/api/events", "events"), ("/api/hotel", "hotel"), ("/api/practice", "practice"), ("/api/hr", "hr"))
 
 
 async def module_gate(request: Request, user=Depends(ANY)):
@@ -98,6 +110,8 @@ async def module_gate(request: Request, user=Depends(ANY)):
     if not mid:
         return
     mods = await effective(user["business_id"], user.get("home_business_id") or "")
+    if mid not in mods and mid in FIRM_LEVEL:
+        raise HTTPException(403, f"{MODULES[mid][0]} is a Service Agencies feature")
     if mid not in mods and MODULES[mid][4] is not None:
         raise HTTPException(403, f"{MODULES[mid][0]} is not part of this business's industry")
     if mid in mods and not mods[mid]["on"]:

@@ -28,11 +28,11 @@ def ca():
     return _login("r37ui385b9@test.in", "Test@1234")
 
 
-# Module defaults: CA tools OFF for admin
+# Round 44: CA tools exist only for Service Agencies firms; admin's business is not one
 def test_admin_modules_ca_off(admin):
     m = admin.get(f"{BASE}/modules").json()["modules"]
     for k in ("ca_audit", "ais_recon", "udin", "gstr9"):
-        assert k in m and m[k]["on"] is False and m[k]["group"] == "CA tools"
+        assert k not in m
 
 
 # Module gate on backend: API with module OFF (expect 403 ideally)

@@ -12,7 +12,7 @@ P = {"from_date": "2026-04-01", "to_date": "2027-03-31"}
 
 def signup(name):
     e = f"test_cax_{uuid.uuid4().hex[:8]}@ex.in"
-    r = requests.post(f"{API}/auth/signup", json={"industry_type": "wholesale", "business_name": name, "name": name, "email": e, "password": "secret12", "state": "27-Maharashtra"})
+    r = requests.post(f"{API}/auth/signup", json={"industry_type": "services", "business_name": name, "name": name, "email": e, "password": "secret12", "state": "27-Maharashtra"})
     assert r.status_code == 200, r.text
     return r.json()["token"], e, r.json()["user"]
 

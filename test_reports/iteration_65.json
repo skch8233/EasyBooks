@@ -1,0 +1,34 @@
+{
+  "summary": "Round 41: help ticket fixes (A) and counter hardware module (B). Backend: requested suites test_round40_help + test_round40_help_probe + test_round37_modules all passed (22/22). New file test_round41_help_tickets.py passed 5/5. It checks: an old pw_version token gets 401; a deactivated user's old token gets 401; a logged-in user's 6th ticket in an hour gets 429 while a visitor from the same IP still gets 200; a reply on a ticket with no email is saved with emailed=false and reason 'No email on this ticket'; a reply to a fake email is saved with emailed=false and reason 'saved'; Reply & close sets closed_by; reopen sets closed_by ''; also 422, 404 and the non-superadmin guard. Super Admin UI: the Chat, reply input, Send reply and Reply & close buttons work. Replies show as help-reply-<num>-<i> marked 'not emailed', the warning toast is correct and the input clears. Reopen works and the DB shows closed_by ''. Hardware UI (retail r41ui76ed3e): sidebar Hardware setup opens; 'What works where' is honest. Test print opens a print window with @page size 80mm, or 58mm after switching. Cash drawer serial mode shows 'Not connected yet'. Clicking Connect in headless did nothing: no toast and the status stayed not connected, so nothing is faked. Open drawer now stays disabled. Driver mode shows the instruction text. Scan test shows the code for fast typing and ignores slow typing and 3-char bursts. POS: a fast barcode typed with focus outside the search box adds the item with the toast 'Parle-G 100g added'; an unknown code gives 'No item with barcode 9999999999999'; a barcode or name typed in the search box + Enter still works. Save & print opened a 58mm receipt; with auto-print off no window opened. Module off: the sidebar item is hidden, /hardware shows 'module switched off', outside-box scanning is ignored and the search box still works. Module restored ON.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/help/ticket", "issue": "_who() treats an expired or badly signed JWT as a visitor (jwt.InvalidTokenError is swallowed). A switched-off employee with an EXPIRED old token can still file a visitor ticket by adding an email or phone. That is the same as any visitor, so it is low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Hardware setup > Cash drawer", "issues": ["The 'Open after cash bills only' switch also shows in 'Printer driver setting' mode, but it does nothing there: the driver opens the drawer on every print and afterCashSale returns early for non-serial. Show it only for serial mode, or explain it."]},
+      {"screen": "Super Admin > Help chat ticket", "issues": ["Shows 'No chat' above the support replies when the transcript is empty, which looks odd next to replies.", "closed_by is not shown anywhere in the UI, so 'Reopen clears closed by' can only be checked in the DB."]},
+      {"screen": "POS", "issues": ["An unknown barcode typed in the search box + Enter does nothing (no 'No item with barcode' toast). The outside-box scan does give that toast, so the two paths behave differently.", "The 'scanner' setting (DEFAULTS.scanner) has no switch on the Hardware page."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round41_help_tickets.py", "/app/backend/tests/test_round40_help.py", "/app/backend/tests/test_round40_help_probe.py", "/app/backend/tests/test_round37_modules.py", "/app/test_reports/pytest/r41_help.xml"],
+  "action_items": [
+    "Requirement gap: the hardware module is described as for 'POS, restaurant and pharmacy billing', but useBarcodeScanner, getHw width and afterCashSale are only wired into Pos.jsx and Hardware.jsx. Hotel/restaurant table billing and pharmacy billing do not use the scanner hook, the chosen paper width or the drawer kick. Wire them in, or say in the UI that only POS is covered for now.",
+    "Optional: hide 'Open after cash bills only' in driver mode; show a toast for an unknown barcode typed in the POS search box; show closed_by in the HelpAdmin row."
+  ],
+  "critical_code_review_comments": [
+    "hardware.js useBarcodeScanner listens on window keydown. If focus is in some other input (for example the header search) during a scan, the characters still go into that input while the item is also added. preventDefault only applies to Enter.",
+    "Pos.jsx: when the module is off it prints with '58' fixed; before, the default for a non-hardware POS was probably 80. Confirm this is intended.",
+    "Connect printer swallows NotFoundError silently. That is correct when the user cancels, but give a hint if no ports are available."
+  ],
+  "updated_files": ["/app/backend/tests/test_round41_help_tickets.py"],
+  "success_rate": {"backend": "100% (27/27)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temporary data, all cleaned up: test tickets deleted by id (HLP-00018 and the pytest tickets); TEST user test_r41deact* created in the r41 retail business, then deleted by id; 2 POS sales vouchers SAL/2026-27/0001 and 0002 created in r41ui76ed3e and then CANCELLED (there is no delete endpoint), so they stay as cancelled vouchers. Hardware module switched off and back ON. AI switch left ON. Anil is still active.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a; . ./.env; set +a; REACT_APP_BACKEND_URL=<url> python -m pytest -n 0 -q tests/test_round41_help_tickets.py. The per-user ticket limit test uses the r41 retail admin. Visitor tickets share the test machine's IP (5 per hour), so too many runs per hour can hit 429 and the tests skip. Web Serial: 'serial' in navigator is true in headless Chrome, but requestPort gives NotFoundError (handled silently). The eb_hardware localStorage key holds the hardware settings."
+}

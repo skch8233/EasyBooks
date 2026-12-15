@@ -1,0 +1,54 @@
+{
+  "summary": "Round 42 + Round 41 hardware retest. Backend: 13 Round 42 tests (2 existing + 11 new in test_round42_extended.py). 10 pass, 3 fail on real bugs: (a) a blank-number sale can reuse a custom number that is already taken, (b) the share link and the WhatsApp message use voucher_no, (c) the Sales Register ignores invoice_no. These work: hotel menu blocks a repeated dish code or name on add and edit; duplicate supplier bill numbers are blocked on create and edit, per supplier; GSTR-1 uses invoice_no. Frontend (fresh services, hotel and construction sign-ups, plus admin@easybooks.in read-only): the sales Invoice No. field can be edited, a blank number takes the auto number, a repeated number shows a plain toast, edit loads the invoice number and saves the change with an audit entry, and print shows the custom number. Purchase: 'New supplier' opens the ledger dialog with Sundry Creditors, a repeated supplier bill number shows a toast, and another supplier can use the same number. Sales 'New customer' opens it with Sundry Debtors and selects the new party. The project select and report filter are hidden with no projects and shown for admin. ERP invoice and quotation 'Add client', and hotel credit-mode 'Add client', create the client and select it, but the QuickClient form layout is broken. Hardware page, hotel bill paper width and Help admin all work.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/vouchers (sales, invoice_no blank)", "issue": "Duplicate invoice number. When invoice_no is blank, _insert sets invoice_no = voucher_no without checking for clashes. If a user earlier typed a custom number equal to a future auto number (e.g. SAL/2026-27/0003), the auto sale is saved with the same invoice number. Seen in test_auto_number_after_custom_collision: 2 vouchers with SAL/2026-27/0003. Fix: check the auto number against invoice_no in _insert, then skip to the next seq or return 400. Or block custom numbers that match the voucher series pattern.", "priority": "HIGH"},
+      {"endpoint": "GET /api/reports/register?voucher_type=sales", "issue": "routes_reports.py:185 builds invoice_no as reference_no or voucher_no and ignores the new invoice_no field. The Sales Register (billing-mode column 'Invoice No') shows SAL/... instead of the custom number. Use v.get('invoice_no') or v.get('reference_no') or v['voucher_no'] for sales.", "priority": "HIGH"},
+      {"endpoint": "POST /api/vouchers/{id}/share and GET /api/public/invoice/{token}", "issue": "public.py VOUCHER_FIELDS has no invoice_no, and the share message and subject use v['voucher_no']. The customer's shared link (PublicInvoice PDF) and the WhatsApp/email text show the internal voucher number, not the edited invoice number.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "hotel /menu code uniqueness", "issue": "The code check is exact and case-sensitive ('AB1' vs 'ab1' both allowed). This is fine for numeric barcodes but differs from the case-insensitive name check."},
+      {"endpoint": "approvals path", "issue": "check_numbers only runs in _insert, at approval time. A sales voucher that needs approval is submitted with a duplicate number and fails only when the approver approves it."},
+      {"endpoint": "ERP purchase (BillEditor, PoEditor, Expenses, Purchases)", "issue": "ERP purchase bills, POs, expenses and RFQs require 'Project *' (project_id: str). A business with no projects cannot use these flows. This conflicts with requirement 2 ('no project field until projects exist'). Confirm whether this is intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "QuickClient (ERP DocEditor and hotel OrderPanel)", "issue": "The open form sits inside the 'flex justify-between' label row, next to the 'Client *' or 'Customer' label, inside a half-width column. Its grid sm:grid-cols-[1fr_150px_120px_auto] overflows. In DocEditor the name input is 26px wide and the 'Add' button is covered by the next column, so a normal click times out because the 'Due date' div intercepts it. In the hotel OrderPanel the form runs past the panel and the viewport and pushes the page sideways. Fix: render the form below the label row at full width (e.g. return a fragment and put the form outside the flex row), or stack the grid on narrow containers.", "selector": "[data-testid=invoice-quick-client-form], [data-testid=order-quick-client-form]", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Requirement 1: Add client on every billing screen", "issue": "Recurring Bills (pages/industry/Recurring.jsx) picks a party with no Add client option. The VoucherEntry link reads 'New customer' / 'New supplier' instead of '+ Add client' (minor wording).", "affected_selectors": ["Recurring party select"]},
+      {"flow": "QuickClient GSTIN autofill", "issue": "QuickClient does not use useGstinAutofill and collects no state or address. Requirement 1 asked for the existing GSTIN autofill. Clients added this way in ERP or hotel get no state, which can give the wrong intra/inter GST type for out-of-state clients.", "affected_selectors": ["[data-testid$=quick-client-gstin]"]},
+      {"flow": "Requirement 2: projects only when used", "issue": "The ERP invoice and quotation register (DocRegister.jsx:43) still shows a 'Project' column and the 'Search number, client, project' placeholder when the business has no projects (construction sign-up). Final Accounts (FinalAccounts.jsx:82) always shows the Project select. Reports.jsx counts event-kind projects and VoucherEntry does not, which is inconsistent.", "affected_selectors": ["DocRegister thead", "FinalAccounts project select"]},
+      {"flow": "Requirement 3: invoice number visibility", "issue": "The VoucherDialog header (dialog-voucher-no), the Vouchers/Day Book list, the 'last-saved-banner' and the save toast all show only voucher_no. The custom invoice number is not visible anywhere except the edit form and the print. The history row shows the raw label 'Invoice_no_change' without the old -> new note. On edit, the internal voucher no. is not shown, because the placeholder is hidden once invoice_no is filled in (the Voucher No. box shows the next number only on new).", "affected_selectors": ["[data-testid=dialog-voucher-no]", "[data-testid^=voucher-row-]", "[data-testid=last-saved-banner]"]}
+    ],
+    "design_issues": [
+      {"screen": "ERP DocEditor", "issues": ["Date fields use the browser's native type=date picker, not the shadcn DateInput (pre-existing)."]},
+      {"screen": "Modules", "issues": ["A new hotel/restaurant sign-up has the hardware module OFF by default, so /hardware shows 'This module is switched off'. Consider turning it on by default for hotel, retail and pharmacy."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round42_extended.py", "/app/backend/tests/test_round42_invoice_no.py", "/app/backend/tests/ui_setup_r42.py", "/app/test_reports/pytest/r42.xml"],
+  "action_items": [
+    "Block or avoid duplicate auto invoice numbers when a custom invoice_no already equals the next voucher_no (routes_vouchers._insert).",
+    "Sales Register: use invoice_no for sales rows (routes_reports.py:185).",
+    "Public share link and WhatsApp/email share text: add invoice_no to VOUCHER_FIELDS and use invoice_no or voucher_no in the message and subject (public.py).",
+    "Fix the QuickClient layout: render the form full width below the label row in DocEditor and OrderPanel.",
+    "Add GSTIN autofill (useGstinAutofill) and state to QuickClient.",
+    "Add the Add client option to Recurring Bills.",
+    "Hide the Project column and placeholder in the ERP DocRegister and the Project select in Final Accounts when there are no non-event projects. Decide what ERP purchase/PO/expense screens should do with no projects (project is currently mandatory).",
+    "Show the invoice number in VoucherDialog, the Vouchers list, the save banner and the toast, and show the voucher number small and read-only on the edit screen.",
+    "Still open from iteration_66: useBarcodeScanner still blocks the default action for fast keys (<40ms) in non-scan inputs and never restores them when no Enter follows."
+  ],
+  "critical_code_review_comments": [
+    "check_numbers matches with a case-insensitive regex scan of invoice_no and voucher_no on every save, with no index. Consider storing invoice_no_lower with a compound index (business_id, fy_id, voucher_type, invoice_no_lower).",
+    "On update, check_numbers runs before invoice_no is defaulted. A blank invoice_no on edit skips the duplicate check, which is fine because it keeps the old number.",
+    "QuickClient posts phone (ledger) or mobile (ERP) with no 10-digit validation."
+  ],
+  "updated_files": ["/app/backend/tests/test_round42_extended.py", "/app/backend/tests/ui_setup_r42.py"],
+  "success_rate": {"backend": "77% (10/13; the 3 failures are real bugs)", "frontend": "85% (all flows work; QuickClient layout broken; some requirement gaps)"},
+  "seed_data_creation": "Created 3 TEST_R42UI sign-ups (services, hotel, construction) and 1 support ticket HLP-00022, all deleted by id at the end. pytest suites create and clean up their own TEST_ businesses. No admin@easybooks.in data was changed. Only the deleted test ticket was replied to and closed as admin; the audit_logs entries for that reply/close may remain.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use tests/ui_setup_r42.py to create the 3 test businesses (tokens in /tmp/r42.json); run with 'clean' to delete them. The hotel sign-up needs PUT /api/modules {modules:{hardware:true}} before /hardware. Hardware settings are kept in localStorage per browser context, so set the paper width in the same Playwright run before billing. Hotel billing needs the KOT moved through preparing, ready and served first. The Radix selects (order-mode-select, hw-*-select) need a click on the trigger and then get_by_role('option'). Not re-tested this round (iteration_66 already covered them): POS scanner, Pharmacy print, Weigh button (shown only when a scale is connected).",
+  "rca of the issue": "Duplicate invoice number: the auto invoice_no comes from the counter seq and is never checked against custom numbers. Sales Register and share link: they were written before invoice_no existed and still read voucher_no or reference_no. QuickClient layout: the form replaces the button inside the justify-between label row, so it is squeezed into the leftover space."
+}

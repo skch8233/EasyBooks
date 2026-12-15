@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HelpAdmin } from "@/components/superadmin/HelpAdmin";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card, Pick, Td, Th, useList } from "@/components/industry/common";
 
@@ -204,9 +205,10 @@ export default function SuperAdmin() {
     <div className="space-y-6" data-testid="super-admin-page">
       <div><h1 className="font-heading text-3xl font-extrabold tracking-tight">Super Admin</h1><p className="text-slate-500 mt-1">All organizations, subscriptions, plans and SaaS revenue.</p></div>
       <Tabs defaultValue="overview">
-        <TabsList className="h-auto bg-slate-100 p-1">{[["overview", "Overview"], ["orgs", "Organizations"], ["memberships", "CA memberships"], ["plans", "Subscription plans"], ["payments", "Payments & renewals"], ["licences", "Offline licences"], ["deletions", "Client deletions"], ["share-earn", "Share & Earn payouts"]].map(([v, l]) =>
+        <TabsList className="h-auto bg-slate-100 p-1">{[["overview", "Overview"], ["orgs", "Organizations"], ["memberships", "CA memberships"], ["plans", "Subscription plans"], ["payments", "Payments & renewals"], ["licences", "Offline licences"], ["deletions", "Client deletions"], ["share-earn", "Share & Earn payouts"], ["help", "Help chat"]].map(([v, l]) =>
           <TabsTrigger key={v} value={v} className="px-4 py-2" data-testid={`super-tab-${v}`}>{l}</TabsTrigger>)}</TabsList>
         <TabsContent value="overview" className="mt-5"><Overview /></TabsContent>
+        <TabsContent value="help" className="mt-5"><HelpAdmin /></TabsContent>
         <TabsContent value="orgs" className="mt-5"><Orgs plans={plans || []} /></TabsContent>
         <TabsContent value="plans" className="mt-5"><Plans plans={plans || []} reload={reload} /></TabsContent>
         <TabsContent value="payments" className="mt-5"><Payments /></TabsContent>

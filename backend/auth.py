@@ -59,6 +59,8 @@ async def get_current_user(request: Request) -> dict:
             raise HTTPException(401, "Your access to that client business was removed. Please sign in again.")
         user = {**user, "home_business_id": user["business_id"], "home_role": user["role"], "business_id": bid,
                 "role": m["role"] if m else "viewer", **({} if m else {"support_view": True})}
+    if user.get("role") == "employee" and not (request.url.path.startswith("/api/hr/me") or request.url.path in ESS_PATHS):
+        raise HTTPException(403, "Employee logins can see only their own salary slips and leave")
     if not user.get("is_superadmin") and request.url.path not in UNLOCKED_PATHS:
         st = status_of(await get_business(user["business_id"]) or {})
         if st.get("locked"):
@@ -69,6 +71,9 @@ async def get_current_user(request: Request) -> dict:
 
 UNLOCKED_PATHS = {"/api/auth/me", "/api/financial-years", "/api/billing/status", "/api/billing/plans", "/api/billing/order",
                   "/api/billing/verify", "/api/billing/payments", "/api/licences", "/api/settings", "/api/industry", "/api/ca/businesses", "/api/ca/switch"}
+
+
+ESS_PATHS = {"/api/auth/me", "/api/auth/logout", "/api/auth/change-password", "/api/settings", "/api/industry", "/api/modules", "/api/financial-years", "/api/billing/status"}
 
 
 def require_roles(*roles, write=False):
@@ -141,6 +146,8 @@ async def login(body: LoginIn, request: Request):
     if att and att.get("count", 0) >= 5 and att.get("locked_until", "") > now_iso():
         raise HTTPException(429, "Too many failed attempts. Try again in 15 minutes.")
     user = await db.users.find_one({"email": email}, NO_ID)
+    if user and user.get("role") == "employee" and not user.get("active", True) and verify_password(body.password, user["password_hash"]):
+        raise HTTPException(403, "Your login is switched off. Please ask your employer to give you a login again.")
     if not user or not verify_password(body.password, user["password_hash"]) or not user.get("active", True):
         count = (att.get("count", 0) if att else 0) + 1
         locked = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
@@ -264,7 +271,7 @@ async def update_user(uid: str, body: UserUpdate, user=Depends(ADMIN_WRITE)):
 
 async def check_user_limit(bid: str):
     limit = status_of(await get_business(bid))["max_users"]
-    if await db.users.count_documents({"business_id": bid, "active": True}) >= limit:
+    if await db.users.count_documents({"business_id": bid, "active": True, "role": {"$ne": "employee"}}) >= limit:
         raise HTTPException(400, f"Your plan allows {limit} active users. Upgrade your plan to add more users.")
 
 

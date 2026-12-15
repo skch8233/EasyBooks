@@ -133,7 +133,7 @@ export function fromVoucher(v, s, p = {}, extra = {}) {
   const m = meta(v.gst_meta);
   const items = (v.items || []).map((i) => ({ ...i, unit: i.unit || "", discount: 0, taxable: i.amount, total: i.total }));
   const t = v.totals || { taxable: v.amount, cgst: 0, sgst: 0, igst: 0, total: v.amount };
-  return { fmt: v.invoice_format || "goods", company: s || {}, number: v.voucher_no, date: v.date, status: v.status, gst_type: v.gst_type,
+  return { fmt: v.invoice_format || "goods", company: s || {}, number: v.invoice_no || v.voucher_no, date: v.date, status: v.status, gst_type: v.gst_type,
     buyer: { name: v.party_name, address: p.address, gstin: p.gstin, state: p.state }, ...m, place_of_supply: m.place_of_supply || p.state || s?.state,
     items, totals: { ...t, discount: 0 }, net: t.total, terms: s?.invoice_terms, project: v.project_code ? `${v.project_code} · ${v.project_name}` : "", po_reference: v.reference_no, ...extra };
 }

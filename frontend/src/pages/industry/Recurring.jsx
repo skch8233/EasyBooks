@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { QuickClient } from "@/components/QuickClient";
 import { toast } from "sonner";
 import { Play, Plus } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
@@ -15,7 +16,7 @@ const BLANK = { name: "", party_ledger_id: "", description: "", rate: "", gst_ra
 export default function Recurring() {
   const { canWrite } = useApp();
   const [rows, load] = useList("/recurring");
-  const [ledgers] = useList("/ledgers");
+  const [ledgers, loadLedgers] = useList("/ledgers");
   const [f, setF] = useState(BLANK);
   const parties = (ledgers || []).filter((l) => ["sundry_debtors", "sundry_creditors"].includes(l.group));
   const salesL = (ledgers || []).find((l) => l.group === "sales");
@@ -36,7 +37,7 @@ export default function Recurring() {
       </PageHead>
       {canWrite && <Card className="grid gap-3 md:grid-cols-8 items-end" data-testid="recurring-form">
         <div className="space-y-1 md:col-span-2"><Label className="text-xs">Name</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Monthly SEO retainer" data-testid="recurring-name-input" /></div>
-        <div className="space-y-1 md:col-span-2"><Label className="text-xs">Client</Label><Pick value={f.party_ledger_id} onChange={(v) => setF({ ...f, party_ledger_id: v })} data-testid="recurring-party-select"><option value="">Select client</option>{parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Pick></div>
+        <div className="space-y-1 md:col-span-2"><QuickClient label={<Label className="text-xs">Client</Label>} testid="recurring-quick-client" onAdded={(rec) => { loadLedgers(); setF((x) => ({ ...x, party_ledger_id: rec.id })); }} /><Pick value={f.party_ledger_id} onChange={(v) => setF({ ...f, party_ledger_id: v })} data-testid="recurring-party-select"><option value="">Select client</option>{parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Pick></div>
         <div className="space-y-1"><Label className="text-xs">Amount (before GST)</Label><Input type="number" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} data-testid="recurring-rate-input" /></div>
         <div className="space-y-1"><Label className="text-xs">GST</Label><Pick value={f.gst_type} onChange={(v) => setF({ ...f, gst_type: v })} data-testid="recurring-gst-select"><option value="intra">CGST+SGST</option><option value="inter">IGST</option><option value="none">No GST</option></Pick></div>
         <div className="space-y-1"><Label className="text-xs">First bill date</Label><DateInput value={f.next_date} onChange={(v) => setF({ ...f, next_date: v })} testid="recurring-date-input" /></div>

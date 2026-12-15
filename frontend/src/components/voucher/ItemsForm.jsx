@@ -8,6 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LedgerSelect } from "@/components/LedgerSelect";
+import { LedgerDialog } from "@/components/LedgerDialog";
+import { useList } from "@/components/industry/common";
+import { UserPlus } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { amt, dmy } from "@/lib/format";
 import { computeItems, emptyItem, PARTY_GROUPS } from "./voucherUtils";
@@ -60,10 +63,15 @@ export const ItemsForm = ({ type, ledgers, value, onChange, stock = [], onLedger
     onChange({ ...value, party, gstType: cs && ps ? (cs === ps ? "intra" : "inter") : value.gstType });
   };
 
+  const [addParty, setAddParty] = useState(false);
+  const [groups] = useList("/groups");
   return (
     <div className="space-y-6" data-testid="items-voucher-form">
+      <LedgerDialog open={addParty} ledger={null} groups={groups || []} defaultGroup={isSale ? "sundry_debtors" : "sundry_creditors"} onClose={() => setAddParty(false)}
+        onSaved={(rec) => { setAddParty(false); if (rec?.id) { onLedgerAdded?.(rec); pickParty(rec.id, rec); } }} />
       <div className="grid gap-5 md:grid-cols-3">
-        <div className="space-y-2"><Label>Party (Customer / Supplier / Cash)</Label>
+        <div className="space-y-2"><div className="flex items-center justify-between"><Label>Party (Customer / Supplier / Cash)</Label>
+          <button type="button" onClick={() => setAddParty(true)} className="flex items-center gap-1 text-xs font-medium text-primary hover:underline" data-testid="voucher-add-party-button"><UserPlus className="h-3.5 w-3.5" />{isSale ? "New customer" : "New supplier"}</button></div>
           <LedgerSelect ledgers={ledgers} groups={PARTY_GROUPS} value={value.party} onChange={pickParty} testid="party-ledger-select" placeholder="Select party" />
           {isSale && <GstinPicker mode="ledger" testid="voucher-buyer-gstin" onPicked={(id, rec) => { if (rec) onLedgerAdded?.(rec); pickParty(id, rec); }} />}</div>
         <div className="space-y-2"><Label>{isSale ? "Sales Ledger" : "Purchase Ledger"}</Label>

@@ -32,7 +32,7 @@ def sbi(rows, opening=50000.0):
 
 @pytest.fixture(scope="module")
 def env():
-    r = requests.post(f"{API}/auth/login", json={"email": "admin@easybooks.in", "password": "Admin@123"})
+    r = requests.post(f"{API}/auth/signup", json={"industry_type": "services", "business_name": f"TEST_CAFirm {uuid.uuid4().hex[:6]}", "name": "TEST CA", "email": f"test_ca_{uuid.uuid4().hex[:8]}@ex.in", "password": "secret12", "state": "27-Maharashtra"})
     s = sess(r.json()["token"])
     c = s.post(f"{API}/ca/clients", json={"business_name": f"TEST_BankX_{U}", "state": "Maharashtra", "business_type": "proprietorship"})
     assert c.status_code == 200, c.text

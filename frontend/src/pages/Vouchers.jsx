@@ -74,7 +74,7 @@ export default function Vouchers() {
             {rows.map((r) => (
               <tr key={r.id} onClick={() => setOpen(r.id)} className={`cursor-pointer ${r.status === "cancelled" ? "opacity-60" : ""}`} data-testid={`voucher-row-${r.voucher_no}`}>
                 <td className="font-mono text-xs">{dmy(r.date)}</td>
-                <td className="font-mono text-xs">{r.voucher_no}</td>
+                <td className="font-mono text-xs">{r.invoice_no || r.voucher_no}{r.invoice_no && r.invoice_no !== r.voucher_no && <div className="text-[10px] text-slate-400">{r.voucher_no}</div>}</td>
                 <td><span className={`rounded border px-2 py-0.5 text-xs font-semibold ${VT[r.voucher_type]?.color}`}>{VT[r.voucher_type]?.label}</span></td>
                 <td className="font-medium">{r.party_name}</td>
                 <td className="text-slate-500 truncate max-w-[240px]">{r.narration}</td>

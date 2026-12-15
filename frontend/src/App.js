@@ -71,6 +71,10 @@ import Events from "@/pages/industry/Events";
 import HotelTables from "@/pages/industry/HotelTables";
 import HotelKitchen from "@/pages/industry/HotelKitchen";
 import HotelRooms from "@/pages/industry/HotelRooms";
+import Practice from "@/pages/catools/Practice";
+import Hr from "@/pages/Hr";
+import Hardware from "@/pages/Hardware";
+import { HelpChat } from "@/components/HelpChat";
 import ConLabour from "@/pages/industry/ConLabour";
 import MfgDashboard from "@/pages/mfg/MfgDashboard";
 import MfgBoms from "@/pages/mfg/MfgBoms";
@@ -164,6 +168,9 @@ function App() {
             <Route path="hotel/tables" element={<HotelTables />} />
             <Route path="hotel/kitchen" element={<HotelKitchen />} />
             <Route path="hotel/rooms" element={<HotelRooms />} />
+            <Route path="practice" element={<Practice />} />
+            <Route path="hr" element={<Hr />} />
+            <Route path="hardware" element={<Hardware />} />
             <Route path="mfg" element={<MfgDashboard />} />
             <Route path="mfg/boms" element={<MfgBoms />} />
             <Route path="mfg/orders" element={<MfgOrders />} />
@@ -202,6 +209,7 @@ function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <HelpChat />
       </BrowserRouter>
       <Toaster richColors position="top-right" />
     </AppProvider>

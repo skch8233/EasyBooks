@@ -28,7 +28,7 @@ const ExpenseForm = ({ init, cats, onClose, onSaved }) => {
   const inp = (k, l, t = "text") => <div className="space-y-1"><Label>{l}</Label><Input type={t} step="any" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-testid={`expense-${k}-input`} /></div>;
   return (
     <div className="grid gap-3 sm:grid-cols-3" data-testid="expense-form">
-      <div className="space-y-1"><Label>Project *</Label><Sel value={f.project_id} onChange={(v) => setF({ ...f, project_id: v })} placeholder="Select project" opts={projects.map((p) => [p.id, `${p.code} · ${p.name}`])} testid="expense-project-select" /></div>
+      {projects.length > 0 && <div className="space-y-1"><Label>Project *</Label><Sel value={f.project_id} onChange={(v) => setF({ ...f, project_id: v })} placeholder="Select project" opts={projects.map((p) => [p.id, `${p.code} · ${p.name}`])} testid="expense-project-select" /></div>}
       {inp("date", "Date", "date")}
       <div className="space-y-1"><Label>Category *</Label><Sel value={f.category} onChange={(v) => setF({ ...f, category: v })} placeholder="Select category" opts={cats.map((c) => [c, c])} testid="expense-category-select" /></div>
       {inp("paid_to", "Paid to (person / vendor) *")}

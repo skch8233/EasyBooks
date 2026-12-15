@@ -1,0 +1,39 @@
+{
+  "summary": "Round 40 Help chat + Round 37 HR/Practice small fixes. Requested suites (test_round40_help, test_round37_hr, hr_probe, practice) 36/36 pass. New probe tests/test_round40_help_probe.py 15/16 (only failure: 'how to make invoice' not answered by free bot). AI fallback live (Claude Haiku 5.5): uncovered English, Hindi (Devanagari reply), off-topic polite refusal all OK; AI off -> source none; per-hour limit (seeded 20 fake usage rows for a user) -> 'many AI questions'; anon ticket needs email/phone; logged-in ticket stores business_name; /api/help/admin 401/403 for non-super; close/reopen + 404. UI: /welcome widget, GSTR-3B steps answer, 'Not what I need - ask AI' gives AI answer with AI tag, no ** / #; web ticket form name/mobile/email/message -> toast 'Ticket HLP-xxxxx sent'. In-app (HR owner) answer has 'Open this screen' -> /hr and panel closes; logged-in ticket form shows only message. Employee login can use widget. Super Admin Help chat tab: switch toggles, usage counts, ticket Chat view, Close/Reopen. HR UI: deactivate Anil -> login shows 'Your login is switched off...'; reactivate -> still refused, row shows 'Give login'; Give login again restored (Test@1234); ESS 'LOP taken (incl. absent days)' = 1; DSC table has Valid from; challan says 'due by the 15th of the next month'. 6 AI calls used.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/help/ask", "issue": "Free-bot threshold (score>=4) misses common one-keyword phrasings, which go to paid AI: 'how to make invoice' (score 2), 'invoice', 'how to print bill', 'bill kaise banaye' (keyword is 'banao' only), 'how to add employee', 'stock kaise dekhe', 'how to apply leave' (employee self-service has no article). Also 'how to make bill' returns the WRONG free article (E-way bill, score 4) instead of sales invoice because 'bill' matches both the eway title and keywords."},
+      {"endpoint": "POST /api/help/ticket", "issue": "Ticket number = count_documents()+1: not atomic (concurrent tickets get same number) and reuses numbers after any deletion (observed HLP-00001 issued twice in this run after test cleanup). Use a counter doc with $inc."},
+      {"endpoint": "POST /api/help/admin/tickets/{tid}", "issue": "Sets closed_by even when reopening; minor audit naming."},
+      {"endpoint": "help._who", "issue": "Does not check user.active - a token of a switched-off employee still identifies them for help/ticket (low impact)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Ticket transcript", "issue": "Free-bot answers are sent in the transcript as only the article title (steps dropped), so Super Admin Chat view shows 'Help: File GST returns (GSTR-1, GSTR-3B)' without the steps the user saw. Transcript also keeps the FIRST 30 messages (msgs.slice(1,31)) rather than the latest.", "affected_selectors": ["help-ticket-send", "help-ticket-view-*"]}
+    ],
+    "design_issues": [
+      {"screen": "HR Salary tab", "issues": ["Month field uses the browser's native month picker (input type=month), unlike shadcn date inputs elsewhere"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round40_help_probe.py", "/app/backend/tests/test_round40_help.py", "/app/test_reports/pytest/r40.xml", "/app/test_reports/pytest/r40_probe.xml"],
+  "action_items": [
+    "Improve free-bot matching: add common verbs/synonyms (make/print/banaye/banana/dekhe/employee/leave apply) to keywords or lower the threshold when the top hit clearly wins; make 'bill' prefer create-invoice over eway (e.g. require 'eway/e-way' for the eway article); add an employee self-service 'apply leave / see salary slip' article",
+    "Use an atomic counter for HLP ticket numbers",
+    "Include steps text in ticket transcript for free answers; send the last 30 messages"
+  ],
+  "critical_code_review_comments": [
+    "help.py search(): substring bonus only for words >3 chars, so short Hindi/English words never partially match; one exact keyword = score 2 < threshold 4",
+    "Anon AI limit keyed by IP (client_ip trusts proxy hops) - OK; force_ai lets any user bypass free bot but is capped 20/h",
+    "Ticket rate limit 5/hour per IP - users behind a shared office NAT may hit it"
+  ],
+  "updated_files": ["/app/backend/tests/test_round40_help_probe.py"],
+  "success_rate": {"backend": "98% (51/52)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None kept. Test tickets deleted by id (support_tickets now 0); 20 fake help_usage rows (id TEST_r40lim_*) deleted; Anil deactivated/reactivated and login re-given at r37hress935b1c@test.in / Test@1234 (user active). AI switch left ON. help_usage log rows from real asks remain (normal usage logs).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run probe with: cd /app/backend && set -a; . ./.env; set +a; REACT_APP_BACKEND_URL=<url> python -m pytest -n 0 -q tests/test_round40_help_probe.py (uses 3 live AI calls). The free-answer param 'how to make invoice' fails until matching is improved. Ticket limit is 5/hour per IP - delete created tickets by id.",
+  "rca of the issue": "'how to make invoice' -> tokens {make, invoice}; only 'invoice' matches exactly (2 points), 'make' not a keyword, so score 2 < 4 and it falls through to AI. 'how to make bill' -> eway article gets 'bill' from both title (_tok('Make an e-way bill JSON') includes 'make','bill') = 4 points, beating create-invoice."
+}

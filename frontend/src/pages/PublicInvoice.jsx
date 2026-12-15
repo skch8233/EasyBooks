@@ -20,7 +20,7 @@ export default function PublicInvoice() {
         const { data } = await axios.get(`${API}/${token}`);
         const logo = data.settings.has_logo ? await axios.get(`${API}/${token}/logo`, { responseType: "blob" }).then((r) => blobToDataUrl(r.data)).catch(() => null) : null;
         const qr = await upiQr(data.settings, data.voucher);
-        setTitle(`${data.settings.company_name} · Invoice ${data.voucher.voucher_no}`);
+        setTitle(`${data.settings.company_name} · Invoice ${data.voucher.invoice_no || data.voucher.voucher_no}`);
         setHtml(renderInvoice({ v: data.voucher, s: data.settings, party: data.party, logo, qr }));
       } catch { setErr("This invoice link is invalid or has been removed."); }
     })();

@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 
 export const useList = (url) => {
   const [rows, setRows] = useState(null);
-  const load = useCallback(() => api.get(url).then((r) => setRows(r.data)).catch(() => setRows([])), [url]);
+  const latest = useRef(url);
+  latest.current = url;
+  const load = useCallback(() => api.get(url).then((r) => { if (latest.current === url) setRows(r.data); }).catch(() => { if (latest.current === url) setRows([]); }), [url]);
   useEffect(() => { load(); }, [load]);
   return [rows, load];
 };

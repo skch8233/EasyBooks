@@ -50,7 +50,7 @@ async def gstr1(month: str = MONTH, user=Depends(ANY)):
             for h in HEADS:
                 hk[h] += sign * it.get(h, 0)
         for rate, r in rates.items():
-            row = {"gstin": gstin or "Unregistered", "party": v["party_name"], "voucher_no": v["voucher_no"], "date": v["date"],
+            row = {"gstin": gstin or "Unregistered", "party": v["party_name"], "voucher_no": v.get("invoice_no") or v["voucher_no"], "date": v["date"],
                    "place_of_supply": pos, "rate": rate, "invoice_value": v["totals"].get("total", 0), **{k: _f(x) for k, x in r.items()}}
             if v["voucher_type"] == "credit_note":
                 cdn.append({**row, "note_type": "Credit Note"})

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="5" failures="0" skipped="0" tests="31" time="20.624" timestamp="2026-12-12T16:24:50.118602+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round37_practice_p4" name="test_billed_task_lock_and_delete" time="3.032"><error message="failed on setup with &quot;AssertionError: {&quot;detail&quot;:&quot;Your plan allows 2 active users. Upgrade your plan to add more users.&quot;}&#10;assert 400 == 200&#10; +  where 400 = &lt;Response [400]&gt;.status_code&quot;">@pytest.fixture(scope="module")
+    def ctx():
+        em = f"r37p4f{U}@test.in"
+        r = requests.post(f"{API}auth/signup", json={"business_name": f"TEST_P4 Firm {U}", "name": "CA", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "services"})
+        assert r.status_code == 200, r.text
+        C["emails"].append(em); C["bids"].append(r.json()["user"]["business_id"])
+        s = login(em)
+        cl = []
+        for n in ("TEST_Al", "TEST_Be"):
+            c = s.post(f"{API}ca/clients", json={"industry_type": "wholesale", "business_name": f"{n}{U}", "business_type": "company", "state": "27-Maharashtra"})
+            assert c.status_code == 200, c.text
+            cl.append(c.json()["id"]); C["bids"].append(c.json()["id"])
+        assert s.put(f"{API}modules", json={"modules": {"practice": True}}).status_code == 200
+        out = {"s": s, "cl": cl}
+        for role in ("viewer", "accountant"):
+            e = f"r37p4{role[:3]}{U}@test.in"
+            r = s.post(f"{API}users", json={"name": f"TEST {role}", "email": e, "password": "Test@1234", "role": role})
+&gt;           assert r.status_code == 200, r.text
+E           AssertionError: {"detail":"Your plan allows 2 active users. Upgrade your plan to add more users."}
+E           assert 400 == 200
+E            +  where 400 = &lt;Response [400]&gt;.status_code
+
+tests/test_round37_practice_p4.py:53: AssertionError</error></testcase><testcase classname="tests.test_round37_practice_p4" name="test_admin_only_delete_with_audit" time="0.000"><error message="failed on setup with &quot;AssertionError: {&quot;detail&quot;:&quot;Your plan allows 2 active users. Upgrade your plan to add more users.&quot;}&#10;assert 400 == 200&#10; +  where 400 = &lt;Response [400]&gt;.status_code&quot;">@pytest.fixture(scope="module")
+    def ctx():
+        em = f"r37p4f{U}@test.in"
+        r = requests.post(f"{API}auth/signup", json={"business_name": f"TEST_P4 Firm {U}", "name": "CA", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "services"})
+        assert r.status_code == 200, r.text
+        C["emails"].append(em); C["bids"].append(r.json()["user"]["business_id"])
+        s = login(em)
+        cl = []
+        for n in ("TEST_Al", "TEST_Be"):
+            c = s.post(f"{API}ca/clients", json={"industry_type": "wholesale", "business_name": f"{n}{U}", "business_type": "company", "state": "27-Maharashtra"})
+            assert c.status_code == 200, c.text
+            cl.append(c.json()["id"]); C["bids"].append(c.json()["id"])
+        assert s.put(f"{API}modules", json={"modules": {"practice": True}}).status_code == 200
+        out = {"s": s, "cl": cl}
+        for role in ("viewer", "accountant"):
+            e = f"r37p4{role[:3]}{U}@test.in"
+            r = s.post(f"{API}users", json={"name": f"TEST {role}", "email": e, "password": "Test@1234", "role": role})
+&gt;           assert r.status_code == 200, r.text
+E           AssertionError: {"detail":"Your plan allows 2 active users. Upgrade your plan to add more users."}
+E           assert 400 == 200
+E            +  where 400 = &lt;Response [400]&gt;.status_code
+
+tests/test_round37_practice_p4.py:53: AssertionError</error></testcase><testcase classname="tests.test_round37_practice_p4" name="test_dsc_edit_valid_from" time="0.000"><error message="failed on setup with &quot;AssertionError: {&quot;detail&quot;:&quot;Your plan allows 2 active users. Upgrade your plan to add more users.&quot;}&#10;assert 400 == 200&#10; +  where 400 = &lt;Response [400]&gt;.status_code&quot;">@pytest.fixture(scope="module")
+    def ctx():
+        em = f"r37p4f{U}@test.in"
+        r = requests.post(f"{API}auth/signup", json={"business_name": f"TEST_P4 Firm {U}", "name": "CA", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "services"})
+        assert r.status_code == 200, r.text
+        C["emails"].append(em); C["bids"].append(r.json()["user"]["business_id"])
+        s = login(em)
+        cl = []
+        for n in ("TEST_Al", "TEST_Be"):
+            c = s.post(f"{API}ca/clients", json={"industry_type": "wholesale", "business_name": f"{n}{U}", "business_type": "company", "state": "27-Maharashtra"})
+            assert c.status_code == 200, c.text
+            cl.append(c.json()["id"]); C["bids"].append(c.json()["id"])
+        assert s.put(f"{API}modules", json={"modules": {"practice": True}}).status_code == 200
+        out = {"s": s, "cl": cl}
+        for role in ("viewer", "accountant"):
+            e = f"r37p4{role[:3]}{U}@test.in"
+            r = s.post(f"{API}users", json={"name": f"TEST {role}", "email": e, "password": "Test@1234", "role": role})
+&gt;           assert r.status_code == 200, r.text
+E           AssertionError: {"detail":"Your plan allows 2 active users. Upgrade your plan to add more users."}
+E           assert 400 == 200
+E            +  where 400 = &lt;Response [400]&gt;.status_code
+
+tests/test_round37_practice_p4.py:53: AssertionError</error></testcase><testcase classname="tests.test_round37_practice_p4" name="test_hours_message" time="0.000"><error message="failed on setup with &quot;AssertionError: {&quot;detail&quot;:&quot;Your plan allows 2 active users. Upgrade your plan to add more users.&quot;}&#10;assert 400 == 200&#10; +  where 400 = &lt;Response [400]&gt;.status_code&quot;">@pytest.fixture(scope="module")
+    def ctx():
+        em = f"r37p4f{U}@test.in"
+        r = requests.post(f"{API}auth/signup", json={"business_name": f"TEST_P4 Firm {U}", "name": "CA", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "services"})
+        assert r.status_code == 200, r.text
+        C["emails"].append(em); C["bids"].append(r.json()["user"]["business_id"])
+        s = login(em)
+        cl = []
+        for n in ("TEST_Al", "TEST_Be"):
+            c = s.post(f"{API}ca/clients", json={"industry_type": "wholesale", "business_name": f"{n}{U}", "business_type": "company", "state": "27-Maharashtra"})
+            assert c.status_code == 200, c.text
+            cl.append(c.json()["id"]); C["bids"].append(c.json()["id"])
+        assert s.put(f"{API}modules", json={"modules": {"practice": True}}).status_code == 200
+        out = {"s": s, "cl": cl}
+        for role in ("viewer", "accountant"):
+            e = f"r37p4{role[:3]}{U}@test.in"
+            r = s.post(f"{API}users", json={"name": f"TEST {role}", "email": e, "password": "Test@1234", "role": role})
+&gt;           assert r.status_code == 200, r.text
+E           AssertionError: {"detail":"Your plan allows 2 active users. Upgrade your plan to add more users."}
+E           assert 400 == 200
+E            +  where 400 = &lt;Response [400]&gt;.status_code
+
+tests/test_round37_practice_p4.py:53: AssertionError</error></testcase><testcase classname="tests.test_round37_practice_p4" name="test_viewer_time_own_task_only" time="0.034"><error message="failed on setup with &quot;AssertionError: {&quot;detail&quot;:&quot;Your plan allows 2 active users. Upgrade your plan to add more users.&quot;}&#10;assert 400 == 200&#10; +  where 400 = &lt;Response [400]&gt;.status_code&quot;">@pytest.fixture(scope="module")
+    def ctx():
+        em = f"r37p4f{U}@test.in"
+        r = requests.post(f"{API}auth/signup", json={"business_name": f"TEST_P4 Firm {U}", "name": "CA", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "services"})
+        assert r.status_code == 200, r.text
+        C["emails"].append(em); C["bids"].append(r.json()["user"]["business_id"])
+        s = login(em)
+        cl = []
+        for n in ("TEST_Al", "TEST_Be"):
+            c = s.post(f"{API}ca/clients", json={"industry_type": "wholesale", "business_name": f"{n}{U}", "business_type": "company", "state": "27-Maharashtra"})
+            assert c.status_code == 200, c.text
+            cl.append(c.json()["id"]); C["bids"].append(c.json()["id"])
+        assert s.put(f"{API}modules", json={"modules": {"practice": True}}).status_code == 200
+        out = {"s": s, "cl": cl}
+        for role in ("viewer", "accountant"):
+            e = f"r37p4{role[:3]}{U}@test.in"
+            r = s.post(f"{API}users", json={"name": f"TEST {role}", "email": e, "password": "Test@1234", "role": role})
+&gt;           assert r.status_code == 200, r.text
+E           AssertionError: {"detail":"Your plan allows 2 active users. Upgrade your plan to add more users."}
+E           assert 400 == 200
+E            +  where 400 = &lt;Response [400]&gt;.status_code
+
+tests/test_round37_practice_p4.py:53: AssertionError</error></testcase><testcase classname="tests.test_round37_hr_probe" name="test_pf_esi_ceilings" time="1.981" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-vouchers]" time="0.512" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-ledgers]" time="0.489" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-reports/trial-balance]" time="0.469" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-users]" time="0.477" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-hr/employees]" time="0.485" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-hr/payroll/runs]" time="0.469" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-hr/leaves]" time="0.452" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-practice/tasks]" time="0.465" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-payroll/runs]" time="0.505" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-payroll/staff]" time="0.474" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[put-modules]" time="0.474" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[put-settings]" time="0.487" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[put-industry]" time="0.565" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_blocked[get-audit-logs]" time="0.495" /><testcase classname="tests.test_round37_hr_probe" name="test_ess_me_own_only" time="1.205" /><testcase classname="tests.test_round37_hr_probe" name="test_admin_cannot_use_ess" time="0.098" /><testcase classname="tests.test_round37_hr_probe" name="test_user_limit_excludes_employees" time="0.866" /><testcase classname="tests.test_round37_hr_probe" name="test_duplicate_ess_email_refused" time="0.102" /><testcase classname="tests.test_round37_hr_probe" name="test_leave_rules" time="0.606" /><testcase classname="tests.test_round37_hr_probe" name="test_locks_after_posting" time="1.875" /><testcase classname="tests.test_round37_hr_probe" name="test_future_attendance_and_month" time="0.313" /><testcase classname="tests.test_round37_hr_probe" name="test_deactivated_employee_login" time="0.457" /><testcase classname="tests.test_round37_hr_probe" name="test_negative_net" time="0.277" /><testcase classname="tests.test_round37_hr_probe" name="test_hr_off" time="0.777" /><testcase classname="tests.test_round37_hr_probe" name="test_college_coexist" time="2.039" /></testsuite></testsuites>

@@ -43,6 +43,9 @@ import pwreset
 import construction
 import events
 import hotel
+import practice
+import hr
+import help as helpbot
 import mfg
 import analysis
 import ai_acct
@@ -74,7 +77,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router, migration.router, regsec.router, referrals.router, modules.router, ca_tools.router, payables_alerts.router, events.router, hotel.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router, migration.router, regsec.router, referrals.router, modules.router, ca_tools.router, payables_alerts.router, events.router, hotel.router, practice.router, hr.router, helpbot.router):
     app.include_router(r)
 
 

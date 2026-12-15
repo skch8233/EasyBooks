@@ -1,0 +1,42 @@
+{
+  "summary": "Tested Round 37 Phase 4 part 1, Practice management (backend and UI), and the fix for cancelled events in Budget vs actual. The 16 pytest tests the brief asked for (practice, events, events_edge, modules) all pass. I wrote a new edge-probe file with 10 tests: 8 pass and 2 fail, both minor validation gaps. Checks that held: the module is off by default and every /api/practice/* call returns 403 until it is switched on. A viewer cannot allot tasks, bill, add a DSC or send a reminder. A viewer cannot change a task given to someone else. Billing, tasks, DSC and time for another firm's client are refused. Time for a future date, more than 24 hours in a day, or 0 hours is refused. A DSC with valid_from after valid_to is refused on create. Practice works after the CA switches into a client business: it shows the firm's clients and the bill goes into the firm's books. Four concurrent bill requests for the same task made only 1 bill (run 4 times). UI: every flow in the brief works end to end. That covers the sidebar entry, summary cards, allotting a task, changing status, the red overdue date, the staff filter, timesheet totals by staff and client, and the staff (accountant) view. Billing Beta's unbilled row gave SAL/2026-27/0001 for 29,500 and it showed under Fees due. Remind opened a WhatsApp popup (wa.me forwards to api.whatsapp.com) and Last reminder updated. The Other fee bill gave 1,180. The new DSC showed 'Expired 7 days ago' and the cards updated. Switching the module off hides the menu and /practice shows the switched-off screen. Events: cancelled event EVT/0003 has an open booking of 10,000 (Catering). Budget vs actual shows no booked row and no 'Over by', and cost is 0.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/practice/dsc/{did}", "issue": "Editing a DSC does not check valid_from > valid_to. Create does (practice.py add_dsc), but edit_dsc saves it and returns 200. valid_from also has no date-format check (pattern=DATE); any string up to 10 characters is accepted."},
+      {"endpoint": "POST /api/practice/bills", "issue": "task_ids are not limited to status 'done'. A 'todo' task with a fee can be billed through the API and gets marked billed=True (the UI only offers done tasks). Fee-0 tasks are also marked billed."},
+      {"endpoint": "POST /api/practice/time", "issue": "The 'Viewers cannot enter time' branch never runs: the check above it already handles staff != self. Viewers can enter their own time. Confirm this is intended. Any staff member can also enter time on a task allotted to someone else."},
+      {"endpoint": "PUT /api/practice/tasks/{tid}", "issue": "Admin or accountant can change the client_id or fee of a task that is already billed, so the task stops matching its bill. Consider locking client_id and fee once billed=True."},
+      {"endpoint": "/api/practice (tasks/time/dsc)", "issue": "There are no DELETE endpoints. A task, time entry or DSC entered by mistake cannot be removed."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BillingDsc.jsx Other fee bill", "issue": "bill() catches its own error, so the .then() that clears the description and amount runs even when the bill fails. The user's input is lost after an error.", "selector": "[data-testid='extra-bill-save-button']", "priority": "LOW"},
+      {"component": "BillingDsc.jsx Make fee bill / Remind", "issue": "Buttons are not disabled while the request runs. The server blocks a second bill for the same task, but a double click shows an error toast.", "selector": "[data-testid^='unbilled-bill-']", "priority": "LOW"},
+      {"component": "DscTab", "issue": "There is no Valid from field and no edit or delete of a DSC in the UI, though PUT exists.", "selector": "[data-testid='dsc-form']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Timesheet 30 hours", "issue": "The toast shows the raw Pydantic message 'Input should be less than or equal to 24' with no field name. A friendlier message would help (e.g. 'Hours must be between 0 and 24').", "affected_selectors": ["[data-testid='time-save-button']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_round37_practice_edge.py", "/app/backend/tests/test_round37_practice.py", "/app/test_reports/pytest/r37_practice_edge.xml"],
+  "action_items": [
+    "Add the valid_from <= valid_to check (and pattern=DATE on valid_from) to PUT /api/practice/dsc/{did}",
+    "Refuse to bill tasks that are not done in POST /api/practice/bills (only tasks with fee > 0 and status done)",
+    "Optional: delete endpoints for tasks, time and DSC; lock client and fee on billed tasks; keep the Other fee bill input after a failed save; disable buttons while busy; remove the dead viewer branch in log_time or make it apply"
+  ],
+  "critical_code_review_comments": [
+    "practice.py: _clients() treats every business that any firm user belongs to (other than the firm) as a CA client. A staff member's unrelated personal membership would therefore appear as a 'client'.",
+    "practice.py fees_due(): runs 2 database queries per client ledger (N+1). Fine for a small firm, slow for a large one.",
+    "BillingDsc.jsx remind(): window.open runs after an await, so Safari or strict popup blockers may block it. Chromium allowed it in testing.",
+    "Staff 'Priya' is an accountant, so she can allot and edit every task (FIRM_WRITE). Only the viewer role is limited to changing the status of their own tasks."
+  ],
+  "updated_files": ["/app/backend/tests/test_round37_practice_edge.py (new)"],
+  "success_rate": {"backend": "92% (24/26; 2 failures are minor validation gaps)", "frontend": "100% of the flows in the brief"},
+  "seed_data_creation": "Edge tests sign up TEST_PE firms and clean up by business id. UI run on r37pmui244801: I deleted the task, the 2 time entries and the DSC I added (by id). Left in place: SAL/2026-27/0001 (Beta 29,500, the bill the brief asked for, from the seeded task 'Tax audit 3CD', now billed), SAL/2026-27/0002 (Alpha TEST_Retainer Dec 1,180), 1 reminder for Beta, and the Practice module switched back ON.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && set -a; . ./.env; set +a; REACT_APP_BACKEND_URL=<url> python -m pytest -n 0 -q tests/test_round37_practice*.py. The free plan limits users per business, so the edge test makes 1 staff user and flips its role between viewer and accountant through PUT /users/{id}. Pick = shadcn Select: click the data-testid trigger, then role=option. Practice tabs are buttons named Tasks / Timesheets / Client billing & fees / DSC register. The module switch is module-switch-practice; the off screen is module-off-screen. The UI account now has Beta's 'Tax audit 3CD' billed, so the unbilled list is empty."
+}

@@ -78,7 +78,7 @@ const PRForm = ({ init, onClose, onSaved }) => {
   };
   return (
     <div className="grid gap-3 sm:grid-cols-3" data-testid="pr-form">
-      <div className="space-y-1"><Label>Project *</Label><Sel value={f.project_id} onChange={(v) => setF({ ...f, project_id: v })} placeholder="Select project" opts={projects.map((p) => [p.id, `${p.code} · ${p.name}`])} testid="pr-project-select" /></div>
+      {projects.length > 0 && <div className="space-y-1"><Label>Project *</Label><Sel value={f.project_id} onChange={(v) => setF({ ...f, project_id: v })} placeholder="Select project" opts={projects.map((p) => [p.id, `${p.code} · ${p.name}`])} testid="pr-project-select" /></div>}
       <div className="space-y-1"><Label>Date</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} data-testid="pr-date-input" /></div>
       <div className="space-y-1"><Label>Required by</Label><Input type="date" value={f.required_by} onChange={(e) => setF({ ...f, required_by: e.target.value })} data-testid="pr-required-input" /></div>
       <div className="sm:col-span-3"><ReqLines lines={f.items} setLines={(items) => setF({ ...f, items })} prefix="pr-line" /></div>

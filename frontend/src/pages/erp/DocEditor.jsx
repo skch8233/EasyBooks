@@ -5,6 +5,7 @@ import { Ban, Copy, FileCheck2, Mail, MessageCircle, Printer, Save, Trash2 } fro
 import { api, errMsg } from "@/lib/api";
 import { amt, dmyTime, todayIso } from "@/lib/format";
 import { GstMetaFields } from "@/components/GstMetaFields";
+import { QuickClient } from "@/components/QuickClient";
 import { GstinPicker } from "@/components/GstinPicker";
 import { BLANK_LINE, INVOICE_TEMPLATES, TEMPLATES, computeLines, guessGst, invoiceTotals, loadLogo, loadSignature, printNode } from "@/lib/erp";
 import { useApp } from "@/context/AppContext";
@@ -117,7 +118,7 @@ export default function DocEditor({ kind }) {
           {projects.length > 0 && <div className="space-y-1"><Label>Project <span className="font-normal text-slate-400">(optional)</span></Label>
             <SearchSelect testid={`${kind}-project-select`} value={f.project_id} onChange={pickProject} disabled={st === "finalized"} placeholder="No project (general)"
               options={[{ value: "", label: "No project (general / unallocated)" }, ...projects.filter((p) => !f.client_id || p.client_id === f.client_id || p.id === f.project_id).map((p) => ({ value: p.id, label: `${p.code} · ${p.name}`, sub: p.client_name }))]} /></div>}
-          <div className="space-y-1"><Label>Client *</Label><select className="h-10 w-full rounded-md border px-2 bg-white" value={f.client_id} onChange={(e) => setF({ ...f, client_id: e.target.value, project_id: project && project.client_id !== e.target.value ? "" : f.project_id })} data-testid={`${kind}-client-select`} disabled={st === "finalized"}>
+          <div className="space-y-1">{st !== "finalized" ? <QuickClient erp label={<Label>Client *</Label>} testid={`${kind}-quick-client`} onAdded={(rec) => { setClients((x) => [...x, rec]); setF((x) => ({ ...x, client_id: rec.id, project_id: "" })); }} /> : <Label>Client *</Label>}<select className="h-10 w-full rounded-md border px-2 bg-white" value={f.client_id} onChange={(e) => setF({ ...f, client_id: e.target.value, project_id: project && project.client_id !== e.target.value ? "" : f.project_id })} data-testid={`${kind}-client-select`} disabled={st === "finalized"}>
             <option value="">Select client</option>{clients.map((c) => <option key={c.id} value={c.id} disabled={c.blocked}>{c.company_name}{c.blocked ? " (blocked)" : ""}</option>)}</select>
             {st !== "finalized" && <GstinPicker mode="party" testid={`${kind}-buyer-gstin`} onPicked={(id, rec) => { if (rec) setClients((x) => [...x, rec]); setF((x) => ({ ...x, client_id: id, project_id: x.client_id === id ? x.project_id : "" })); }} />}</div>
           {inv ? <div className="space-y-1"><Label>Due date</Label><Input type="date" className="h-10" value={f.due_date} onChange={set("due_date")} data-testid="invoice-due-input" /></div>

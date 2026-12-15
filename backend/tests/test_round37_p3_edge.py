@@ -28,7 +28,7 @@ def cleanup():
 @pytest.fixture(scope="module")
 def s():
     em = f"r37p3e{U}@test.in"
-    r = requests.post(f"{API}auth/signup", json={"business_name": f"TEST_37P3E {U}", "name": "Owner", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "wholesale"})
+    r = requests.post(f"{API}auth/signup", json={"business_name": f"TEST_37P3E {U}", "name": "Owner", "email": em, "password": "Test@1234", "state": "27-Maharashtra", "industry_type": "services"})
     assert r.status_code == 200, r.text
     C["emails"].append(em); C["bids"].append(r.json()["user"]["business_id"])
     x = requests.Session()

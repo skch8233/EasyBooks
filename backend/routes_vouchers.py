@@ -121,12 +121,37 @@ async def create(v: VoucherIn, user: dict, approved: bool = False, extra: Option
     return await _insert(v, data, fy, user, extra)
 
 
+async def check_numbers(v: VoucherIn, bid: str, fy: dict, party: Optional[str], vid: Optional[str] = None):
+    """Round 42: invoice numbers unique per financial year (sales); supplier bill numbers unique per supplier per year (purchase)."""
+    base = {"business_id": bid, "fy_id": fy["id"], "status": "active", **({"id": {"$ne": vid}} if vid else {})}
+    inv = (v.invoice_no or "").strip()
+    if v.voucher_type == "sales" and inv:
+        rx = {"$regex": f"^{re.escape(inv)}$", "$options": "i"}
+        if await db.vouchers.find_one({**base, "voucher_type": "sales", "$or": [{"invoice_no": rx}, {"invoice_no": {"$in": [None, ""]}, "voucher_no": rx}]}, {"_id": 1}):
+            raise HTTPException(400, f"Invoice number {inv} is already used in {fy['name']}. Enter a different invoice number.")
+    ref = (v.reference_no or "").strip()
+    if v.voucher_type == "purchase" and ref and party:
+        rx = {"$regex": f"^{re.escape(ref)}$", "$options": "i"}
+        if await db.vouchers.find_one({**base, "voucher_type": "purchase", "party_ledger_id": party, "reference_no": rx}, {"_id": 1}):
+            raise HTTPException(400, f"Supplier invoice {ref} of this supplier is already entered in {fy['name']}.")
+
+
 async def _insert(v: VoucherIn, data: dict, fy: dict, user: dict, extra: Optional[dict] = None) -> dict:
-    c = await db.counters.find_one_and_update({"_id": f"{fy['id']}:{v.voucher_type}"}, {"$inc": {"seq": 1}},
-                                              upsert=True, return_document=ReturnDocument.AFTER)
+    await check_numbers(v, user["business_id"], fy, data.get("party_ledger_id"))
+    custom = v.voucher_type == "sales" and (v.invoice_no or "").strip()
+    while True:
+        c = await db.counters.find_one_and_update({"_id": f"{fy['id']}:{v.voucher_type}"}, {"$inc": {"seq": 1}},
+                                                  upsert=True, return_document=ReturnDocument.AFTER)
+        auto = f"{VOUCHER_TYPES[v.voucher_type]}/{fy['name']}/{c['seq']:04d}"
+        if v.voucher_type != "sales" or custom or not await db.vouchers.find_one(
+                {"business_id": user["business_id"], "fy_id": fy["id"], "voucher_type": "sales", "status": {"$ne": "cancelled"},
+                 "invoice_no": {"$regex": f"^{re.escape(auto)}$", "$options": "i"}}, {"_id": 1}):
+            break
     doc = {**data, "id": new_id(), "business_id": user["business_id"], "fy_id": fy["id"], "seq": c["seq"],
            "voucher_no": f"{VOUCHER_TYPES[v.voucher_type]}/{fy['name']}/{c['seq']:04d}",
            "status": "active", "created_by": user["name"], "created_at": now_iso(), "updated_at": now_iso(), **(extra or {})}
+    if v.voucher_type == "sales":
+        doc["invoice_no"] = (v.invoice_no or "").strip() or doc["voucher_no"]
     await db.vouchers.insert_one(doc)
     doc = clean(doc)
     await audit("voucher", doc["id"], "create", user, after=doc)
@@ -154,6 +179,11 @@ async def update_voucher(vid: str, v: VoucherIn, user=Depends(WRITE)):
     if before.get("closing"):
         raise HTTPException(400, "The year-end closing entry cannot be edited. Re-open the year instead.")
     data = await _prepare(v, user["business_id"], vid)
+    await check_numbers(v, user["business_id"], fy, data.get("party_ledger_id"), vid)
+    if v.voucher_type == "sales":
+        data["invoice_no"] = (v.invoice_no or "").strip() or before.get("invoice_no") or before["voucher_no"]
+        if data["invoice_no"] != (before.get("invoice_no") or before["voucher_no"]):
+            await audit("voucher", vid, "invoice_no_change", user, note=f"{before.get('invoice_no') or before['voucher_no']} → {data['invoice_no']}")
     from routes_ledgers import ensure_not_blocked
     old = {e["ledger_id"] for e in before["entries"]} | {before.get("party_ledger_id")}
     await ensure_not_blocked(user["business_id"], [e["ledger_id"] for e in data["entries"] if e["ledger_id"] not in old])

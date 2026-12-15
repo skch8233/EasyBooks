@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ThreeWays } from "@/components/ThreeWays";
+import { PromoVideo } from "@/components/PromoVideo";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowRight, BarChart3, FileText, Landmark, Package, Scale, ShieldCheck, Truck, Users } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -65,6 +66,7 @@ export default function Landing() {
     <PublicShell>
       <div data-testid="landing-page">
         <Hero />
+        <PromoVideo />
         <ThreeWays />
         <section className="max-w-6xl mx-auto px-5 py-20" data-testid="landing-industries">
           <h2 className="font-heading text-3xl font-bold tracking-tight">One core engine. Five industry workspaces.</h2>

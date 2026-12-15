@@ -105,6 +105,8 @@ async def _pnl(bid: str, e: dict) -> dict:
     received = sum(en.get("credit", 0) for v in vs if v["voucher_type"] == "receipt" for en in v["entries"] if en["ledger_id"] == e["client_ledger_id"])
     invoiced_total = sum((v.get("totals") or {}).get("total", 0) for v in vs if v["voucher_type"] == "sales")
     bookings = await db.evt_bookings.find({"business_id": bid, "event_id": e["id"], "status": {"$ne": "cancelled"}}, NO_ID).to_list(2000)
+    if e.get("status") == "Cancelled":
+        bookings = [b for b in bookings if b["status"] == "billed"]
     budget = {b["category"]: b["amount"] for b in e.get("budget", [])}
     cats = list(dict.fromkeys(list(budget) + [b["category"] for b in bookings]))
     rows = []

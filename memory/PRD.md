@@ -346,3 +346,45 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Hotel & Restaurant industry (hotel, 15,000; module "hotel", backend/hotel.py, /api/hotel): menu (GST 5% default), tables with running bills + takeaway, KOT (new→preparing→ready→served, cancel only new), kitchen screen (10s refresh), table bill with discount: paid now (sales + receipt, Restaurant Walk-in Guests), credit to a debtor, or charge to room; rooms (GST 5% ≤₹7,500/night, 18% above), check-in (GRC no.), extras, advances, checkout = one GST room invoice + receipt, due tracked. Pages /hotel/tables, /hotel/kitchen, /hotel/rooms. Tests: test_round37_hotel.py; seed tests/ui_setup_r37ht.py.
 - Room checkout: room nights + extras -> Room Revenue (SAC 996311); restaurant charged to room -> separate invoice to Restaurant Sales (SAC 996331). Table bill claims the order atomically before posting. iteration_61.
 - Round 37 Phase 3 complete. Next: Phase 4 (practice management + HR).
+
+## Round 37 Phase 4 part 1 — Practice management (Dec 2026)
+- Module "practice" (CA tools, firm-level, default OFF; server-gated). backend/practice.py /api/practice: meta (firm clients from memberships, firm staff), tasks (allot, due, fee, status; staff may only move own task status; overdue), timesheets (own time; admin for others; ≤24h/day; no future), unbilled done tasks -> fee bill = sales voucher in firm books (Professional Fees, SAC 998221, per-client debtor ledger), fees due + WhatsApp reminder link with log, DSC register (expired / expiring ≤30 days / ok), summary cards.
+- Frontend /practice (pages/catools/Practice.jsx, components/practice/*). Cancelled event Budget tab now excludes open bookings.
+- Tests: test_round37_practice.py; seed tests/ui_setup_r37pm.py.
+- Practice follow-ups: billed task client/fee locked; Admin-only delete of tasks (not billed), time entries, DSCs with audit log; DSC edit on screen with Valid from; bill/Remind buttons lock while busy; plain >24h message; viewers log time only on their own tasks.
+
+## Round 37 Phase 4 part 2 — HR & Payroll (Dec 2026)
+- Module "hr" (any business, default OFF). backend/hr.py /api/hr. Employees = existing payroll staff collection (db.staff) + emp code, PAN, UAN, ESIC no, PF/ESI flags. Attendance stored in the site-attendance collection (con_attendance, project_id "__hr__"): P/A/H/L/WO. Leave CL 12/SL 12/EL 15 per FY + LOP; apply/approve/reject; approved leave marks attendance; overlap and balance checks.
+- Salary run (db.payroll_runs kind=hr, one per month incl. college runs): paid days = days − absent − LOP − ½ half days; PF 12% on basic up to ₹15,000 (EPS 8.33%, EPF 3.67%); ESI 0.75%/3.25% when monthly gross ≤ ₹21,000; posts Staff Salary + Employer PF & ESI vs bank, PF Payable, ESI Payable, deductions payable. Attendance/leave locked once posted. EPFO ECR 2.0 text file, ESIC upload xlsx, PF challan amounts (A/c 1/2/10/21). Printable salary slips.
+- Employee self-service: role "employee" login (Admin creates; no plan seat) sees only own slips, leave balance and leave requests; server blocks every other API (auth.ESS_PATHS). Frontend Layout renders EmployeeHome for employees.
+- Tests: test_round37_hr.py; seed tests/ui_setup_r37hr.py.
+- HR/Practice fixes (iteration_63 all pass): inactive employee's login switched off (and name synced); negative net pay blocks salary run; login status refreshes after Give login; employee logins get only company name/logo from /api/settings; leave across 31 March split into two requests and balances counted per FY overlap; deleted task name kept on time entries; time on billed tasks cannot be deleted (button hidden); useList ignores stale responses.
+- Next: Help Chatbot (Round 40).
+- Small fixes: inactive employee login says "Your login is switched off"; reactivating an employee does not re-enable the old login (Admin gives login again); LOP taken includes absent days (half day 0.5); DSC table shows Valid from; challan "15th"; 31-March leave split saved all-or-nothing.
+
+## Round 40 — Help chatbot (Dec 2026)
+- backend/help.py /api/help: 26 built-in help articles (steps + app link) with keyword search = free answers; fallback to Claude Haiku 5.5 (claude-haiku-5-5, EMERGENT_LLM_KEY via emergentintegrations stream_message) answering only about EASYTALLY BOOKS in Hindi/English; never in offline mode (OFFLINE_MODE=1 -> free bot only); AI limited 20/hour per user or IP; "Not what I need - ask AI"; Talk to support -> support_tickets (HLP-00001) with transcript; Super Admin tab "Help chat": AI on/off switch (platform_settings help), 30-day usage counts, tickets with chat and close/reopen.
+- Frontend: components/HelpChat.jsx floating widget on website and inside the app (rendered in App.js); superadmin/HelpAdmin.jsx. Tests: test_round40_help.py.
+- Help fixes (iteration_64): better free-bot matching (make/print/banaye, employee self-service article, e-way needs "eway"), atomic HLP ticket counter (counters.help_ticket), transcript keeps steps and the latest 30 messages.
+- Help follow-ups: reopen clears closed_by; switched-off / old-session users cannot raise tickets; ticket limit 5/h per logged-in user (per connection only for visitors); Super Admin reply on a ticket (saved in replies[], emailed via platform email when the ticket has an email; Reply & close).
+
+## Round 41 part 1 — Counter hardware (Dec 2026)
+- Module "hardware" (Billing group, default OFF, nav Hardware setup). lib/hardware.js: per-computer settings (localStorage), keyboard-wedge scanner hook (>=4 chars <40ms + Enter) used on POS to add items instantly, ESC/POS drawer kick (1B 70 00 19 FA) over Web Serial (Chrome/Edge desktop; offline Electron app enabled via select-serial-port + serial permission handlers in offline/desktop/main.js), or "printer driver" mode. Thermal receipt 58/80 mm with @page size; auto-print switch; drawer opens after cash bills. pages/Hardware.jsx shows what works where, test print, connect/open drawer, scan test. Seed tests/ui_setup_r41.py.
+- Next: weighing scale, then restaurant KOT printers.
+- Round 41 parts 2-4: weighing scale (Web Serial line parser kg/g, live reading, POS "Weigh" sets fractional qty); restaurant printing per counter (hardware setting kot: off / send = print KOT on the waiter's counter / kitchen = Kitchen Orders screen auto-prints new KOTs; category filter for bar/kitchen printers; table bill thermal print + drawer after cash); hotel menu "Code / barcode" so scans add dishes on Tables & Billing; pharmacy sells through POS so it uses the same scanner/printer/drawer. Minor: scans no longer type into other boxes (fast keys blocked, leaked first char removed), scanner on/off switch, clear "no device found" hint, ticket view shows "closed by" and hides "No chat" when replies exist; two cancelled test bills removed.
+
+## Round 42 (Dec 2026) — user-reported fixes
+- Sales invoice number is editable, unique per financial year, and changes are written to the audit log. A blank number takes the next auto number and skips any number already used. The custom number is used on print, GSTR-1 and the shared link and message.
+- A supplier bill number cannot be repeated for the same supplier in a financial year.
+- Add client from sales/purchase entry (LedgerDialog), ERP invoice/quotation and hotel credit bill (QuickClient).
+- Project select and report filter are hidden when there are no projects.
+- Hotel dish barcode code is unique. The Masala dosa 400 was a duplicate dish name.
+- Open: Sales Register still shows the voucher no.; Recurring has no Add client; QuickClient has no GSTIN autofill or state; ERP register / Final Accounts project column; invoice no. not shown in lists, dialog or toast; scanner fast-key edge case; ERP purchase flows require a project.
+
+## Round 42 follow-ups, 43 and 44 (Dec 2026)
+- R42 items: Sales Register invoice no. (also shown in Complete Set mode), ERP purchase/expense forms work without a project, Recurring Add client, QuickClient GSTIN autofill + state/address, project column/select hidden without projects, invoice no. in list/dialog/toast/history (old → new), scanner keeps fast typing and ignores Ctrl/Alt/Cmd shortcuts, hardware on by default for retail/hospital/hotel.
+- R43: home-page promo reel (PromoVideo.jsx, poster /promo-poster.jpg, lazy, muted on scroll).
+- R44: CA Clients, CA tools, Practice and five-year CA membership only for Service Agencies firms (modules.effective, ca.require_service_firm). Existing clients are kept with a note. "CA access" (invite your own CA) is now a Settings tab in every industry.
+- Races fixed: practice fee bill atomic claim; college fee per-student lock.
+- Preview MongoDB has a 1024 open-files limit and crashes under parallel pytest. Run the suite one file at a time (test_reports/run_seq.sh).
+- Open: voucher search by invoice no.; ERP purchase/expense register Project column; hotel credit quick-client width; audit written before update; lock expiry; bad-checksum GSTIN on ledger save.

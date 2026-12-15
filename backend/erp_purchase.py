@@ -79,6 +79,10 @@ async def _set_status(kind: str, did: str, user: dict, status: str, note: str = 
 
 
 async def _proj_snap(pid: str, bid: str) -> dict:
+    if not pid:
+        if await db.erp_projects.find_one({"business_id": bid}, {"_id": 1}):
+            raise HTTPException(400, "Choose a project")
+        return {"project_id": "", "project_name": "", "project_code": "", "project_location": ""}
     p = await get_project(pid, bid)
     return {"project_id": pid, "project_name": p["name"], "project_code": p["code"], "project_location": p.get("location", "")}
 
@@ -92,7 +96,7 @@ class ReqLine(BaseModel):
 
 
 class PRIn(BaseModel):
-    project_id: str
+    project_id: str = ""
     date: str = Field(pattern=DATE)
     required_by: str = ""
     items: List[ReqLine] = Field(min_length=1)
@@ -169,7 +173,7 @@ async def delete_pr(did: str, user=Depends(erp("delete"))):
 
 # ================= RFQ, vendor quotations, comparative statement =================
 class RFQIn(BaseModel):
-    project_id: str
+    project_id: str = ""
     pr_id: Optional[str] = None
     date: str = Field(pattern=DATE)
     due_date: str = ""
@@ -333,7 +337,7 @@ async def rfq_to_po(did: str, user=Depends(erp("create"))):
 class POIn(BaseModel):
     number: str = ""
     date: str = Field(pattern=DATE)
-    project_id: str
+    project_id: str = ""
     vendor_id: str
     rfq_id: Optional[str] = None
     delivery_date: str = ""
@@ -526,7 +530,7 @@ class BillLine(Line):
 
 class BillIn(BaseModel):
     vendor_id: str
-    project_id: str
+    project_id: str = ""
     po_id: Optional[str] = None
     grn_ids: List[str] = []
     vendor_invoice_no: str = Field(max_length=40)
@@ -700,7 +704,7 @@ async def delete_bill(did: str, user=Depends(erp("delete"))):
 
 # ================= Expenses =================
 class ExpenseIn(BaseModel):
-    project_id: str
+    project_id: str = ""
     date: str = Field(pattern=DATE)
     category: str = Field(min_length=1, max_length=60)
     paid_to: str = Field(min_length=1, max_length=150)

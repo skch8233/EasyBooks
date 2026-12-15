@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="10" time="8.287" timestamp="2026-12-12T16:09:44.651852+00:00" hostname="agent-env-791b9ae1-b059-4d64-a811-a4045fcba215"><testcase classname="tests.test_round37_practice_edge" name="test_gate_off_all_endpoints" time="3.304" /><testcase classname="tests.test_round37_practice_edge" name="test_viewer_cannot_write" time="0.575" /><testcase classname="tests.test_round37_practice_edge" name="test_staff_cannot_edit_others_tasks" time="0.965" /><testcase classname="tests.test_round37_practice_edge" name="test_cross_firm_refused" time="0.681" /><testcase classname="tests.test_round37_practice_edge" name="test_time_validation" time="1.166" /><testcase classname="tests.test_round37_practice_edge" name="test_dsc_validation" time="0.207" /><testcase classname="tests.test_round37_practice_edge" name="test_dsc_edit_validation" time="0.150"><failure message="AssertionError: edit accepted valid_from &gt; valid_to: 200&#10;assert 200 == 400&#10; +  where 200 = &lt;Response [200]&gt;.status_code">ctx = {'s': &lt;requests.sessions.Session object at 0xfce663e9b6d0&gt;, 'cl': ['c5f551df-da22-4dcb-91e4-a426ee7ec4a9', 'b72c1c2e-c...050-a03f-024c1282c7fe'], 'em': 'r37peAec063f@test.in', 's2': &lt;requests.sessions.Session object at 0xfce671950d90&gt;, ...}
+
+    def test_dsc_edit_validation(ctx):
+        """PUT /dsc should apply the same valid_from&lt;=valid_to rule as POST."""
+        s, (a, b) = ctx["s"], ctx["cl"]
+        d = s.post(f"{API}practice/dsc", json={"client_id": a, "holder_name": "TEST_E", "valid_to": "2028-01-01"}).json()
+        r = s.put(f"{API}practice/dsc/{d['id']}", json={"client_id": a, "holder_name": "TEST_E", "valid_from": "2029-01-01", "valid_to": "2028-01-01"})
+&gt;       assert r.status_code == 400, f"edit accepted valid_from &gt; valid_to: {r.status_code}"
+E       AssertionError: edit accepted valid_from &gt; valid_to: 200
+E       assert 200 == 400
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_round37_practice_edge.py:152: AssertionError</failure></testcase><testcase classname="tests.test_round37_practice_edge" name="test_switched_into_client" time="0.478" /><testcase classname="tests.test_round37_practice_edge" name="test_double_bill_race" time="0.328" /><testcase classname="tests.test_round37_practice_edge" name="test_bill_unfinished_task" time="0.332"><failure message="AssertionError: todo task billed: 200&#10;assert 200 == 400&#10; +  where 200 = &lt;Response [200]&gt;.status_code">ctx = {'s': &lt;requests.sessions.Session object at 0xfce663e9b6d0&gt;, 'cl': ['c5f551df-da22-4dcb-91e4-a426ee7ec4a9', 'b72c1c2e-c...050-a03f-024c1282c7fe'], 'em': 'r37peAec063f@test.in', 's2': &lt;requests.sessions.Session object at 0xfce671950d90&gt;, ...}
+
+    def test_bill_unfinished_task(ctx):
+        """Probe: API lets a not-done task be billed (UI only offers done tasks)."""
+        s, (a, b) = ctx["s"], ctx["cl"]
+        m = s.get(f"{API}practice/meta").json()
+        t = s.post(f"{API}practice/tasks", json={"client_id": a, "title": "TEST_todo", "assigned_to": m["me"], "due_date": T, "fee": 300}).json()
+        r = s.post(f"{API}practice/bills", json={"client_id": a, "date": T, "task_ids": [t["id"]]})
+&gt;       assert r.status_code == 400, f"todo task billed: {r.status_code}"
+E       AssertionError: todo task billed: 200
+E       assert 200 == 400
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_round37_practice_edge.py:187: AssertionError</failure></testcase></testsuite></testsuites>

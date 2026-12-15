@@ -733,3 +733,53 @@ User's words: "also build a ai based chatbox which solve the user problems relat
   - Colleges, Hospitals, Hotel & Restaurant, Event Management: ₹22,500
   - Billing Only, if it has a 3–8 user plan: ₹3,750
   Applies to everyone from now. Super Admin can still edit.
+
+---
+## START NOW — Round 37 Phase 4 + Round 40 (user's words)
+"Practice Management: Add task allotment, staff timesheets, client billing, fee reminders and DSC expiry alerts"
+"HR & Payroll: Add attendance, leave, PF, ESI, salary slips and employee self-service"
+"Help Chatbot: Add the free help bot with AI backup and a Talk to Support button"
+- Build them as written in the Phase 4 section and the Round 40 section above, in this order: Practice Management, then HR & Payroll, then the Help Chatbot. Report after each.
+- Also fix: a cancelled event's Budget vs actual tab should leave out its open bookings, the same way the Cost card does.
+
+## Round 41 (queued after the Help Chatbot) — Hardware
+User's words: "Hardware: thermal printer, barcode scanner, weighing scale, cash drawer."
+- A switchable module for POS, restaurant and pharmacy billing.
+- Thermal printer: 58mm and 80mm bill and KOT print layouts.
+- Barcode scanner: USB/Bluetooth scanners that type like a keyboard, adding items instantly on the billing screens.
+- Weighing scale: reads weight from a serial/USB scale. In the browser this uses Chrome/Edge desktop serial access; in the offline Windows app, a direct serial connection.
+- Cash drawer: opens through the receipt printer's drawer-kick signal (the offline app sends it directly; online, through the printer driver setting, where the browser allows it).
+- State clearly on screen what works in the browser and what needs the offline app. Never fake a hardware connection.
+- USER: "ok do it". Build order default: kirana/retail counter first (scanner, thermal printer, cash drawer), then weighing scale, then restaurant KOT printers.
+
+## Phase 5 addition — ITR JSON (user's words)
+"also add the option to file ready made itr with json generate option"
+- Build ready-made ITR preparation from the books. Generate the JSON file in the official CBDT/Income Tax e-filing JSON schema for the relevant AY, so the user can upload it on the e-filing portal (incometax.gov.in → e-File → Income Tax Return → upload JSON).
+- Validate it against the official schema before download. Show errors in plain words.
+- Pull from the books: P&L, balance sheet, 3CD/tax audit data, 26AS/AIS reconciliation, TDS and advance tax.
+- No direct filing. Live e-filing needs ERI registration with the Income Tax Department; list this in the gap report.
+- USER DECISION: "itr 3 to 6 as per client legal structure". Build ITR-3, ITR-4, ITR-5 and ITR-6. The software picks the right form from the client business's legal structure: individual/HUF with business income → ITR-3, or ITR-4 if eligible for presumptive tax (44AD/44ADA/44AE) and the user opts for it; partnership firm, LLP, AOP or BOI → ITR-5; company → ITR-6. The user can see why that form was chosen and can override it where the law allows.
+
+---
+## Round 42 — START NOW (all industries). User's words:
+"do some changes in all type of industry add cliet feature should there at invoice andsales voucher upside the client column and till user not created the project till then no project needed in invoice or voucher genertion project related every thing should be use when user create project in its descreation and when we edit sales voucher in place of invoice number voucher number shows and which cant bechange it should be invoice number which can be edit"
+1. "Add client": on EVERY invoice and sales voucher screen in every industry (including POS, ERP invoices, event, hotel, college and hospital billing where a client/party is picked), put an "+ Add client" option right above the client/party field. It creates the customer ledger (with the existing GSTIN autofill) and selects it at once.
+2. Projects only when used: until the business has created at least one project, NO project field, column, filter or prompt appears anywhere in invoice or voucher creation or editing, or in invoice/voucher lists, in any industry. Once projects exist, the project field is optional (as built before). Check every screen, because the user still sees it.
+3. Invoice number when editing: editing a sales voucher must show the INVOICE NUMBER, editable, not the internal voucher number, which is locked. Keep the voucher number internal and read-only (it can show small). Block duplicate invoice numbers within the financial year with a plain message. Audit-log the change. Apply this to purchase bills' supplier invoice numbers too.
+Reproduce each issue first, fix it, and recheck the same steps in at least 3 industries.
+
+## Round 43 (right after Round 42) — Promotional video on the website
+User's words: "add this promotional vedio also on site"
+Video URL (30-second reel, 1080p MP4): https://customer-assets-m6fa6gv7.emergentagent.net/job_bharat-books-10--8pob58tc/artifacts/38d9a1ed9bfce52a_EasyTally%20Books%20%E2%80%94%2030s%20Reel%20%281080p%29.mp4
+- Show it prominently on the website home page, near the top, below the hero: a "See EasyTally Books in 30 seconds" section.
+- Playback: plays muted on scroll, with play/pause and sound controls, and loads lazily so the page stays fast.
+- A poster frame appears before it plays. It must look good on phones.
+- The public URL may be used directly for the video source. Light theme.
+
+## Round 44 (after Round 43) — CA Clients only for service-sector businesses
+User's words: "optiont add ca client should be eligble only for service sector organization not for all organzation"
+- The CA Clients section and its "Add client" option appear ONLY for businesses in the Service Agencies (service sector) industry. Every other industry hides it from the menu, and the server refuses it.
+- This covers adding CA clients, the client switcher for CA-created clients, CA tools that work across clients, Practice Management and CA membership features.
+- Unaffected: a normal business giving its own CA access by email still works in every industry, because that is the client inviting the CA.
+- USER CONFIRMED: "A business inviting its own CA by email will still work in every industry yes it should work".
+- Existing non-service businesses that already have CA clients (USER CHOSE option a: "Keep their existing clients working, but block adding new ones (safest)"): their existing clients keep working, but they cannot add new CA clients. A short note explains that this is a Service Agencies feature. No data is ever deleted.

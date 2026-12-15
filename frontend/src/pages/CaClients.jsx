@@ -75,7 +75,7 @@ const ClientRow = ({ b, onOpen, onDelete, pending }) => (
   </tr>
 );
 
-const AccessCard = () => {
+export const AccessCard = () => {
   const { settings } = useApp();
   const [list, setList] = useState([]);
   const [email, setEmail] = useState("");
@@ -109,7 +109,8 @@ const AccessCard = () => {
 };
 
 export default function CaClients() {
-  const { switchBusiness, isAdmin, user } = useApp();
+  const { switchBusiness, isAdmin, user, modules } = useApp();
+  const caEligible = !modules?.ca_clients || modules.ca_clients.eligible;
   const [list, setList] = useState(null);
   const [add, setAdd] = useState(false);
   const [del, setDel] = useState(null);
@@ -129,9 +130,10 @@ export default function CaClients() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="font-heading text-3xl font-extrabold tracking-tight">CA Clients</h1>
           <p className="text-slate-500 mt-1">One login for every client. Open a business to post entries, depreciation and tax, then prepare its final accounts.</p></div>
-        {(user?.home_role || user?.role) !== "viewer" && <Button onClick={() => setAdd(true)} data-testid="ca-add-client-button"><Plus className="h-4 w-4 mr-1" />Add client business</Button>}
+        {(user?.home_role || user?.role) !== "viewer" && caEligible && <Button onClick={() => setAdd(true)} data-testid="ca-add-client-button"><Plus className="h-4 w-4 mr-1" />Add client business</Button>}
       </div>
-      {!OFFLINE && list && <MembershipCard key={list.length} isAdmin={(user?.home_role || user?.role) === "admin"} />}
+      {!caEligible && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="ca-service-only-note">Adding CA clients is a Service Agencies feature. Your existing clients keep working, but new clients cannot be added from this business.</div>}
+      {!OFFLINE && list && caEligible && <MembershipCard key={list.length} isAdmin={(user?.home_role || user?.role) === "admin"} />}
       {list && <div className="grid grid-cols-3 gap-3 max-w-xl" data-testid="ca-summary">
         {[["Businesses", list.length, "ca-count"], ["Depreciation posted", done("depreciation_posted"), "ca-dep-count"], ["Tax posted", done("tax_posted"), "ca-tax-count"]].map(([l, v, t]) =>
           <div key={t} className="rounded-lg border bg-white px-4 py-3"><div className="text-xs uppercase text-slate-500">{l}</div><div className="font-mono text-2xl font-bold" data-testid={t}>{v}</div></div>)}

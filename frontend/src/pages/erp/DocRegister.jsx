@@ -13,7 +13,9 @@ import { isBillingOnly } from "@/lib/industry";
 export default function DocRegister({ kind }) {
   const inv = kind === "invoices";
   const { perm } = useErp();
-  const simple = isBillingOnly(useApp().industry);
+  const [projCount, setProjCount] = useState(null);
+  useEffect(() => { api.get("/erp/projects").then((r) => setProjCount(r.data.length)).catch(() => setProjCount(0)); }, []);
+  const simple = isBillingOnly(useApp().industry) || projCount === 0;
   const nav = useNavigate();
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get("status") || "");

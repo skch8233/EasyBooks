@@ -72,7 +72,7 @@ def test_billing_only_status():
         st = s.get(f"{API}/mfg/status").json()
         assert st["billing_only"] is True and st["can_self_enable"] is False
         r = s.post(f"{API}/mfg/addon", json={"enable": True})
-        assert r.status_code == 402 and "15,000" in r.json()["detail"]
+        assert r.status_code == 402 and "10,000" in r.json()["detail"]
     finally:
         _cleanup(bid)
 

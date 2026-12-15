@@ -8,13 +8,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DateInput } from "@/components/DateInput";
 import { Card, Pick, todayIso, useList, useMoneyLedgers } from "@/components/industry/common";
+import { useApp } from "@/context/AppContext";
+import { QuickClient } from "@/components/QuickClient";
+import { afterCashSale, getHw, useBarcodeScanner } from "@/lib/hardware";
+import { printKot, printThermal } from "@/lib/receipts";
 
 const KOT_TONE = { new: "bg-amber-50 text-amber-700", preparing: "bg-sky-50 text-sky-700", ready: "bg-emerald-50 text-emerald-700", served: "bg-slate-100 text-slate-600", cancelled: "bg-red-50 text-red-600 line-through" };
 
 const BillBox = ({ order, onDone }) => {
   const money = useMoneyLedgers();
+  const { settings, modules } = useApp();
   const [stays] = useList("/hotel/stays");
-  const [ledgers] = useList("/ledgers");
+  const [ledgers, loadLedgers] = useList("/ledgers");
   const [f, setF] = useState({ date: todayIso(), discount_pct: "", mode: "paid", money_ledger_id: "", stay_id: "", party_ledger_id: "" });
   const [busy, setBusy] = useState(false);
   const debtors = (ledgers || []).filter((l) => l.group === "sundry_debtors");
@@ -24,7 +29,17 @@ const BillBox = ({ order, onDone }) => {
   const go = async () => {
     setBusy(true);
     try { const { data } = await api.post(`/hotel/orders/${order.id}/bill`, { ...f, discount_pct: disc, money_ledger_id: f.money_ledger_id || money[0]?.id || "" });
-      toast.success(data.mode === "room" ? `Charged to room ${data.room_no}` : `Bill ${data.voucher_no} · ${inr(data.totals.total)}`); onDone(); }
+      toast.success(data.mode === "room" ? `Charged to room ${data.room_no}` : `Bill ${data.voucher_no} · ${inr(data.totals.total)}`);
+      if (modules?.hardware?.on && data.mode !== "room") {
+        const hw = getHw();
+        const d = 1 - (data.discount_pct || 0) / 100;
+        const t = data.totals;
+        const led = money.find((m) => m.id === (f.money_ledger_id || money[0]?.id));
+        if (hw.billPrint) printThermal(settings, { voucher_no: data.voucher_no, date: f.date, totals: { taxable: t.subtotal - t.discount, cgst: t.gst / 2, sgst: t.gst / 2, total: t.total } },
+          order.lines.map((l) => ({ name: l.name, qty: l.qty, rate: l.rate * d, gst_rate: l.gst_rate })), data.mode === "paid" ? led?.name || "Cash" : "Credit", hw.width);
+        afterCashSale(data.mode === "paid" && led?.group === "cash").then((m) => m && toast.warning(`Cash drawer: ${m}`));
+      }
+      onDone(); }
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   return (
@@ -34,7 +49,7 @@ const BillBox = ({ order, onDone }) => {
       <div><Label className="text-xs">Settle by</Label><Pick value={f.mode} onChange={(v) => setF({ ...f, mode: v })} data-testid="order-mode-select"><option value="paid">Paid now</option><option value="room">Charge to room</option><option value="credit">Credit (customer)</option></Pick></div>
       {f.mode === "paid" && <div><Label className="text-xs">Received in</Label><Pick value={f.money_ledger_id || money[0]?.id || ""} onChange={(v) => setF({ ...f, money_ledger_id: v })} data-testid="order-money-select">{money.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Pick></div>}
       {f.mode === "room" && <div><Label className="text-xs">Room / guest</Label><Pick value={f.stay_id} onChange={(v) => setF({ ...f, stay_id: v })} data-testid="order-stay-select"><option value="">Select room</option>{(stays || []).map((s) => <option key={s.id} value={s.id}>{s.room_no} · {s.guest_name}</option>)}</Pick></div>}
-      {f.mode === "credit" && <div><Label className="text-xs">Customer</Label><Pick value={f.party_ledger_id} onChange={(v) => setF({ ...f, party_ledger_id: v })} data-testid="order-party-select"><option value="">Select customer</option>{debtors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Pick></div>}
+      {f.mode === "credit" && <div><QuickClient label={<Label className="text-xs">Customer</Label>} testid="order-quick-client" onAdded={(rec) => { loadLedgers(); setF((x) => ({ ...x, party_ledger_id: rec.id })); }} /><Pick value={f.party_ledger_id} onChange={(v) => setF({ ...f, party_ledger_id: v })} data-testid="order-party-select"><option value="">Select customer</option>{debtors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Pick></div>}
       <div className="md:col-span-2 flex items-center justify-between"><span className="text-sm text-slate-600">To pay about <b className="num" data-testid="order-bill-estimate">{inr(est)}</b></span>
         <Button onClick={go} disabled={busy} data-testid="order-bill-button">Make bill</Button></div>
     </div>
@@ -42,17 +57,24 @@ const BillBox = ({ order, onDone }) => {
 };
 
 export const OrderPanel = ({ orderId, menu, canWrite, onChanged }) => {
+  const { modules } = useApp();
   const [o, setO] = useState(null);
   const [cart, setCart] = useState({});
   const [q, setQ] = useState("");
   const [billing, setBilling] = useState(false);
   const load = useCallback(() => api.get(`/hotel/orders/${orderId}`).then((r) => setO(r.data)), [orderId]);
   useEffect(() => { load(); setCart({}); setBilling(false); }, [load]);
+  useBarcodeScanner((code) => {
+    const m = menu.find((x) => x.active && x.code && x.code === code);
+    if (m) { setCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 })); toast.success(`${m.name} added`); } else toast.error(`No menu item with code ${code}`);
+  }, !!modules?.hardware?.on && getHw().scanner && o?.status === "open");
   if (!o) return <Card>Loading...</Card>;
   const add = (id, d) => setCart((c) => { const n = Math.max(0, (c[id] || 0) + d); const x = { ...c, [id]: n }; if (!n) delete x[id]; return x; });
   const shown = menu.filter((m) => m.active && m.name.toLowerCase().includes(q.toLowerCase()));
   const send = async () => {
-    try { const { data } = await api.post(`/hotel/orders/${o.id}/kot`, { items: Object.entries(cart).map(([menu_id, qty]) => ({ menu_id, qty })) }); toast.success(`${data.number} sent to the kitchen`); setCart({}); load(); onChanged(); }
+    try { const { data } = await api.post(`/hotel/orders/${o.id}/kot`, { items: Object.entries(cart).map(([menu_id, qty]) => ({ menu_id, qty })) }); toast.success(`${data.number} sent to the kitchen`); setCart({}); load(); onChanged();
+      const hw = getHw();
+      if (modules?.hardware?.on && hw.kot === "send") printKot(data, hw.width, hw.kotCats); }
     catch (e) { toast.error(errMsg(e)); }
   };
   const open = o.status === "open";

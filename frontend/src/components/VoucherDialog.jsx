@@ -44,7 +44,7 @@ export const VoucherDialog = ({ id, onClose, onChanged }) => {
           <>
             <DialogHeader>
               <DialogTitle className="font-heading text-xl flex flex-wrap items-center gap-3">
-                {VT[v.voucher_type]?.label} <span className="font-mono text-base text-slate-500" data-testid="dialog-voucher-no">{v.voucher_no}</span>
+                {VT[v.voucher_type]?.label} <span className="font-mono text-base text-slate-500" data-testid="dialog-voucher-no">{v.invoice_no && v.invoice_no !== v.voucher_no ? <>{v.invoice_no} <span className="text-xs" data-testid="dialog-internal-voucher-no">({v.voucher_no})</span></> : v.voucher_no}</span>
                 {v.status === "cancelled" && <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700" data-testid="dialog-cancelled-badge">CANCELLED</span>}
                 {v.closing && <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold" data-testid="dialog-closing-badge">YEAR-END CLOSING</span>}
                 {v.reversed_by_no && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" data-testid="dialog-reversed-badge">REVERSED BY {v.reversed_by_no}</span>}
@@ -74,7 +74,7 @@ export const VoucherDialog = ({ id, onClose, onChanged }) => {
             <div>
               <div className="text-xs font-semibold uppercase text-slate-500 mb-2">History</div>
               <ul className="space-y-1 text-sm" data-testid="dialog-history">
-                {v.history.map((h) => <li key={h.id} className="flex gap-3"><span className="font-mono text-xs text-slate-500 w-36">{dmyTime(h.timestamp)}</span><span className="capitalize font-medium">{h.action}</span><span className="text-slate-500">by {h.user_name}</span></li>)}
+                {v.history.map((h) => <li key={h.id} className="flex gap-3"><span className="font-mono text-xs text-slate-500 w-36">{dmyTime(h.timestamp)}</span><span className="capitalize font-medium">{h.action === "invoice_no_change" ? "Invoice no. changed" : h.action}</span>{h.action === "invoice_no_change" && h.note && <span className="font-mono text-xs" data-testid="history-invoice-no-note">{h.note}</span>}<span className="text-slate-500">by {h.user_name}</span></li>)}
               </ul>
             </div>
             {rev && (

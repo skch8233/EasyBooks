@@ -1,0 +1,36 @@
+{
+  "summary": "Round 37 Phase 4 screen retest (frontend only, 6 Playwright runs on desktop). HR Salary: the posted 2026-11 run downloads ESI_2026-11.xlsx and ECR_2026-11.txt (valid #~# rows for Anil and Bina). The challan line shows. The Salary slips toggle and slip-print open a popup titled 'Salary slip 2026-11 Anil Kumar' with the full breakdown. The Dec preview table shows. Other deductions of 50000 made the toast 'Net pay is below zero for Anil Kumar...' appear, the backend returned 400 and no run was created; restored to 200. Leave: Bina CL 21-22 Dec applied and approved, status shows approved and attendance shows L (0/0/2). 30 Mar to 2 Apr 2027 made two requests (30-31 Mar and 1-2 Apr). Employees: Give login for Bina refreshed the row (email plus 'Reset login') and the new login reached ess-page. After unticking Active and updating, the row is dimmed, Give/Reset is hidden and the login is refused. ESS (Anil): ess-page only (0 sidebar items), balance cards, slip print popup OK, SL leave applied and listed with no approve buttons. /vouchers, /settings and /hr all still show ess-page. GET /api/settings returns only business_id/company_name/logo_url. Sign out works and lands on /welcome. Practice: billed task has no delete. Deleting time on the billed task shows the toast 'This time is on a billed task and cannot be deleted' and the entry stays. 30 hours gives 'Hours must be between 0 and 24 for one entry'. A deleted task's time shows 'TEST_T1 task (deleted task)'. Task, time and DSC deletes with window.confirm all work. DSC Edit fills every field incl. Valid from; Update DSC saves and Valid from stays saved. Make fee bill and Remind were tested with a mocked slow 400 response, so no real bill or WhatsApp message was made: all billing buttons were disabled while the request ran and enabled again after. Everything requested PASSES.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SalaryTab preview (useList)", "issue": "Race condition: on HR > Salary, changing the month right after the tab mounts can let the late response for the default month (2026-11) overwrite the new month's preview. Seen once: the month box showed December 2026 but the table showed November data (29/30 paid days). useList has no stale-response guard.", "selector": "[data-testid='payroll-preview-table']", "priority": "MEDIUM"},
+      {"component": "TimeTab", "issue": "The Delete button shows on time entries of billed tasks, but clicking it always fails with a toast. Hide it as the task rows do (r.billed).", "selector": "[data-testid^='time-delete-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "HR Salary", "issues": ["Month field uses the browser's native <input type=month> instead of a shadcn-style picker", "Challan text reads 'due by the 15 of the next month' (should be '15th')"]},
+      {"screen": "Leave tab", "issues": ["A leave split at 31 March shows only one 'Leave applied' toast; it could say it was split into 2 requests"]},
+      {"screen": "Login for an inactive employee", "issues": ["Shows the generic 'Invalid email or password'; a clearer 'Your login is switched off' would help"]},
+      {"screen": "ESS page", "issues": ["'LOP taken' counts only LOP-type leave, not Absent days (Anil has 1 LOP day on the Nov slip but the card shows 0)", "No footer on this page, unlike the main app"]},
+      {"screen": "DSC register", "issues": ["Valid from is saved but not shown in the table"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Add a stale-response guard to useList (an ignore flag or AbortController in the effect cleanup) so a slow earlier request cannot overwrite newer data (SalaryTab preview month switch)",
+    "Hide the time-delete button for entries on billed tasks",
+    "Optional: make the 31-March leave split atomic (if the second _apply fails, the first request is already saved); give a clearer message for an inactive employee login; fix the '15th' wording"
+  ],
+  "critical_code_review_comments": [
+    "hr.py _apply split: the first request is inserted before the second one is checked for overlap, so a failure leaves half a split saved",
+    "SalaryTab ECR: the catch always says 'No PF employees' whatever the real error; the object URL is never revoked",
+    "hr.py PUT employee with active=true also sets users.active=true, so reactivating an employee silently turns the old login back on (may be intended)",
+    "TimeTab loads 'My task' options once on mount, so tasks added or deleted in another tab do not refresh until it remounts"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None left behind. Created and then deleted by id: 4 hr_leaves (50bd89a6, 4d378fdf, 25a48e9a, b6a5b483), 2 L attendance rows for Bina (2026-12-21/22), employee user test_r37bina_t1@test.in, practice task cbc0d7e0, time entry 67411989, DSC 6bc43dd8 (the last three through the UI). Anil's deductions are back to 200 and Bina is active again. Bina's deductions were re-saved as 0.0 (was 0).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "HR biz fdae0c08 (Anil 50ba7833 with ESS login r37hress, Bina 1ef1296a with no login). Posted run 473c3d85 for 2026-11. Practice: seed billed task d1630e76 and its time fc8a836c, DSC 9b2b56b3, clients Alpha 64e32795 / Beta 20e1e952. Pick = shadcn Select (click trigger, then role=option). DateInput = fill DD-MM-YYYY, then Tab. Billing buttons were checked with page.route mocks so no real bill or WhatsApp message was made."
+}

@@ -32,7 +32,7 @@ def ledger(s, key):
 # Public industries + pricing
 def test_public_industries_prices():
     d = requests.get(f"{API}/public/industries").json()["industries"]
-    exp = {"retail": {5000, 8500}, "college": {15000, 18500}, "hospital": {15000, 18500}, "wholesale": {2500, 5000, 6000, 8500}, "services": {2500, 5000, 6000, 8500}}
+    exp = {"retail": {6000, 9000}, "college": {15000, 22500}, "hospital": {15000, 22500}, "wholesale": {2500, 3750, 10000, 15000}, "services": {2500, 3750, 6000, 9000}}  # Round 39 prices, 3-8 users = 1.5x
     for k, prices in exp.items():
         # ignore custom plans created by other test runs (test_round19 test_create_custom_plan lives in memory until restart)
         got = {p["price"] for p in d[k]["plans"] if not p["key"].startswith("test_")}

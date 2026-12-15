@@ -49,6 +49,7 @@ async function boot() {
   });
 
   const win = new BrowserWindow({ width: 1400, height: 900, title: "EASYTALLY BOOKS", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, show: false });
+  allowSerial(win);
   win.loadURL(`data:text/html,<body style="font-family:Segoe UI;display:flex;align-items:center;justify-content:center;height:100vh">Starting EASYTALLY BOOKS...</body>`);
   win.show();
   try {
@@ -66,6 +67,20 @@ async function boot() {
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
+// Round 41: direct serial access for receipt printer / cash drawer and weighing scale (Web Serial inside the desktop app)
+function allowSerial(win) {
+  const ses = win.webContents.session;
+  ses.setPermissionCheckHandler((wc, permission) => permission === "serial" || permission === "clipboard-sanitized-write");
+  ses.setDevicePermissionHandler((d) => d.deviceType === "serial");
+  ses.on("select-serial-port", (event, ports, wc, callback) => {
+    event.preventDefault();
+    if (!ports.length) { dialog.showMessageBoxSync(win, { type: "info", message: "No serial / USB-serial device found. Connect the printer or scale and try again." }); return callback(""); }
+    const names = ports.map((p) => `${p.displayName || p.portName || "Port"} (${p.portName || p.portId})`);
+    const i = dialog.showMessageBoxSync(win, { type: "question", message: "Choose the device", buttons: [...names, "Cancel"], cancelId: names.length });
+    callback(i < ports.length ? ports[i].portId : "");
+  });
+}
+
 app.whenReady().then(boot);
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => procs.forEach((p) => { try { p.kill(); } catch (e) { /* already stopped */ } }));

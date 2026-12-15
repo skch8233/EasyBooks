@@ -69,6 +69,7 @@ class VoucherIn(BaseModel):
     date: str
     narration: str = ""
     reference_no: str = ""
+    invoice_no: str = Field("", max_length=40)
     entries: List[Entry] = []
     party_ledger_id: Optional[str] = None
     account_ledger_id: Optional[str] = None

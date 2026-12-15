@@ -98,7 +98,7 @@ def test_extend_from_naive_sub_end(sup, period, days, exp):
 def test_multi_plan_users_label_kept_after_edit(sup):
     key = "retail_complete_multi"
     orig = next(p for p in sup.get(f"{API}/super/plans").json() if p["key"] == key)
-    assert orig["price"] == 8500 and orig["max_users"] == 8, orig
+    assert orig["price"] == 9000 and orig["max_users"] == 8, orig
     try:
         r = sup.put(f"{API}/super/plans/{key}", json={"name": orig["name"], "price": 8600, "monthly_price": 0, "max_users": 8, "active": True, "modules": []})
         assert r.status_code == 200

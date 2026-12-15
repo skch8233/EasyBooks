@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, Td, Th } from "@/components/industry/common";
 
-const BLANK = { name: "", category: "Main course", price: "", gst_rate: 5, veg: true, active: true };
+const BLANK = { name: "", category: "Main course", price: "", gst_rate: 5, veg: true, active: true, code: "" };
 
 export const MenuTab = ({ menu, reload, canWrite }) => {
   const [f, setF] = useState(BLANK);
@@ -18,8 +18,9 @@ export const MenuTab = ({ menu, reload, canWrite }) => {
   const toggle = async (m) => { try { await api.put(`/hotel/menu/${m.id}`, { ...m, active: !m.active }); reload(); } catch (e) { toast.error(errMsg(e)); } };
   return (
     <div className="space-y-4">
-      {canWrite && <Card className="grid gap-3 md:grid-cols-6 items-end" data-testid="menu-form">
+      {canWrite && <Card className="grid gap-3 md:grid-cols-7 items-end" data-testid="menu-form">
         <div className="space-y-1 md:col-span-2"><Label className="text-xs">Dish / item</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Paneer tikka" data-testid="menu-name-input" /></div>
+        <div className="space-y-1"><Label className="text-xs">Code / barcode</Label><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} data-scan-owner="1" data-testid="menu-code-input" /></div>
         <div className="space-y-1"><Label className="text-xs">Category</Label><Input value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} data-testid="menu-category-input" /></div>
         <div className="space-y-1"><Label className="text-xs">Price (before GST)</Label><Input type="number" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} data-testid="menu-price-input" /></div>
         <div className="space-y-1"><Label className="text-xs">GST % (restaurant 5%)</Label><Input type="number" value={f.gst_rate} onChange={(e) => setF({ ...f, gst_rate: e.target.value })} data-testid="menu-gst-input" /></div>
