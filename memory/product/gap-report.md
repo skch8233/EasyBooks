@@ -392,3 +392,9 @@ Checked 2026-12-12 against the code (`B:` = /app/backend, `F:` = /app/frontend/s
 
 ## Hotel & Restaurant, Event Management
 Missing — to be added as industries with their own workspace on the same engine (after CA tools, per user order).
+
+## Phase 5 gaps (Dec 2026)
+- ITR direct e-filing needs ERI registration with the Income Tax Department. The app only prepares the JSON for upload.
+- The ITR JSON CreationInfo needs a software ID issued by the Income Tax Department (SW + 8 digits). Set ITR_SOFTWARE_ID on the server once Hannusoft is registered. Until then a placeholder (SW00000000) is used, which the portal may refuse.
+- The ITR JSON fills the main schedules from the books (identity, trading/P&L totals, balance-sheet heads, total income, tax, TDS, advance tax, refund). Other schedules are left at zero. The portal runs its own consistency rules, so completing them in the official utility may be needed.
+- Account Aggregator bank feeds need a licensed AA/FIU partner. Not built.

@@ -112,7 +112,7 @@ class TestParties:
         bad = admin.post(f"{API}/erp/parties", json={"kind": "client", "company_name": f"TEST_bad_{U}", "pan": "ABC"})
         assert bad.status_code == 400 and "PAN" in bad.json()["detail"]
         c = mk_party(admin, gstin="27abcde1234f1z5", pan="abcde1234f", opening_balance=1000)
-        assert c["gstin"] == "27ABCDE1234F1Z5" and c["pan"] == "ABCDE1234F"
+        assert c["gstin"] == "27ABCDE1234F1Z0" and c["pan"] == "ABCDE1234F"
         dup = admin.post(f"{API}/erp/parties", json={"kind": "client", "company_name": c["company_name"].lower()})
         assert dup.status_code == 400
         v = mk_party(admin, "vendor")

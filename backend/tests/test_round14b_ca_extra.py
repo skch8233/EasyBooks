@@ -54,10 +54,10 @@ def test_client_validation(W):
 
 
 def test_client_create_and_switch(W):
-    r = requests.post(f"{API}/ca/clients", headers=H(W["ca"]), json={"industry_type": "wholesale", "business_name": "TEST_CAX Client LLP", "business_type": "llp", "state": "29-Karnataka", "gstin": "29ABCDE1234F1Z5"})
+    r = requests.post(f"{API}/ca/clients", headers=H(W["ca"]), json={"industry_type": "wholesale", "business_name": "TEST_CAX Client LLP", "business_type": "llp", "state": "29-Karnataka", "gstin": "29ABCDE1234F1ZW"})
     assert r.status_code == 200, r.text
     c = r.json()
-    assert c["role"] == "admin" and c["business_type"] == "llp" and c["current"] is False and c["gstin"] == "29ABCDE1234F1Z5"
+    assert c["role"] == "admin" and c["business_type"] == "llp" and c["current"] is False and c["gstin"] == "29ABCDE1234F1ZW"
     W["c1"] = c["id"]
     lst = requests.get(f"{API}/ca/businesses", headers=H(W["ca"])).json()
     assert [b["id"] for b in lst] == [lst[0]["id"], c["id"]]

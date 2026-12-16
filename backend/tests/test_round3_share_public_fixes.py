@@ -203,7 +203,7 @@ class TestGSTR1Counts:
         fy = A.get(f"{API}/financial-years").json()[0]
         month = fy["start_date"][:7]
         before = A.get(f"{API}/reports/gstr1", params={"month": month}).json()["summary"]
-        reg = A.post(f"{API}/ledgers", json={"name": "TEST_R3B2B", "group": "sundry_debtors", "gstin": "27ABCDE1234F1Z5", "state": "Maharashtra"}).json()
+        reg = A.post(f"{API}/ledgers", json={"name": "TEST_R3B2B", "group": "sundry_debtors", "gstin": "27ABCDE1234F1Z0", "state": "Maharashtra"}).json()
         unreg = A.post(f"{API}/ledgers", json={"name": "TEST_R3B2C", "group": "sundry_debtors", "state": "Maharashtra"}).json()
         items = [{"hsn": "1", "qty": 1, "rate": 100, "gst_rate": 5}, {"hsn": "2", "qty": 1, "rate": 100, "gst_rate": 18}, {"hsn": "3", "qty": 1, "rate": 100, "gst_rate": 0}]
         vids = []

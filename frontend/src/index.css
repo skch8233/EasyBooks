@@ -126,3 +126,5 @@ h1, h2, h3, h4, .font-heading {
         border-bottom-color: inherit;
     }
 }
+
+.hide-col-1 :is(th, td):nth-child(1), .hide-col-2 :is(th, td):nth-child(2), .hide-col-3 :is(th, td):nth-child(3), .hide-col-4 :is(th, td):nth-child(4) { display: none; }

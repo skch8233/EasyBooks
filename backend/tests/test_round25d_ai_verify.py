@@ -217,7 +217,7 @@ def _upload(c, name, lines):
 
 @pytest.mark.skipif(not REAL_LLM, reason="real LLM upload")
 def test_llm_third_party_invoice(c):
-    es = _upload(c, "tp.pdf", ["TAX INVOICE  No: SE/2026/118   Date: 05-07-2026", "Seller: Sharma Electricals, Pune  GSTIN 27ABCPS1234K1Z5",
+    es = _upload(c, "tp.pdf", ["TAX INVOICE  No: SE/2026/118   Date: 05-07-2026", "Seller: Sharma Electricals, Pune  GSTIN 27ABCPS1234K1ZM",
                                "Buyer: Gupta Kirana, Nashik  GSTIN 27AAKPG5678L1Z2", "LED Bulbs 50 x 100 = 5,000.00", "CGST 9% 450.00  SGST 9% 450.00", "Total 5,900.00"])
     assert es, "no entries"
     e = es[0]
@@ -232,7 +232,7 @@ def test_llm_electricity_and_furniture(c):
     el = _upload(c, "elec.pdf", ["MAHARASHTRA STATE ELECTRICITY DISTRIBUTION CO LTD (MSEDCL)  GSTIN 27AAECM2933K1ZB", f"Bill to: {nm}",
                                  "Electricity Bill No: EB-778812   Bill Date: 08-07-2026", "Energy charges for June 2026: 8,000.00",
                                  "CGST 9%: 720.00   SGST 9%: 720.00", "Total payable: 9,440.00  (due 25-07-2026)"])
-    fu = _upload(c, "furn.pdf", ["TAX INVOICE  Invoice No: FW-2026-044   Date: 09-07-2026", "Seller: Woodcraft Furniture Works, Mumbai GSTIN 27AAFFW1111Q1Z9",
+    fu = _upload(c, "furn.pdf", ["TAX INVOICE  Invoice No: FW-2026-044   Date: 09-07-2026", "Seller: Woodcraft Furniture Works, Mumbai GSTIN 27AAFFW1111Q1ZY",
                                  f"Buyer: {nm}", "Office Desk (asset) 2 x 12,500 = 25,000.00", "CGST 9% 2,250.00  SGST 9% 2,250.00", "Grand Total 29,500.00"])
     out = {}
     for tag, es in (("elec", el), ("furn", fu)):

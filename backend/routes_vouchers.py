@@ -182,8 +182,6 @@ async def update_voucher(vid: str, v: VoucherIn, user=Depends(WRITE)):
     await check_numbers(v, user["business_id"], fy, data.get("party_ledger_id"), vid)
     if v.voucher_type == "sales":
         data["invoice_no"] = (v.invoice_no or "").strip() or before.get("invoice_no") or before["voucher_no"]
-        if data["invoice_no"] != (before.get("invoice_no") or before["voucher_no"]):
-            await audit("voucher", vid, "invoice_no_change", user, note=f"{before.get('invoice_no') or before['voucher_no']} → {data['invoice_no']}")
     from routes_ledgers import ensure_not_blocked
     old = {e["ledger_id"] for e in before["entries"]} | {before.get("party_ledger_id")}
     await ensure_not_blocked(user["business_id"], [e["ledger_id"] for e in data["entries"] if e["ledger_id"] not in old])
@@ -204,6 +202,9 @@ async def update_voucher(vid: str, v: VoucherIn, user=Depends(WRITE)):
     await db.vouchers.update_one({"id": vid}, {"$set": {**data, "updated_at": now_iso(), "updated_by": user["name"]}})
     after = await db.vouchers.find_one({"id": vid}, NO_ID)
     await audit("voucher", vid, "update", user, before=clean(before), after=clean(after))
+    old_no = before.get("invoice_no") or before["voucher_no"]
+    if v.voucher_type == "sales" and after.get("invoice_no") != old_no:
+        await audit("voucher", vid, "invoice_no_change", user, note=f"{old_no} → {after['invoice_no']}")
     if v.voucher_type == "payment" and (before.get("tds") or after.get("tds")):
         import tds as tdsmod
         await tdsmod.sync_on_edit(after, after.get("tds"), user)
@@ -293,7 +294,7 @@ async def list_vouchers(from_date: Optional[str] = None, to_date: Optional[str] 
         query["project_id"] = project_id
     if q:
         rx = {"$regex": re.escape(q), "$options": "i"}
-        query["$or"] = [{"voucher_no": rx}, {"narration": rx}, {"party_name": rx}, {"reference_no": rx}]
+        query["$or"] = [{"voucher_no": rx}, {"invoice_no": rx}, {"narration": rx}, {"party_name": rx}, {"reference_no": rx}]
     rows = await db.vouchers.find(query, NO_ID).sort([("date", -1), ("created_at", -1)]).to_list(min(limit, 5000))
     return clean(rows)
 

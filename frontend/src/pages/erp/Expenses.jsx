@@ -76,13 +76,13 @@ export default function Expenses() {
   const act = async (r, p, msg) => { if (working) return; setWorking(r.id); try { await api.post(`/erp/expenses/${r.id}/${p}`); toast.success(msg); load(); } catch (e) { toast.error(errMsg(e)); } finally { setWorking(null); } };
   const dl = async (d) => { const r = await api.get(`/erp/documents/${d.id}`, { responseType: "blob" }); const a = document.createElement("a"); a.href = URL.createObjectURL(r.data); a.download = d.name; a.click(); };
   const exportRows = () => exportExcel("Project Expenses", `As on ${dmy(todayIso())}`, [{
-    columns: [["number", "Number"], ["date", "Date"], ["project", "Project"], ["category", "Category"], ["paid_to", "Paid to"], ["amount", "Amount", 1], ["gst", "GST", 1], ["total", "Total", 1], ["mode", "Mode"], ["status", "Status"]].map(([key, label, num]) => ({ key, label, num })),
+    columns: [["number", "Number"], ["date", "Date"], ...(projects.length ? [["project", "Project"]] : []), ["category", "Category"], ["paid_to", "Paid to"], ["amount", "Amount", 1], ["gst", "GST", 1], ["total", "Total", 1], ["mode", "Mode"], ["status", "Status"]].map(([key, label, num]) => ({ key, label, num })),
     rows: rows.map((r) => ({ number: r.number, date: dmy(r.date), project: `${r.project_code} ${r.project_name}`, category: r.category, paid_to: r.paid_to, amount: r.totals.taxable, gst: r.totals.cgst + r.totals.sgst + r.totals.igst, total: r.totals.total, mode: r.payment_mode, status: r.status })),
   }]);
   return (
     <div className="space-y-4" data-testid="erp-expenses-page">
       <div className="flex flex-wrap gap-2 items-end">
-        <div className="w-60"><Sel value={fl.project_id} onChange={(v) => setFl({ ...fl, project_id: v })} placeholder="All projects" opts={projects.map((p) => [p.id, `${p.code} · ${p.name}`])} testid="expenses-project-filter" /></div>
+        {projects.length > 0 && <div className="w-60"><Sel value={fl.project_id} onChange={(v) => setFl({ ...fl, project_id: v })} placeholder="All projects" opts={projects.map((p) => [p.id, `${p.code} · ${p.name}`])} testid="expenses-project-filter" /></div>}
         <div className="w-48"><Sel value={fl.category} onChange={(v) => setFl({ ...fl, category: v })} placeholder="All categories" opts={cats.map((c) => [c, c])} testid="expenses-category-filter" /></div>
         <div className="w-40"><Sel value={fl.status} onChange={(v) => setFl({ ...fl, status: v })} placeholder="All statuses" opts={[["draft", "Draft"], ["posted", "Posted"], ["cancelled", "Cancelled"]]} testid="expenses-status-filter" /></div>
         <Button variant="outline" onClick={exportRows} data-testid="expenses-export">Export Excel</Button>
@@ -93,7 +93,7 @@ export default function Expenses() {
         {byCat.map(([c, v]) => <div key={c} className="rounded-xl border bg-white px-4 py-2"><div className="text-xs uppercase text-slate-500">{c}</div><div className="font-mono">₹{amt(v)}</div></div>)}
       </div>
       <div className="rounded-xl border bg-white overflow-x-auto">
-        <table className="w-full eb-table min-w-[980px]" data-testid="expenses-table">
+        <table className={`w-full eb-table min-w-[980px] ${projects.length ? "" : "hide-col-3"}`} data-testid="expenses-table">
           <thead><tr><th>Number</th><th>Date</th><th>Project</th><th>Category</th><th>Paid to</th><th className="text-right">Amount</th><th className="text-right">GST</th><th>Mode</th><th>Bills</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={11} className="text-center py-8 text-slate-500">No expenses yet.</td></tr>}

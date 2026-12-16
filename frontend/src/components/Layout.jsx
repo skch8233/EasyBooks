@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet, AlarmClock, PartyPopper, UtensilsCrossed, ChefHat, BedDouble, Printer } from "lucide-react";
+import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Banknote, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet, AlarmClock, PartyPopper, UtensilsCrossed, ChefHat, BedDouble, Printer, FileJson, CalendarClock } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -31,6 +31,10 @@ const NAV = [
   { to: "/final-accounts", label: "Final Accounts", icon: BarChart3, id: "final-accounts" },
   { to: "/ca", label: "CA Clients", icon: Users, id: "ca" },
   { to: "/alerts/payables", label: "Rule 37 & MSME alerts", icon: AlarmClock, id: "payables-alerts" },
+  { to: "/itr", label: "ITR JSON & tax audit", icon: FileJson, id: "itr" },
+  { to: "/advance-tax", label: "Advance tax", icon: CalendarClock, id: "advance-tax" },
+  { to: "/roc", label: "ROC filings", icon: Landmark, id: "roc" },
+  { to: "/banking", label: "Banking", icon: Banknote, id: "banking" },
   { to: "/ca-tools/audit", label: "Audit schedules (3CD/CARO)", icon: ClipboardCheck, id: "ca-audit" },
   { to: "/ca-tools/26as", label: "26AS / AIS reconciliation", icon: FileSearch, id: "ca-26as" },
   { to: "/ca-tools/udin", label: "UDIN register", icon: Stamp, id: "ca-udin" },
@@ -80,7 +84,7 @@ const GROUPS = [
   { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "hr", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "events", "hotel-tables", "hotel-kitchen", "hotel-rooms", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers", "ai-books"] },
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "groups-centres", "stock", "reminders", "erp"] },
-  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "gst-recon", "tds-rules", "eway", "payables-alerts"] },
+  { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "gst-recon", "tds-rules", "eway", "payables-alerts", "itr", "advance-tax", "roc", "banking"] },
   { id: "catools", label: "CA tools", ids: ["ca-audit", "ca-26as", "ca-udin", "ca-gstr9", "practice"] },
   { id: "admin", label: "Business & settings", ids: ["ca", "approvals", "audit", "settings", "hardware", "migration", "share-earn", "subscription", "licence", "platform"] },
 ];

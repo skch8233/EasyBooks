@@ -160,8 +160,11 @@ class PartyIn(BaseModel):
 
 
 def _check_party(p: PartyIn):
-    if p.gstin.strip() and not re.match(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$", p.gstin.strip().upper()):
-        raise HTTPException(400, "Invalid GSTIN format")
+    if p.gstin.strip():
+        from gstin import parse as parse_gstin
+        g = parse_gstin(p.gstin)
+        if not g["valid"]:
+            raise HTTPException(400, g["error"])
     if p.pan.strip() and not re.match(r"^[A-Z]{5}[0-9]{4}[A-Z]$", p.pan.strip().upper()):
         raise HTTPException(400, "Invalid PAN format (e.g. ABCDE1234F)")
 

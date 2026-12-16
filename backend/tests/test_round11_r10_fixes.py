@@ -29,11 +29,11 @@ def W():
     s = sess(r.json()["token"])
     bid = r.json()["user"]["business_id"]
     assert admin.post(f"{API}/erp/platform/{bid}/grant", json={"days": 365}).status_code == 200
-    st = s.put(f"{API}/settings", json={"company_name": f"TEST_R11_{U}", "address": "1 Test Rd, Pune", "state": "27-Maharashtra", "gstin": "27AABCA4829K1Z4",
+    st = s.put(f"{API}/settings", json={"company_name": f"TEST_R11_{U}", "address": "1 Test Rd, Pune", "state": "27-Maharashtra", "gstin": "27AABCA4829K1ZJ",
                                          "pan": "AABCA4829K", "business_type": "company", "cin": "U12345MH2020PTC654321"})
     assert st.status_code == 200, st.text
     led = {l["group"]: l["id"] for l in s.get(f"{API}/ledgers").json()}
-    cust = s.post(f"{API}/ledgers", json={"name": f"TEST_Cust_{U}", "group": "sundry_debtors", "state": "29-Karnataka", "gstin": "29AAACH7194M1Z8"}).json()
+    cust = s.post(f"{API}/ledgers", json={"name": f"TEST_Cust_{U}", "group": "sundry_debtors", "state": "29-Karnataka", "gstin": "29AAACH7194M1ZX"}).json()
     sup = s.post(f"{API}/ledgers", json={"name": f"TEST_Sup_{U}", "group": "sundry_creditors", "state": "27-Maharashtra"}).json()
     c = s.post(f"{API}/erp/parties", json={"kind": "client", "company_name": f"TEST_cl_{U}", "state": "Maharashtra"}).json()
     p1 = s.post(f"{API}/erp/projects", json={"name": f"TEST_P1_{U}", "client_id": c["id"], "contract_value": 100000}).json()

@@ -13,7 +13,7 @@ DB = MongoClient(_env["MONGO_URL"].strip('"'))[_env["DB_NAME"].strip('"')]
 API = os.environ["REACT_APP_BACKEND_URL"].rstrip("/") + "/api"
 U = uuid.uuid4().hex[:6]
 CREATED = {"bids": [], "emails": []}
-GA, GB, GC, GD = "27AAACA1111A1Z1", "29BBBCB2222B1Z2", "27CCCCC3333C1Z3", "27DDDDD4444D1Z4"
+GA, GB, GC, GD = "27AAACA1111A1ZS", "29BBBCB2222B1ZB", "27CCCCC3333C1Z2", "27DDDDD4444D1ZN"
 
 
 @pytest.fixture(scope="module", autouse=True)

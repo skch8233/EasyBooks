@@ -1,0 +1,43 @@
+{
+  "summary": "Round 37 Phase 5 tested on the backend and the UI: (A) ITR follow-ups (44AE, PAN 4th letter, audit wording and the 5% limits, upload checklist, sign-up cleanup) and (B) advance tax (module gate, estimate, 234B/234C, payments from the 'Advance Tax' ledger, reminders). All requested behaviour works. The spec example matches exactly: on net tax Rs 1,00,000, 234C is 450+1350+2250+1000=5,050 and 234B is 4,000. Problems found: (1) the audit message rounds the turnover down, so it can say 'Rs 1 crore is above Rs 1 crore'; (2) the conftest cleanup silently does nothing when MONGO_URL is not exported in the shell; (3) a few minor UX issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "itr.tax_audit (GET /api/itr/prepare calc.tax_audit_reason)", "issue": "The lakh() helper rounds down to whole crores/lakhs, so the messages contradict themselves: turnover Rs 1.5 crore gives 'turnover of Rs 1 crore is above Rs 1 crore'; Rs 10.5 crore gives 'Rs 10 crore is above Rs 10 crore'; turnover under Rs 1 lakh shows 'Rs 0 lakh'. Show the exact amount (e.g. Rs 1.50 crore, or the full Indian-format figure). Also a grammar slip: 'gross receipts ... is within'."},
+      {"endpoint": "tests/conftest.py pytest_sessionfinish / drop_run", "issue": "Cleanup only runs when MONGO_URL is set in os.environ, and drop_run reads os.environ['MONGO_URL'] directly. When pytest is run without exporting backend/.env, 2 tests fail with KeyError (itr imports motor) and the 3 TEST_P5 sign-ups are left behind with no warning (reproduced, then removed by tag). Fix: fall back to _ENV (already parsed in conftest) in both places. With the env exported, A5 works: 0 TEST_P5 left."},
+      {"endpoint": "advance_tax._remind_one", "issue": "The reminder record is written before the email is sent, so a failed send is never retried. The find_one then insert_one is not atomic and there is no unique index, so two backend workers could both send. Use upsert with a unique index on (business_id, fy, due, days). Reminders only go out when days_left is exactly 7 or 1, so a day of downtime means that reminder is skipped. Acceptable, but worth noting."},
+      {"endpoint": "advance_tax.estimate", "issue": "expected_tds of 0 falls back to the TDS in the books ('or b[\"tds\"]'), so a user cannot enter 0 to override the books figure. 234C on today's or future instalments is shown as if nothing more will be paid (e.g. 2,250 for the 15 Dec row on 15 Dec). The table should say this is a projection."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Itr.jsx presumptive select", "issue": "If 44AE is picked with no vehicles, the error toast shows, but the select stays on '44AE' while the page keeps the old ITR-3 figures. Reset pres to '' in the catch (as is already done for form).", "selector": "[data-testid='itr-presumptive-select']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/itr vehicles", "issues": ["The vehicle rows have only placeholders (Reg. no./Tonnes/Months), so once filled the columns have no labels. Add column headers."]},
+      {"screen": "/advance-tax", "issues": ["The filing date uses the browser's native date picker (input type=date) instead of the shadcn calendar.", "On mobile (390px) the page scrolls sideways (scrollWidth 418), mostly from the app header/Logout button; the cards and table are fine.", "The page has its own FY select that is separate from the header FINANCIAL YEAR selector. This may confuse users."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter70_itr_advtax.py", "/app/backend/tests/test_round37_p5_itr.py", "/app/backend/tests/test_round37_p5_advance_tax.py", "/app/test_reports/pytest/iter70.xml"],
+  "action_items": [
+    "Fix the tax_audit amount wording in itr.py (lakh() floor division gives 'Rs 1 crore is above Rs 1 crore')",
+    "conftest.py: use _ENV as a fallback for MONGO_URL/DB_NAME in pytest_sessionfinish and drop_run, so cleanup always runs",
+    "advance_tax reminders: make the reminder record atomic (unique index + upsert) and consider recording it only after a successful send",
+    "Itr.jsx: reset the presumptive select when /itr/prepare fails",
+    "Optional: column labels for vehicle rows; shadcn date picker for adv-filing-date; let expected_tds=0 be a real override"
+  ],
+  "critical_code_review_comments": [
+    "itr.tax_audit lakh() uses integer division and gives misleading audit text near the limits",
+    "conftest cleanup silently depends on MONGO_URL being exported in the shell",
+    "advance_tax reminder send is not idempotent across workers and is not retried after a failed email",
+    "44AD rate: choose 6% vs 8% from the cash_le_5pct flag. By law 6% applies to digital receipts and 8% to cash receipts, which is not the same as the 5% cash test. Check whether this simplification is intended",
+    "18 businesses tagged test_run from earlier rounds (TEST_P3, TEST_34UI, TEST_37UI, 'Alpha Traders', 'Beta Pvt Ltd' etc., created 6-15 Dec) are still in the DB. Not made by this run, so they were left alone"
+  ],
+  "updated_files": ["/app/backend/tests/test_iter70_itr_advtax.py"],
+  "success_rate": {"backend": "100% (18/18 new tests + 5/5 test_round37_p5_itr + 2/2 test_round37_p5_advance_tax, when backend/.env is exported)", "frontend": "100% of the requested flows; 1 low-priority UX bug"},
+  "seed_data_creation": "Test sign-ups only (TEST_P5I70*, TEST_P5ADV70*, TEST_UI70 Adv), all tagged and deleted by tag. The 3 TEST_P5 businesses leaked by the run without env were also removed by their tag. No leftovers.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest one file at a time: cd /app/backend; export REACT_APP_BACKEND_URL=...; set -a; . ./.env; set +a; python -m pytest tests/<file> -n 0. Without exporting .env, cleanup is skipped. For UI tests, sign up with header X-Test-Run=<[a-z0-9]{12,40}> so the business can be removed with conftest.drop_run(tag). Login: set localStorage and sessionStorage 'eb_token'. Advance tax example: income 30,00,000 (individual tax 4,99,200) with expected TDS 3,99,200 gives net 1,00,000."
+}

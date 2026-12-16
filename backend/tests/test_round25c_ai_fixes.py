@@ -101,7 +101,7 @@ def test_third_party_document_asks():
     t = _party_check({"seller": "Sharma Electricals", "buyer": "Gupta Kirana", "type": "sales"}, owner)
     assert t.get("third_party") and "Neither" in t["question"]
     assert not _party_check({"seller": "Sharma Electricals", "buyer": "Gupta Traders Pvt Ltd"}, owner).get("third_party")
-    assert not _party_check({"seller": "X", "seller_gstin": "27AAAAA1111A1Z5", "buyer": "Y", "buyer_gstin": "27BBBBB2222B1Z5"}, {"name": "Z", "gstin": "27BBBBB2222B1Z5"}).get("third_party")
+    assert not _party_check({"seller": "X", "seller_gstin": "27AAAAA1111A1ZW", "buyer": "Y", "buyer_gstin": "27BBBBB2222B1ZH"}, {"name": "Z", "gstin": "27BBBBB2222B1ZH"}).get("third_party")
 
 
 def test_instruction_credit_limits():

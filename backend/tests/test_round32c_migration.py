@@ -44,7 +44,7 @@ def masters_xml(y):
     return f'''<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA><REQUESTDATA>
 <TALLYMESSAGE><GROUP NAME="North Debtors"><PARENT>Sundry Debtors</PARENT></GROUP></TALLYMESSAGE>
 <TALLYMESSAGE><GROUP NAME="Mystery Group"><PARENT></PARENT></GROUP></TALLYMESSAGE>
-{led("HDFC Bank", "Bank Accounts", "-50000.00")}{led("Ravi Traders", "North Debtors", "-12000.00", "27AAACR1234A1Z5")}
+{led("HDFC Bank", "Bank Accounts", "-50000.00")}{led("Ravi Traders", "North Debtors", "-12000.00", "27AAACR1234A1Z3")}
 {led("Kumar Supplies", "Sundry Creditors", "8000.00")}{led("Capital A/c", "Capital Account", "54000.00")}
 {led("Sales GST 18%", "Sales Accounts")}{led("Purchase GST 18%", "Purchase Accounts")}{led("Output CGST", "Duties &amp; Taxes")}{led("Output SGST", "Duties &amp; Taxes")}
 {led("Rent", "Indirect Expenses")}{led("Odd Ledger", "Mystery Group")}
@@ -112,7 +112,7 @@ def test_map_import_report(T):
     bid = T["bid"]
     v = DB.vouchers.find_one({"business_id": bid, "voucher_no": "S/1"})
     assert v["voucher_type"] == "sales" and v["amount"] == 11800 and v["narration"] == "Imported test"
-    assert DB.ledgers.find_one({"business_id": bid, "name": "Ravi Traders"})["gstin"] == "27AAACR1234A1Z5"
+    assert DB.ledgers.find_one({"business_id": bid, "name": "Ravi Traders"})["gstin"] == "27AAACR1234A1Z3"
     assert DB.ledgers.find_one({"business_id": bid, "name": "HDFC Bank"})["opening_type"] == "Dr"
     it = next(x for x in s.get(f"{API}/stock-items").json()["items"] if x["name"] == "Steel Pipe")
     assert it["on_hand"] == 6

@@ -29,6 +29,10 @@ MODULES = {
     "ais_recon": ("26AS / AIS reconciliation", "CA tools", "Import the 26AS / AIS file from the portal and match TDS with the books", ["ca-26as"], None, False),
     "udin": ("UDIN register", "CA tools", "Register of UDINs generated on the ICAI portal for every report you sign", ["ca-udin"], None, False),
     "gstr9": ("GSTR-9 / 9C working", "CA tools", "Annual return tables from the books and the 9C turnover / ITC reconciliation", ["ca-gstr9"], None, False),
+    "itr": ("ITR JSON & tax audit data", "Income tax & ROC", "ITR-3 / 4 / 5 / 6 / 7 JSON in the official e-filing schema, prepared from the books, with Form 3CD tax audit data", ["itr"], None, False),
+    "advance_tax": ("Advance tax", "Income tax & ROC", "Advance tax estimate from the books, instalment due dates, interest u/s 234B / 234C and email reminders", ["advance-tax"], None, False),
+    "roc": ("ROC filings", "Income tax & ROC", "AOC-4 and MGT-7 data from the books (Excel / JSON), ROC due date tracker with SRN and email reminders", ["roc"], None, False),
+    "banking": ("Banking tools", "Banking", "Loan & EMI tracker with posting, bulk NEFT/RTGS payment file for suppliers, UPI QR on invoices matched in bank statement upload", ["banking"], None, False),
     "hardware": ("Counter hardware", "Billing", "Thermal printer 58/80 mm, barcode scanner and cash drawer for POS, restaurant and pharmacy billing", ["hardware"], None, False),
     "hr": ("HR & payroll", "Accounting", "Employees, attendance, leave, PF/ESI salary with ECR and ESI files, salary slips and employee self-service logins", ["hr"], None, False),
     "practice": ("Practice management", "CA tools", "Task allotment, staff timesheets, client fee billing, fee reminders and DSC expiry alerts for your CA clients", ["practice"], None, False),
@@ -101,7 +105,7 @@ async def set_modules(body: ModulesIn, user=Depends(ADMIN)):
 
 
 GATED = (("/api/ca-tools/audit", "ca_audit"), ("/api/ca-tools/26as", "ais_recon"), ("/api/ca-tools/udin", "udin"), ("/api/ca-tools/gstr9", "gstr9"),
-         ("/api/alerts/payables", "payables_alerts"), ("/api/eway-bills", "eway"), ("/api/gst-recon", "gst_recon"), ("/api/events", "events"), ("/api/hotel", "hotel"), ("/api/practice", "practice"), ("/api/hr", "hr"))
+         ("/api/alerts/payables", "payables_alerts"), ("/api/eway-bills", "eway"), ("/api/gst-recon", "gst_recon"), ("/api/events", "events"), ("/api/hotel", "hotel"), ("/api/practice", "practice"), ("/api/hr", "hr"), ("/api/itr", "itr"), ("/api/advance-tax", "advance_tax"), ("/api/roc", "roc"), ("/api/banking", "banking"))
 
 
 async def module_gate(request: Request, user=Depends(ANY)):

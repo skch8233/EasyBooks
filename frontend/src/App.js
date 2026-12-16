@@ -52,6 +52,10 @@ import Recon26AS from "@/pages/catools/Recon26AS";
 import UdinRegister from "@/pages/catools/UdinRegister";
 import Gstr9 from "@/pages/catools/Gstr9";
 import PayablesAlerts from "@/pages/PayablesAlerts";
+import Itr from "@/pages/Itr";
+import AdvanceTax from "@/pages/AdvanceTax";
+import Roc from "@/pages/Roc";
+import Banking from "@/pages/Banking";
 import AiBooks from "@/pages/AiBooks";
 import GroupsCentres from "@/pages/GroupsCentres";
 import YearClosing from "@/pages/YearClosing";
@@ -144,6 +148,10 @@ function App() {
             <Route path="ca-tools/udin" element={<UdinRegister />} />
             <Route path="ca-tools/gstr9" element={<Gstr9 />} />
             <Route path="alerts/payables" element={<PayablesAlerts />} />
+            <Route path="itr" element={<Itr />} />
+            <Route path="advance-tax" element={<AdvanceTax />} />
+            <Route path="roc" element={<Roc />} />
+            <Route path="banking" element={<Banking />} />
             <Route path="ai-books" element={<AiBooks />} />
             <Route path="groups-centres" element={<GroupsCentres />} />
             <Route path="year-closing" element={<YearClosing />} />

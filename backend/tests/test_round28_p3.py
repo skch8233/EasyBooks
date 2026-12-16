@@ -91,21 +91,21 @@ def S():
 
 def test_no_signup_credits_and_free(S):
     assert S.get(f"{API}/ai/wallet").json()["balance"] == 0
-    r = S.post(f"{B}/docs", files={"files": ("x.pdf", _pdf([_bill_lines("A-1", "Alpha Traders", "29AAACA1111A1Z5", 1000)]), "application/pdf")})
+    r = S.post(f"{B}/docs", files={"files": ("x.pdf", _pdf([_bill_lines("A-1", "Alpha Traders", "29AAACA1111A1ZO", 1000)]), "application/pdf")})
     assert r.status_code == 200 and r.json()["credits_used"] == 0
 
 
 def test_printed_pdf(S):
-    d, es = _upload(S, "bill.pdf", _pdf([_bill_lines("SS/118", "Sharma Stationers", "27AAACS1234F1Z5", 5000)]), "application/pdf")
+    d, es = _upload(S, "bill.pdf", _pdf([_bill_lines("SS/118", "Sharma Stationers", "27AAACS1234F1ZS", 5000)]), "application/pdf")
     assert d["status"] == "done", d
     p = es[0]["plan"]
     assert p["voucher_type"] in ("purchase", "expense") and abs(p["amount"] - 5900) < 0.01, p
-    assert es[0]["source"]["party_gstin"] == "27AAACS1234F1Z5" and es[0]["source"]["invoice_no"] == "SS/118"
+    assert es[0]["source"]["party_gstin"] == "27AAACS1234F1ZS" and es[0]["source"]["invoice_no"] == "SS/118"
     assert es[0]["gst"]["supply"] == "intra" or es[0]["gst"] is None
 
 
 def test_multi_bill_pdf(S):
-    pages = [_bill_lines("MB-1", "Metro Paper Co", "24AAACM2222B1Z3", 2000, inter=True), _bill_lines("MB-2", "Kumar Electricals", "27AAACK3333C1Z1", 3000),
+    pages = [_bill_lines("MB-1", "Metro Paper Co", "24AAACM2222B1ZE", 2000, inter=True), _bill_lines("MB-2", "Kumar Electricals", "27AAACK3333C1Z2", 3000),
              ["Terms and conditions", "Goods once sold will not be taken back", "Continued from previous page"]]
     d, es = _upload(S, "multi.pdf", _pdf(pages), "application/pdf")
     tot = sorted(round(e["plan"]["amount"], 2) for e in es)
@@ -115,7 +115,7 @@ def test_multi_bill_pdf(S):
 
 
 def test_csv_and_xlsx(S):
-    csv = "Date,Invoice No,Party,GSTIN,Taxable,CGST,SGST,IGST,Total\n01-12-2026,C-1,Ravi Supplies,27AAACR4444D1Z9,1000,90,90,0,1180\n02-12-2026,C-2,Ravi Supplies,27AAACR4444D1Z9,500,45,45,0,590\n"
+    csv = "Date,Invoice No,Party,GSTIN,Taxable,CGST,SGST,IGST,Total\n01-12-2026,C-1,Ravi Supplies,27AAACR4444D1ZN,1000,90,90,0,1180\n02-12-2026,C-2,Ravi Supplies,27AAACR4444D1ZN,500,45,45,0,590\n"
     d, es = _upload(S, "bills.csv", csv.encode(), "text/csv")
     assert sorted(e["plan"]["amount"] for e in es) == [590, 1180]
     from openpyxl import Workbook
@@ -130,7 +130,7 @@ def test_csv_and_xlsx(S):
 
 
 def test_photo_ocr_and_handwritten_review(S):
-    d, es = _upload(S, "photo.png", _png(_bill_lines("PH-7", "Photo Mart", "27AAACP5555E1Z7", 1000)), "image/png")
+    d, es = _upload(S, "photo.png", _png(_bill_lines("PH-7", "Photo Mart", "27AAACP5555E1ZH", 1000)), "image/png")
     assert es and abs(es[0]["plan"]["amount"] - 1180) < 1, [e["source"] for e in es]
     d, es = _upload(S, "hand.png", _png([], scribble=True), "image/png")
     assert es and es[0]["status"] == "review", es

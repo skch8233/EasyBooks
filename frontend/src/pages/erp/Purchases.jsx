@@ -48,7 +48,17 @@ export const ReqLines = ({ lines, setLines, prefix = "req" }) => (
 );
 export const cleanReq = (ls) => ls.map((l) => ({ description: l.description.trim(), unit: l.unit || "", qty: Number(l.qty || 0), notes: l.notes || "" }));
 
+export const useHasProjects = () => {
+  const [has, setHas] = useState(null);
+  useEffect(() => { api.get("/erp/projects").then((r) => setHas(r.data.length > 0)).catch(() => setHas(false)); }, []);
+  return has;
+};
+
+// Round 42: hides the "Project" column with CSS when the business has no projects
+export const hideProjCls = (cols, has) => (has === false && cols.includes("Project") ? `hide-col-${cols.indexOf("Project") + 1}` : "");
+
 export const Register = ({ path, cols, row, statuses, newBtn, extraParams, testid }) => {
+  const hasProj = useHasProjects();
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
@@ -62,7 +72,7 @@ export const Register = ({ path, cols, row, statuses, newBtn, extraParams, testi
         {newBtn}
       </div>
       <div className="rounded-xl border bg-white overflow-x-auto">
-        <table className="w-full eb-table min-w-[860px]"><thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <table className={`w-full eb-table min-w-[860px] ${hideProjCls(cols, hasProj)}`}><thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
           <tbody>{rows.length === 0 && <tr><td colSpan={cols.length} className="text-center py-8 text-slate-500">Nothing here yet.</td></tr>}{rows.map((r) => row(r, load))}</tbody></table>
       </div>
     </div>

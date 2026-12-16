@@ -388,3 +388,33 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Races fixed: practice fee bill atomic claim; college fee per-student lock.
 - Preview MongoDB has a 1024 open-files limit and crashes under parallel pytest. Run the suite one file at a time (test_reports/run_seq.sh).
 - Open: voucher search by invoice no.; ERP purchase/expense register Project column; hotel credit quick-client width; audit written before update; lock expiry; bad-checksum GSTIN on ledger save.
+
+## Round 37 Phase 5 Part 1 (Dec 2026) - ITR JSON & tax audit data
+- Round 42 leftovers: voucher search by invoice no., ERP purchase/expense Project column hidden when there are no projects, hotel quick-client full width, invoice-no history written after the save, GSTIN check digit enforced on ledgers and ERP parties, promo poster overlay.
+- itr.py + itr_schema.py, using the official CBDT AY 2026-27 schemas in backend/assets/itr_schemas (ITR-3 V1.1, ITR-4 V1.1, ITR-5 V1.1, ITR-6 V1.0, ITR-7 V0.1 draft). These are identical to the copies in memory/product/samples/itr.
+- The form is picked by legal status: individual/HUF -> ITR-3, or ITR-4 with 44AD/44ADA; firm -> ITR-5, or ITR-4 when presumptive; LLP/AOP/BOI -> ITR-5; company -> ITR-6; trust/society/college/political party -> ITR-7 (139(4A)-(4D)). It can be overridden where the law allows.
+- The tax computation covers the new regime slabs, 87A rebate with marginal relief, 115BAA, 30% firm rate, surcharge and cess. TDS and advance tax come from ledgers.
+- Each file is checked against its schema with plain-word errors before download. The schema version is shown, and ITR-7 is labelled as a draft. Form 3CD data is reused from ca_tools._auto.
+- Module "itr", group "Income tax & ROC", off by default. Page /itr.
+- Open: 44AE is not implemented; PAN 4th-letter check; cash 5% question for the 44AB limits; test sign-up cleanup.
+
+## Phase 5 follow-ups and Part 2 (Dec 2026)
+- ITR: 44AE goods vehicles (profile vehicles, ScheduleBP.GoodsDtlsUs44AE), PAN 4th-letter check by status, clearer 44AB audit reason with a "cash 5% or less" box (higher limits 10 crore / 75 lakh; 44AD/44ADA ITR-4 limits 3 crore / 75 lakh), upload checklist, company due date 31 Oct.
+- advance_tax.py, module "advance_tax", page /advance-tax: projected or user income, tax after TDS, 4 instalments (1 when presumptive), 234C with the 12%/36% safe harbour, 234B to the filing date, payments read from "Advance Tax" ledger debits, email reminders 7 days and 1 day before (atomic claim, retried if no email went out).
+- conftest falls back to backend/.env so cleanup always runs.
+- Open: expected TDS 0 cannot override the books figure; 234C shown as a projection for future instalments; vehicle column labels; shadcn date picker; 44AD 6%/8% rate uses the 5% cash box as a proxy.
+
+## Phase 5 Part 3 - ROC (Dec 2026)
+- Fixes: an expected TDS of 0 overrides the books; future instalment interest is labelled as projected; 44AE with no vehicles resets the selector; vehicle column labels; advance tax follows the header FY; 44AD 6%/8% uses actual cash vs digital receipts (books or entered); "Pay now" e-Pay Tax link in reminders; official offline utility link on /itr and in its checklist.
+- roc.py, module "roc", page /roc. AOC-4 and MGT-7 (MGT-7A for small companies) data from the books plus a company profile (CIN/LLPIN, directors with DIN, capital, members, meetings, AGM, auditor), exported as Excel and JSON for the MCA V3 web forms. Due date tracker: DPT-3, MSME-1 H1/H2, AGM, DIR-3 KYC, ADT-1/AOC-4/MGT-7 from the AGM date, and LLP Form 11/8. It stores SRN and filing date, works out a late fee of Rs 100/day, and emails reminders 15, 7 and 1 days before.
+- Open: roc_reminders unique index; late-fee line in reminder emails is not form-specific; ROC date fields use plain text or the browser picker; a cash receipt from a loan counts as a cash sale for 44AD.
+
+## Phase 5 Part 4 - Banking (Dec 2026)
+- ROC/ITR fixes: one-time reminder claims (unique index plus insert_one) for ROC and advance tax; late-fee line only for AOC-4/MGT-7/7A/LLP 8/11; app DateInput (clearable) for ROC dates; 44AD book cash counts only cash from sales/customers; all ROC profile errors reported together.
+- banking.py, module "banking" (group Banking), page /banking:
+  - Loans and EMI: reducing-balance schedule; auto loan and interest ledgers; post EMIs in order (claim-first, payment voucher splitting principal and interest); delete blocked once EMIs are posted.
+  - Bulk NEFT/RTGS: supplier bank details with IFSC check; Generic/HDFC/ICICI/SBI CSV; RTGS from Rs 2 lakh; batches posted as payment vouchers, retry-safe per line.
+  - UPI QR: standard upi:// link with tr/tn = invoice no. Bank statement upload matches an open sales invoice quoted in the narration (whole-token match, running balance within an upload) and posts the receipt against the bill.
+- Account Aggregator is in the gap report only.
+- Regression: every file run one at a time is clean, except environment items (real email send, localhost XFF test, ERP flaky 503).
+- Open: soft warning when paying more than the payable; a batch stuck in "posting" after a crash; payable column alignment; blank loan rate is treated as 0%.

@@ -36,7 +36,7 @@ def _up(C, name, data):
 
 
 def test_read_approve_post_duplicate_and_rules(C):
-    pdf = _pdf([_bill_lines(f"K-{X}", "Kiran Hardware", "27AAACK9876K1Z2", 4000)])
+    pdf = _pdf([_bill_lines(f"K-{X}", "Kiran Hardware", "27AAACK9876K1ZT", 4000)])
     d, es = _up(C, "k.pdf", pdf)
     assert d["status"] == "done" and len(es) == 1 and abs(es[0]["plan"]["amount"] - 4720) < 0.01
     e = es[0]

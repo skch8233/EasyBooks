@@ -260,11 +260,11 @@ class TestAccounting:
 class TestLedgers:
     def test_ledger_crud(self, admin, L):
         name = f"TEST_Ledger_{uuid.uuid4().hex[:5]}"
-        r = admin.post(f"{API}/ledgers", json={"name": name, "group": "sundry_debtors", "opening_balance": 0, "gstin": "27abcde1234f1z5"})
+        r = admin.post(f"{API}/ledgers", json={"name": name, "group": "sundry_debtors", "opening_balance": 0, "gstin": "27abcde1234f1z0"})
         assert r.status_code == 200, r.text
         lid = r.json()["id"]
         CREATED_LEDGERS.append(lid)
-        assert r.json()["gstin"] == "27ABCDE1234F1Z5"
+        assert r.json()["gstin"] == "27ABCDE1234F1Z0"
         assert admin.post(f"{API}/ledgers", json={"name": name.lower(), "group": "cash"}).status_code == 400
         u = admin.put(f"{API}/ledgers/{lid}", json={"name": name + "_e", "group": "sundry_debtors", "phone": "999"})
         assert u.status_code == 200 and u.json()["phone"] == "999"

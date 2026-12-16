@@ -8,6 +8,9 @@ const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", 
 const two = (n) => (n < 20 ? ONES[n] : `${TENS[Math.floor(n / 10)]} ${ONES[n % 10]}`.trim());
 const three = (n) => [n >= 100 ? `${ONES[Math.floor(n / 100)]} Hundred` : "", two(n % 100)].filter(Boolean).join(" ");
 
+// Standard UPI deep link (NPCI): the invoice number goes in both the note (tn) and the reference (tr), so bank statements quote it
+export const upiLink = (s, amount, ref) => `upi://pay?pa=${encodeURIComponent(s.upi_id)}&pn=${encodeURIComponent((s.company_name || "").slice(0, 50))}&am=${Number(amount).toFixed(2)}&cu=INR&tr=${encodeURIComponent(String(ref).replace(/[^A-Za-z0-9]/g, "").slice(0, 35))}&tn=${encodeURIComponent(`Invoice ${ref}`.slice(0, 50))}`;
+
 export function inWords(num) {
   const n = Math.floor(num), paise = Math.round((num - n) * 100);
   const parts = [[10000000, "Crore"], [100000, "Lakh"], [1000, "Thousand"]];
@@ -22,7 +25,7 @@ const blobToData = (b) => new Promise((res) => { const r = new FileReader(); r.o
 export const upiQr = (s, v) => {
   const total = v.totals?.total || v.amount;
   return s.upi_id
-    ? QRCode.toDataURL(`upi://pay?pa=${encodeURIComponent(s.upi_id)}&pn=${encodeURIComponent(s.company_name || "")}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(v.voucher_no)}`, { width: 180, margin: 1 })
+    ? QRCode.toDataURL(upiLink(s, total, v.invoice_no || v.voucher_no), { width: 180, margin: 1 })
     : Promise.resolve(null);
 };
 

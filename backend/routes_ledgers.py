@@ -94,6 +94,11 @@ async def list_ledgers(group: Optional[str] = None, include_inactive: bool = Fal
 async def _check(body: LedgerIn, bid: str, exclude_id: Optional[str] = None):
     if body.group not in GROUP_MAP:
         raise HTTPException(400, "Invalid ledger group")
+    if body.gstin.strip():
+        from gstin import parse as parse_gstin
+        g = parse_gstin(body.gstin)
+        if not g["valid"]:
+            raise HTTPException(400, g["error"])
     body.pan = body.pan.strip().upper()
     if body.pan and not re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", body.pan):
         raise HTTPException(400, "Invalid PAN format (e.g. ABCDE1234F)")

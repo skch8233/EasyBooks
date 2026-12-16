@@ -1,0 +1,41 @@
+{
+  "summary": "Round 37 Phase 5 (ROC/ITR fixes F1-F5 + Part 4 Banking P1-P5) tested via backend pytest (existing test_round37_p5_banking.py 4/4, test_round37_p5_roc.py + test_round37_p5_advance_tax.py 6/6, new test_round37_p5_banking_deep.py 13/13) and Playwright UI (Settings > Modules toggle, sidebar, Banking 3 tabs, loan add + Post EMI, payee save with IFSC validation, bulk HDFC CSV download, missing-bank error, Post payments, ROC DateInputs incl. picker/clear, multi-error toast, tracker filed-on save/clear). Everything requested works. F1 checked at runtime: 3 concurrent + 1 sequential ROC run_reminders -> exactly 1 email/1 claim; 4 concurrent advance_tax._remind_one -> 1 email, claim status 'sent'. UPI E2E: services firm -> CA client -> sales invoice UPI-2026/0077 (11,800) -> CSV with 'UPI/.../Invoice UPI20260077/okaxis' -> 0.97 suggestion with the right reason, approval posted a receipt with bill_refs ref_id=invoice, amount 5000. No critical bugs. Found 3 minor/medium issues (below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "bank_stmt._ref_hit (CA bank statement upload)", "issue": "Plain substring match with no token boundaries gives false 0.97 matches. Confirmed: numeric invoice no '1001' matches 'UPI/631001772345/PAYMENT FROM RAMESH' (the UPI RRN digits). 'INV-1' matches narration 'INV12' when INV-12's balance is too small. Each one gets 'quoted in the bank narration' at 0.97 and can be bulk-approved against the wrong invoice. Fix: match on alphanumeric token boundaries (no letter/digit just before or after the key in the flattened narration, or compare against narration tokens split on / - space), and/or require keys with digits to be 5 or more chars, or contain a letter."},
+      {"endpoint": "POST /api/banking/batches/{id}/post", "issue": "If voucher N of a batch fails, the batch goes back to posted=False with partial_vouchers saved, but a retry posts every line again, so the suppliers already paid get a second payment voucher. Retry should skip lines already in partial_vouchers, or post per line with a per-line flag."},
+      {"endpoint": "bank_stmt._suggest (UPI ref)", "issue": "Every credit quoting the same invoice is suggested at 0.97 against the full open balance at upload time (5,000 and 9,000 against an 11,800 invoice). After the first is approved, approving the second is correctly refused with 'Only 6,800.00 is pending on bill ...', but the row keeps a stale 0.97 suggestion. Low impact: consider reducing the remaining balance per invoice while suggesting within one upload."},
+      {"endpoint": "POST /api/banking/bulk-file", "issue": "Amounts are not checked against the supplier's payable, so you can pay more than is due with no warning (UI and backend). Consider a soft warning."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/banking Bulk NEFT/RTGS", "issues": ["The 'Payable' column header (th text-right) sits slightly left of the right-aligned values. Cosmetic."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round37_p5_banking_deep.py", "/app/backend/tests/test_round37_p5_banking.py", "/app/test_reports/pytest/iter72_banking_deep.xml"],
+  "action_items": [
+    "Make bank_stmt._ref_hit match invoice numbers on token boundaries, so numeric/short invoice numbers do not match UPI RRN digits or longer invoice numbers at 0.97",
+    "Make bank batch posting retry-safe: do not re-post lines already posted in a failed run (partial_vouchers)",
+    "Optional: when one statement has several credits quoting the same invoice, use the running open balance while suggesting",
+    "Optional: warn when a bulk payment amount is more than the supplier's payable"
+  ],
+  "critical_code_review_comments": [
+    "F1 OK: roc.run_reminders and advance_tax._remind_one claim with insert_one on a unique index and skip on DuplicateKeyError, and release the claim if no email went out. Both unique indexes exist in the DB. Verified under concurrency.",
+    "F2 OK: DAILY_FEE drives both the email line and the tracker late_fee. The ADT-1 email has no 'Rs 100 a day' line. Tracker: AOC-4 4700 and MGT-7 1700 overdue, other forms 0. For an LLP only Form 8/11 get a fee.",
+    "F4 OK: books() cash_receipts = min(cash debit, credits to debtors/sales/direct_income) for sales/receipt vouchers. Loan 50k + capital 30k + customer 40k gives split cash 40000, digital 60000.",
+    "F5 OK: six errors joined with '; ' (CIN, director 1 name, DIN director 1, DIN director 2 (Raj), incorporation date format, AGM range).",
+    "banking.post_batch sets posted='posting' as a claim. If the process dies mid-way the batch stays 'posting' forever (UI shows a Post button but the backend says 'already posted'). Rare edge case.",
+    "Loan rate field is not required in the UI: a blank rate is sent as 0% (interest-free). Probably fine, but could be explicit."
+  ],
+  "updated_files": ["/app/backend/tests/test_round37_p5_banking_deep.py"],
+  "success_rate": {"backend": "100% (23/23 tests across 4 files; 4 minor issues found)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "Only TEST_ sign-ups (TEST_BNK*, TEST_UPI*, TEST_ROC*, TEST_ATR*, TEST_ITR*) cleaned by the conftest run tag. UI business TEST_UI72 8957 deleted by its id. roc_reminders/advance_tax_reminders claims made by the in-process tests were deleted for those business ids. No seeded data touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest one file at a time with -n 0. test_round37_p5_banking_deep.py covers the banking gate, loans/EMI voucher entries, payee validation, all 4 CSV layouts (RTGS >= 2L), batch post/double-post, cross-tenant isolation, the UPI E2E via /ca/clients + /ca/switch + bank/statements upload + approve, ROC multi-error/late fee/clear dates, 44AD cash split, and in-process reminder claim concurrency (send_email patched; ROC db.module_settings proxied to the test business only, so no real emails and no claims for other businesses). UI login: set localStorage+sessionStorage eb_token.",
+  "rca of the issue": "_ref_hit flattens both strings to [A-Z0-9] and uses 'key in flat'. With no boundaries, any open invoice number that is a substring of a reference/RRN or of a longer invoice number counts as a hit."
+}

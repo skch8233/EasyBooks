@@ -5,12 +5,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { dmy, toIso, isoOf } from "@/lib/format";
 
-export const DateInput = ({ value, onChange, testid, className = "" }) => {
+export const DateInput = ({ value, onChange, testid, className = "", clearable = false }) => {
   const [text, setText] = useState(dmy(value));
   const [open, setOpen] = useState(false);
   useEffect(() => setText(dmy(value)), [value]);
 
   const commit = () => {
+    if (clearable && !text.trim()) { onChange(""); return; }
     const iso = toIso(text);
     if (iso) onChange(iso);
     else setText(dmy(value));

@@ -1,0 +1,61 @@
+{
+  "summary": "Round 42 quick fixes (A1-A6) and Round 37 Phase 5 Part 1, ITR-3/4/5/6 JSON with tax audit data (B1-B6), tested on the backend and the UI. Every requested feature works as specified: 19/19 new pytest tests and 3/3 existing ones pass, and all UI flows pass. While reviewing the downloaded JSON I found tax-law and JSON-consistency gaps that the official schema does not catch: 87A marginal relief is missing, the tax schedule lines in the JSON do not add up, firms cannot use ITR-4, plus smaller items. These would show up when the file is uploaded to the portal or checked by its offline utility, so they are not blockers for this run.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/itr/prepare and /api/itr/json (itr.tax_for)", "issue": "Section 87A marginal relief (new regime, AY 2026-27) is missing. Total income Rs 12,00,001 gives tax Rs 62,400, but the law caps tax at the income above Rs 12 lakh (Re 1 plus cess). At Rs 12.5 lakh it gives Rs 70,200 instead of about Rs 52,000. This affects every individual with income just over Rs 12 lakh.", "priority": "HIGH"},
+      {"endpoint": "/api/itr/json (itr.build)", "issue": "The JSON passes the schema, but its tax lines contradict each other. ITR-3: TaxAtNormalRatesOnAggrInc=60000 but Rebate87A=0, TaxPayableOnTotInc=0, TaxPayableOnRebate=0, while GrossTaxLiability=0. ITR-5/ITR-6: TaxAtNormalRates=0, TaxPayableOnTotInc=0, TotalSurcharge/SurchargeOnTaxPayable=0, but GrossTaxLiability=302016 (ITR-6 sample). ITR-4: TotalTaxPayable=60000 with Rebate87A=0, and ScheduleBP.PersumptiveInc44AD.TotPersumptiveInc44AD=0 while income is 12 lakh. AggregateTaxInterestLiability is 0 even when tax is payable. The portal's rule checks will reject these files.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "itr.choose_form", "issue": "Partnership firms (not LLPs) can file ITR-4 under 44AD/44ADA, but the code only allows ITR-5 for a firm. The frontend also hides the presumptive select for firms. The brief says to allow the switch 'where the law allows'."},
+      {"endpoint": "/api/itr/prepare?presumptive=44AE", "issue": "The API accepts 44AE but uses book profit as income (no per-vehicle calculation) and fills the 44AD turnover fields in ITR-4. The UI does not offer 44AE."},
+      {"endpoint": "itr.prepare audit_needed", "issue": "The tax audit (44AB) check uses Rs 10 crore for everyone. The Rs 10 crore limit applies only when cash receipts and payments are 5% or less; otherwise it is Rs 1 crore. The same assumption sits in the Rs 3 crore 44AD limit for ITR-4. For a company, tax_audit is always true, while the 3CD card text says 'Turnover within the 44AB(a) limit'. The two messages contradict each other on the same screen."},
+      {"endpoint": "itr.tax_for", "issue": "AOP/BOI are taxed at a flat 30%. Normally they pay slab rates, or the maximum marginal rate only when members' shares are unknown."},
+      {"endpoint": "/api/itr/profile", "issue": "The 4th letter of the PAN is not checked against the legal status (P individual, H HUF, F firm/LLP, C company, A AOP, B BOI). A company profile with an individual PAN (ABCPS1234K) passes and produces a 'valid' ITR-6."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/itr ITR profile", "issues": ["Date of birth / incorporation is a plain text box (YYYY-MM-DD) instead of the date picker used elsewhere in the app", "A change to Legal status only takes effect after 'Save profile'. The form card does not update until then, and nothing on screen says so."]},
+      {"screen": "Hotel quick add-client (credit)", "issues": ["A wrong GSTIN shows the 'Check digit does not match' toast twice: once from the autofill check while typing and once when Add is clicked."]}
+    ]
+  },
+  "passed_features": [
+    "A1: Vouchers search 'HSX-4472' (custom invoice no) finds the sales voucher in the UI and the API; an unknown term shows vouchers-empty",
+    "A2: Construction sign-up: Project column hidden (th and td display:none) in PR/RFQ/PO/GRN/Bills and expenses-table; expenses-project-filter absent. admin@easybooks.in: column and filter visible",
+    "A3: order-quick-client-form is 398px wide, the same as order-bill-box, with 2-column inputs 188x36 that are readable; a valid GSTIN adds the client and selects it in order-party-select",
+    "A4: A failed edit (duplicate invoice no, 400) writes no history. After a successful edit, dialog-history shows 'Invoice No. Changed HSX-4471 → HSX-4472'",
+    "A5: 27AAPFU0939F1ZX refused with 'Check digit does not match' (ledger POST, ERP party POST/PUT, hotel quick client); 27AAPFU0939F1ZV saves",
+    "A6: /welcome promo-video-poster is visible (540x960 loaded) before play and gone once currentTime > 0.4",
+    "B1: The itr module is off by default in the 'Income tax & ROC' group; prepare/json return 403; the UI shows the module-off screen; switching it on in Settings shows the sidebar 'ITR JSON & tax audit' link and the page",
+    "B2: itr-form, itr-reason, itr-form-select (only allowed forms), itr-presumptive-select 44AD/44ADA → ITR-4 with an ITR-3 override; hidden for firm/company",
+    "B3: Profile saves; bad PAN, PIN, mobile and DOB give plain messages; individual/HUF → ITR-3, firm/LLP/AOP/BOI → ITR-5, company → ITR-6",
+    "B4: An empty profile lists 'Fill in PAN in the ITR profile' and similar messages, download is disabled and the API returns 400 with the errors. A full profile shows itr-valid and the download gives ITR-3_AY2026-27_<PAN>.json with root ITR.ITR3/ITR4/ITR5/ITR6",
+    "B5: FY 2025-26 books (sales 15L across 2025-04-01 and 2026-03-31, expense 3L, TDS receivable 10k, advance tax 20k, plus a 2026-27 sale excluded): turnover 15L, PBT 12L, income 12L, tax 0 after the 87A rebate, refund 30k. Company 3,02,016 (25.168%), firm/LLP 3,74,400, HUF 62,400. PartB-TI.TotalIncome=1200000 and TradingAccount.TotRevenueFrmOperations=1500000 in the JSON",
+    "B6: itr-3cd card shown for ITR-3/5/6 and hidden for ITR-4"
+  ],
+  "test_report_links": ["/app/backend/tests/test_iter69_itr_r42.py", "/app/backend/tests/test_round37_p5_itr.py", "/app/backend/tests/ui_setup_r69.py", "/app/test_reports/pytest/iter69_itr.xml"],
+  "action_items": [
+    "Add 87A marginal relief in tax_for (individual, new regime): if income > 12,00,000, tax before cess = min(slab tax, income - 12,00,000)",
+    "Fill the tax lines in the JSON so they agree with each other: ITR-3/ITR-4 TaxPayableOnTotInc, Rebate87A, TaxPayableOnRebate; ITR-5/ITR-6 TaxAtNormalRates, TaxPayableOnTotInc, SurchargeOnTaxPayable/TotalSurcharge; AggregateTaxInterestLiability/TotalIntrstPay; ITR-4 TotPersumptiveInc44AD = presumptive income",
+    "Let partnership firms (not LLPs) use ITR-4 with 44AD/44ADA, and show the presumptive select for firms",
+    "Either reject presumptive=44AE in the API or implement it properly",
+    "Make the 44AB audit message consistent for companies, and consider a question on whether cash is 5% or less before using the Rs 10 crore / Rs 3 crore limits",
+    "Check the 4th letter of the PAN against the legal status",
+    "test_round37_p5_itr.py: its sign-ups are never deleted (add tracked cleanup), and test_new_regime_tax_and_rebate needs MONGO_URL in the environment (source backend/.env)"
+  ],
+  "critical_code_review_comments": [
+    "itr.build sets the final totals but skips the intermediate tax lines, so a JSON that passes the schema can still fail the portal's own checks",
+    "tax_for returns 'tax' as gross tax before the rebate, but ITR-5/6 never write it into the JSON",
+    "prepare() swallows any exception from ca_tools._auto and returns tax_audit_data=None silently",
+    "Itr.jsx: download errors always show 'Fix the items shown before downloading', even for network or 403 errors"
+  ],
+  "updated_files": ["/app/backend/tests/test_iter69_itr_r42.py (new)", "/app/backend/tests/ui_setup_r69.py (new)"],
+  "success_rate": {"backend": "100% of requested checks (22/22 pytest); legal/consistency gaps found in code review", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temporary TEST_I69 (pytest) and TEST_R69UI (UI: services with itr on, services with itr off, construction, hotel) sign-ups, plus 2 TEST_P5 sign-ups left by running the existing test_round37_p5_itr.py. All were deleted by business id. admin@easybooks.in was only read (login and page views of ERP registers/expenses).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Source backend/.env (set -a) and export REACT_APP_BACKEND_URL, then run pytest -n 0 one file at a time. test_iter69_itr_r42.py cleans up its own sign-ups. ui_setup_r69.py writes /tmp/r69.json; 'clean' removes the accounts. For the UI, set localStorage and sessionStorage eb_token. Settle-by in the hotel OrderPanel is a Radix select: click order-mode-select, then the role=option 'Credit (customer)'. A table needs a KOT before 'Bill this table' (order-open-bill-button) shows order-bill-box. New sign-ups have no FY 2025-26; create it with POST /api/financial-years {start_year:2025}. Retest 87A marginal relief at 12,00,001 and 12,50,000, and check that the JSON tax lines add up.",
+  "rca of the issue": "87A: tax_for applies the full rebate only when income is Rs 12 lakh or less and has no marginal-relief branch. JSON consistency: build() writes only selected leaf paths onto a skeleton of zeros, so the intermediate tax fields keep their 0 defaults."
+}

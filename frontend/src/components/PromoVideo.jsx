@@ -15,6 +15,7 @@ export const PromoVideo = () => {
   const [near, setNear] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [started, setStarted] = useState(false);
   const userPaused = useRef(false);
 
   useEffect(() => {
@@ -46,7 +47,8 @@ export const PromoVideo = () => {
         </div>
         <div ref={box} className="relative mx-auto w-[min(78vw,320px)] overflow-hidden rounded-[28px] border-[6px] border-slate-900 bg-slate-900 shadow-2xl" style={{ aspectRatio: "9 / 16" }}>
           <video ref={vid} className="h-full w-full object-cover" poster="/promo-poster.jpg" src={near ? SRC : undefined} preload={near ? "metadata" : "none"}
-            muted playsInline loop onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onClick={toggle} data-testid="promo-video-player" />
+            muted playsInline loop onPlay={() => setPlaying(true)} onTimeUpdate={(e) => { if (!started && e.currentTarget.currentTime > 0.4) setStarted(true); }} onPause={() => setPlaying(false)} onClick={toggle} data-testid="promo-video-player" />
+          {!started && <img src="/promo-poster.jpg" alt="EasyTally Books promo video" width="540" height="960" className="pointer-events-none absolute inset-0 h-full w-full object-cover" data-testid="promo-video-poster" />}
           <div className="absolute bottom-3 right-3 flex gap-2">
             <Ctl onClick={toggle} label={playing ? "Pause" : "Play"} testid="promo-video-play-toggle">{playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}</Ctl>
             <Ctl onClick={sound} label={muted ? "Sound on" : "Sound off"} testid="promo-video-sound-toggle">{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</Ctl>

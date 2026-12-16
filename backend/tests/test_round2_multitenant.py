@@ -241,9 +241,9 @@ class TestGST:
         fy = A.get(f"{API}/financial-years").json()[0]
         month = fy["start_date"][:7]
         d = f"{month}-15"
-        reg = A.post(f"{API}/ledgers", json={"name": "TEST_B2B", "group": "sundry_debtors", "gstin": "27ABCDE1234F1Z5", "state": "Maharashtra"}).json()
+        reg = A.post(f"{API}/ledgers", json={"name": "TEST_B2B", "group": "sundry_debtors", "gstin": "27ABCDE1234F1Z0", "state": "Maharashtra"}).json()
         unreg = A.post(f"{API}/ledgers", json={"name": "TEST_B2C", "group": "sundry_debtors", "state": "Gujarat"}).json()
-        sup = A.post(f"{API}/ledgers", json={"name": "TEST_SUP", "group": "sundry_creditors", "gstin": "24ABCDE1234F1Z5"}).json()
+        sup = A.post(f"{API}/ledgers", json={"name": "TEST_SUP", "group": "sundry_creditors", "gstin": "24ABCDE1234F1Z6"}).json()
         base = lambda t, p, acc, gt, items: {"voucher_type": t, "date": d, "party_ledger_id": p, "account_ledger_id": acc, "gst_type": gt, "items": items}
         vids = []
         for body in [base("sales", reg["id"], L["Sales"]["id"], "intra", [{"hsn": "1001", "qty": 10, "rate": 100, "gst_rate": 18}]),
@@ -256,7 +256,7 @@ class TestGST:
             assert r.status_code == 200, r.text
             vids.append(r.json()["id"])
         g1 = A.get(f"{API}/reports/gstr1", params={"month": month}).json()
-        assert len(g1["b2b"]) == 1 and g1["b2b"][0]["gstin"] == "27ABCDE1234F1Z5" and g1["b2b"][0]["cgst"] == 90
+        assert len(g1["b2b"]) == 1 and g1["b2b"][0]["gstin"] == "27ABCDE1234F1Z0" and g1["b2b"][0]["cgst"] == 90
         b2c = {(r["place_of_supply"], r["rate"]): r for r in g1["b2c"]}
         assert b2c[("Gujarat", 5)]["igst"] == 50 and b2c[("Gujarat", 0)]["taxable"] == 200
         assert len(g1["cdn"]) == 1 and g1["cdn"][0]["taxable"] == 100

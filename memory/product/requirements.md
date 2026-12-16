@@ -783,3 +783,33 @@ User's words: "optiont add ca client should be eligble only for service sector o
 - Unaffected: a normal business giving its own CA access by email still works in every industry, because that is the client inviting the CA.
 - USER CONFIRMED: "A business inviting its own CA by email will still work in every industry yes it should work".
 - Existing non-service businesses that already have CA clients (USER CHOSE option a: "Keep their existing clients working, but block adding new ones (safest)"): their existing clients keep working, but they cannot add new CA clients. A short note explains that this is a Service Agencies feature. No data is ever deleted.
+
+---
+## START NOW — Round 37 Phase 5 (user's words)
+"Income Tax Phase: Start ITR-3 to 6 JSON, advance tax, ROC tracker and banking tools"
+- Build Phase 5 as written in the "Round 37 Phase 5" and "Phase 5 addition — ITR JSON" sections above, including the user's decision on ITR-3 to 6 by legal structure. Order:
+  1. ITR-3 to 6 JSON and tax audit data
+  2. Advance tax estimate
+  3. AOC-4 and MGT-7 data, plus the ROC due date tracker
+  4. Banking tools
+  Report after each part.
+- First, quick fixes left over from Round 42:
+  - Voucher search finds the custom invoice number.
+  - ERP purchase and expense lists hide the Project column when there are no projects.
+  - The hotel credit-bill add-client form uses the full width.
+  - The "invoice no. changed" history line is written only after the save succeeds.
+  - A GSTIN with a wrong check digit can't be saved.
+  - The home-page promo video shows its poster frame before playing (it looked dark in a quick check).
+- USER INPUT: official ITR JSON schemas for AY 2026-27 (JSON Schema draft-04), saved at /app/memory/product/samples/itr/:
+  - ITR-3_2026_Main_V1.1.json
+  - ITR-4_2026_Main_V1.1.json
+  - ITR-5_2026_Main_V1.1.json
+  - ITR-6_2026_Main_V1.0.json
+  - ITR-7_2026_Main_V0.1.json
+  Use these exact schemas to build and validate the JSON (copy them into the app's backend; don't fetch them at runtime). Show the schema version on screen.
+  The user also sent ITR-7. Add ITR-7 for trusts, NGOs, colleges/educational institutions and political parties (sections 139(4A)–(4D)) in the form-picker by legal structure. Its schema is V0.1, a draft, so label it "draft schema — check against the latest utility before filing".
+
+## Small addition (do with the next part) — Offline utility link
+User's words: "Also add offline official utility link on income tax page"
+- On the "ITR JSON & tax audit" page (and in its upload checklist), add a clear link/button "Download official offline utility (Income Tax Department)" that opens the official downloads page https://www.incometax.gov.in/iec/foportal/downloads in a new tab.
+- Add a short note: download the offline utility for the same AY and ITR form, then import the JSON there to check it or complete the remaining schedules before uploading.

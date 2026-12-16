@@ -1,0 +1,60 @@
+{
+  "summary": "Round 37 Phase 5 (advance tax / ITR fixes, ROC module, offline utility link). The main agent's 3 test files pass (12/12, run one at a time with -n 0). My new file test_iter71_p5_review.py passes 10 of 12; the 2 failures are one real bug: the two MSME-1 rows get the same tracker key. I checked the UI with Playwright for Settings>Modules, /roc, /advance-tax and /itr. A1-A7 and C1 work. B1-B6 mostly work, but the duplicate MSME-1 key and a leftover SRN after switching FY break the tracker.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET/PUT /api/roc/tracker[/filed] (roc.py tracker(): key = f\"{form}|{what[:20]}\")", "issue": "Both MSME-1 rows get the same key 'MSME-1|Half-yearly MSME due' (the 20-character cut drops '(Oct-Mar)' / '(Apr-Sep)'). Saving an SRN for one MSME-1 marks both as Filed. The reminder de-dup also sees them as one filing. Repro: PUT /api/roc/tracker/filed with the first MSME-1 key, and both rows come back with status 'filed'.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PUT /api/roc/profile", "issue": "A director with an empty name returns a raw Pydantic 422, and the toast reads 'String should have at least 1 character' without saying which field. The spec asks for plain errors, e.g. 'Enter the name of director 1'."},
+      {"endpoint": "PUT /api/roc/profile", "issue": "Checks run in the order CIN, DIN, AGM, and only the first error is reported, so the user fixes one field at a time. Acceptable, but worth knowing."},
+      {"endpoint": "roc.run_reminders", "issue": "Unlike advance_tax there is no unique index on roc_reminders(business_id, fy, form, days), so two workers running at the same time could both insert the claim and send twice. The email text always says 'AOC-4 / MGT-7 costs Rs 100 a day', even for DPT-3 / MSME-1 / LLP forms."},
+      {"endpoint": "itr.books cash_receipts", "issue": "Every cash debit in a receipt voucher counts as a cash sale receipt, including loans or capital received in cash. It is capped at turnover, so the impact is small."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Roc.jsx tracker table", "issue": "Rows use key={r.key}, and the two MSME-1 rows share the same key, so React gets a duplicate-key error. After switching FY or entity the table showed stale or extra rows: three MSME-1 rows after going 2026-27 -> 2025-26, and a leftover MSME-1 row in the LLP list (which should have only LLP Form 11 / Form 8 / DIR-3 KYC). The two rows also share the testids roc-srn/roc-save-msme-1-half-yearly-msme-due.", "selector": "[data-testid=roc-tracker] tbody tr", "priority": "HIGH"},
+      {"component": "Roc.jsx FiledCell", "issue": "SRN and filed-on are copied into useState once and never reset. Switch roc-fy-select from 2025-26 (AOC-4 filed with SRN AB1234567) to 2026-27: the AOC-4 row reads 'Upcoming' but the SRN box still holds AB1234567 / 2026-10-15. Clicking Save would wrongly mark 2026-27 as filed. Fix: key the rows by `${fy}-${r.key}` or add a useEffect that syncs from r.", "selector": "[data-testid^=roc-srn-]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/roc", "issues": ["Filed-on uses the browser's native date picker (input type=date) and shows mm/dd/yyyy, while the app shows dd-mm-yyyy elsewhere. Use the shadcn calendar.", "AGM / incorporation dates are free text (YYYY-MM-DD) instead of a date picker."]}
+    ]
+  },
+  "passed_checks": [
+    "A1 expected TDS: blank = TDS from the books, 0 = override (adv-tds 0.00, net = full tax), 50000 lowers net tax; the value persists after reload and per FY",
+    "A2 'projected if unpaid' shows only on the 15-03-2027 row (15-12-2026 is already past on 16 Dec); the 234B label reads '(4 months, projected)'",
+    "A3 44AE with no vehicles shows the toast 'Add your goods vehicles...' and the select resets to ''",
+    "A4 vehicle header row shows Registration no. / Capacity (tonnes) / Months held / Owned / leased / hired",
+    "A5 adv-fy follows the header FY; switching to 2025-26 and back reloads the data; there is no FY select of its own",
+    "A6 a cash sale of 1,00,000 plus a bank sale of 3,00,000 in FY 2025-26 gives split cash 100000 / digital 300000 / source books; a profile value is capped at turnover; itr-44ad-split is shown",
+    "A7 the EPAY 'Pay now' link is in the _remind_one HTML",
+    "B1 ROC is off by default, in group 'Income tax & ROC', returns 403 when off, and the sidebar link /roc appears after switching it on",
+    "B2 default FY 2025-26; due dates match (no AGM -> 30 Sep basis; AGM 2026-09-20 -> ADT-1 05-10, AOC-4 20-10, MGT-7/7A 19-11); late fee is Rs 100/day only for AOC-4/MGT-7",
+    "B3 CIN / LLPIN / DIN / AGM range / ISO date checks give plain 400 messages; the CIN is upper-cased; values persist",
+    "B4 SRN without a date -> 'Enter the date it was filed'; bad SRN -> 400; unknown key -> 404; a saved SRN marks the row Filed and persists",
+    "B5 roc-missing lists the blank fields; all 4 downloads work in the UI (AOC-4_FY2025-26.xlsx/json, MGT-7_FY2025-26.xlsx/json); the xlsx holds the CIN and DIN; an LLP shows roc-llp-note and the export returns 400",
+    "B6 reminders send at 15/7/1 days, once each via a setOnInsert claim, and the claim is deleted when nothing was sent (code review)",
+    "C1 itr-utility-link has the right href, target=_blank, rel='noopener noreferrer' and opens in a new tab; itr-utility-note gives the AY and form; the checklist has 8 steps and step 3 contains itr-checklist-utility-link"
+  ],
+  "test_report_links": ["/app/backend/tests/test_iter71_p5_review.py", "/app/backend/tests/iter71_ui_setup.py", "/app/test_reports/pytest/iter71.xml"],
+  "action_items": [
+    "roc.py: make the tracker key unique, e.g. add a stable id per row ('MSME-1|H2', 'MSME-1|H1') or use the full 'what' / due month. Keep it under the FiledIn max_length=60",
+    "Roc.jsx: key the tracker rows by `${fy}|${r.key}` (or reset FiledCell state from props) so SRN/date do not carry over between FYs and entities",
+    "roc.py ProfileIn: give a plain error for an empty director name",
+    "Optional: unique index on roc_reminders; reword the reminder email so the late fee line appears only for AOC-4/MGT-7/LLP forms; use the shadcn date picker on /roc"
+  ],
+  "critical_code_review_comments": [
+    "roc.py tracker(): the r['what'][:20] key truncation causes collisions (MSME-1). Use an explicit id field in due_list",
+    "Roc.jsx FiledCell useState(r.srn) never re-syncs, so state leaks across FYs",
+    "The main agent's pytest files sign up businesses and never delete them (no cleanup)",
+    "test files read os.environ['REACT_APP_BACKEND_URL'], which is not set in the shell, so export it before running pytest"
+  ],
+  "updated_files": ["/app/backend/tests/test_iter71_p5_review.py", "/app/backend/tests/iter71_ui_setup.py"],
+  "success_rate": {"backend": "92% (22/24 tests across 4 files; the 2 failures are the same MSME-1 key bug)", "frontend": "85% (all A/C checks pass; ROC tracker has the 2 bugs above)"},
+  "seed_data_creation": "Created 4 TEST_IT71* businesses (3 by pytest, 1 for the UI) and deleted all of them by business_id at the end. No seeded or credential accounts were changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: export REACT_APP_BACKEND_URL=<frontend/.env>; pytest tests/test_iter71_p5_review.py -n 0. The two failing tests (test_b2_tracker_keys_unique, test_b4_msme_rows_independent) should pass once the key is fixed. To reproduce the UI bug: on /roc, file AOC-4 for 2025-26, switch roc-fy-select to 2026-27, and the SRN input still shows the old value. A new business needs POST /api/financial-years {start_year:2025} before it can post vouchers dated in FY 2025-26.",
+  "rca of the issue": "Tracker key = form + first 20 chars of 'what'. For MSME-1 both descriptions start with 'Half-yearly MSME due' (exactly 20 chars), so the half-year suffix is cut off. The filed dict is keyed by this string, so both rows read the same record, and React's duplicate key causes the stale-row rendering. Fix by giving each due_list row a unique id."
+}

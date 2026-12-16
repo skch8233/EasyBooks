@@ -77,12 +77,12 @@ class TestPcLockEmail:
         assert row["machines"] == [] and row.get("code") is None
         assert row["last_invoice"] == self.st["invoice_no"]
         assert row["last_email"]["status"] == "sent" and row["last_email"]["to"] == EMAIL
-        assert row["gstin"] == "29ABCDE1234F1Z5"
+        assert row["gstin"] == "29ABCDE1234F1ZW"
         inv = DB.hs_invoices.find_one({"number": self.st["invoice_no"]})
         assert inv and inv["licence_key"] == self.st["key"] and inv["source"] == "manual"
         assert [t[0] for t in inv["taxes"]] == ["CGST @9%", "SGST @9%"]
         assert [t[1] for t in inv["taxes"]] == [1080, 1080] and inv["total"] == 14160 and inv["base"] == 12000
-        assert inv["buyer"]["gstin"] == "29ABCDE1234F1Z5" and inv["sac"] == "997331"
+        assert inv["buyer"]["gstin"] == "29ABCDE1234F1ZW" and inv["sac"] == "997331"
         assert inv["email"]["status"] == "sent"
 
     # Activation validation
@@ -170,9 +170,9 @@ class TestTaxes:
         monkeypatch.setenv("MONGO_URL", ENV["MONGO_URL"])
         monkeypatch.setenv("DB_NAME", ENV["DB_NAME"])
         import emailer
-        monkeypatch.setenv("SELLER_GSTIN", "27AAAAA0000A1Z5")
-        assert emailer._taxes(12000, "29ABCDE1234F1Z5") == [("IGST @18%", 2160.0)]
-        assert [n for n, _ in emailer._taxes(12000, "27ABCDE1234F1Z5")] == ["CGST @9%", "SGST @9%"]
+        monkeypatch.setenv("SELLER_GSTIN", "27AAAAA0000A1Z2")
+        assert emailer._taxes(12000, "29ABCDE1234F1ZW") == [("IGST @18%", 2160.0)]
+        assert [n for n, _ in emailer._taxes(12000, "27ABCDE1234F1Z0")] == ["CGST @9%", "SGST @9%"]
         assert [n for n, _ in emailer._taxes(12000, "")] == ["CGST @9%", "SGST @9%"]
         monkeypatch.setenv("SELLER_GSTIN", "")
-        assert [n for n, _ in emailer._taxes(12000, "29ABCDE1234F1Z5")] == ["CGST @9%", "SGST @9%"]
+        assert [n for n, _ in emailer._taxes(12000, "29ABCDE1234F1ZW")] == ["CGST @9%", "SGST @9%"]

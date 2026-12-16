@@ -67,6 +67,10 @@ import regsec
 import referrals
 import modules
 import ca_tools
+import itr
+import advance_tax
+import roc
+import banking
 import payables_alerts
 import asyncio
 
@@ -77,7 +81,7 @@ app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
           erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router, migration.router, regsec.router, referrals.router, modules.router, ca_tools.router, payables_alerts.router, events.router, hotel.router, practice.router, hr.router, helpbot.router):
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router, migration.router, regsec.router, referrals.router, modules.router, ca_tools.router, payables_alerts.router, events.router, hotel.router, practice.router, hr.router, helpbot.router, itr.router, advance_tax.router, roc.router, banking.router):
     app.include_router(r)
 
 
@@ -225,6 +229,8 @@ async def startup():
         logger.error("AI credit migration: %s", exc)
     await auth.seed_admin()
     asyncio.create_task(client_reports.scheduler())
+    asyncio.create_task(advance_tax.scheduler())
+    asyncio.create_task(roc.scheduler())
     try:
         routes_admin.init_storage()
     except Exception as exc:

@@ -13,6 +13,8 @@ import requests
 
 TAG_ENV = "PYTEST_RUN_TAG"
 _ENV = {k: v.strip().strip('"') for k, v in (line.strip().split("=", 1) for line in open("/app/backend/.env") if "=" in line)}
+for _k in ("MONGO_URL", "DB_NAME"):
+    os.environ.setdefault(_k, _ENV[_k])  # app modules imported by tests and the cleanup below need them
 _DB = []
 
 

@@ -8,7 +8,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from accounting import CASH_BANK, GROUP_MAP, VoucherIn, Entry
+from accounting import CASH_BANK, GROUP_MAP, BillRef, VoucherIn, Entry
 from auth import ANY
 from bank_parse import BANKS, bank_list, read_statement
 import bank_instr
@@ -154,6 +154,12 @@ async def _suggest(bid, t, ledgers, maps, open_inv, open_bills, bank_ledger_id):
     if mapped:
         s.update(ledger_id=mapped["id"], new_ledger=None, confidence=0.95, reason=f"Remembered from an earlier approval ({pat})",
                  category="customer_receipt" if mapped["group"] == "sundry_debtors" else "supplier_payment" if mapped["group"] == "sundry_creditors" else s["category"])
+    ref = _ref_hit(desc, open_inv if inflow else open_bills, amt)
+    if ref:
+        s.update(ledger_id=ref["ledger_id"], new_ledger=None, confidence=0.97, category="customer_receipt" if inflow else "supplier_payment",
+                 match={"type": ref["type"], "id": ref["id"], "number": ref["number"], "ledger_id": ref["ledger_id"]},
+                 reason=f"{'Invoice' if inflow else 'Bill'} {ref['number']} of {ref['party']} is quoted in the bank narration (UPI / reference)")
+        return s
     if True:
         pool = [x for x in (open_inv if inflow else open_bills) if not mapped or x["ledger_id"] == mapped["id"]]
         hit = next((x for x in pool if abs(x["balance"] - amt) < 0.01 and (not pname or difflib.SequenceMatcher(None, pname.lower(), x["party"].lower()).ratio() > 0.5)), None) \
@@ -187,7 +193,31 @@ async def _open_docs(bid):
         if bal > 0.005:
             bills.append({"type": "erp_bill", "id": b["id"], "number": b.get("vendor_invoice_no") or b.get("number", ""), "party": b.get("vendor_name", ""),
                           "ledger_id": b.get("vendor_ledger_id"), "balance": bal})
+    # Round 37 P5 Part 4: open sales invoices from the books, so a UPI QR payment (note = invoice no.) can be matched
+    from reminders import outstanding_bills
+    nos = {}
+    async for v in db.vouchers.find({"business_id": bid, "voucher_type": "sales", "status": "active"}, {"_id": 0, "id": 1, "invoice_no": 1, "voucher_no": 1}):
+        nos[v["id"]] = v.get("invoice_no") or v["voucher_no"]
+    for p in await outstanding_bills(bid, "9999-12-31"):
+        for b in p["bills"]:
+            if b.get("voucher_id") in nos and b["pending"] > 0.005:
+                inv.append({"type": "sales_voucher", "id": b["voucher_id"], "number": nos[b["voucher_id"]], "party": p["name"], "ledger_id": p["ledger_id"], "balance": b["pending"]})
     return inv, [b for b in bills if b["ledger_id"]]
+
+
+def _ref_hit(desc: str, docs: list, amt: float):
+    """Invoice number quoted in the bank narration (UPI QR note / reference), with an amount up to the open balance."""
+    toks = [t for t in re.split(r"[^A-Z0-9]+", desc.upper()) if t]
+    # whole-token match only: the key must equal one token or a run of adjacent tokens (INV-2026-0042), never part of a UPI RRN
+    runs = {"".join(toks[i:j]) for i in range(len(toks)) for j in range(i + 1, min(i + 5, len(toks)) + 1)}
+    best = None
+    for d in docs:
+        key = re.sub(r"[^A-Z0-9]", "", str(d["number"]).upper())
+        if len(key) >= 4 and key in runs and amt <= d["balance"] + 0.01 and (not best or len(key) > len(best[1])):
+            best = (d, key)
+    if best:
+        best[0]["balance"] = round(best[0]["balance"] - amt, 2)  # later credits in the same upload see what is still open
+    return best[0] if best else None
 
 
 def _validate(rows, meta):
@@ -459,7 +489,9 @@ async def _post(t, ctx, st):
     all_cash = all(groups.get(lid) in CASH_BANK for lid, _ in ids)
     vtype = "contra" if all_cash else ("receipt" if inflow else "payment")
     ents = [Entry(ledger_id=bank, debit=amt if inflow else 0, credit=0 if inflow else amt)]
-    ents += [Entry(ledger_id=lid, debit=0 if inflow else a, credit=a if inflow else 0) for lid, a in ids]
+    ents += [Entry(ledger_id=lid, debit=0 if inflow else a, credit=a if inflow else 0,
+                   bill_refs=[BillRef(type="against", ref_id=m["id"], ref_no=str(m.get("number", ""))[:60], amount=a)] if m.get("type") == "sales_voucher" and lid == m.get("ledger_id") else [])
+             for lid, a in ids]
     from routes_vouchers import create_voucher
     v = await create_voucher(VoucherIn(voucher_type=vtype, date=t["date"], reference_no=ref, entries=ents,
                                        narration=f"{t['description'][:200]} [bank statement {st['bank_name']}]"), user=ctx)
