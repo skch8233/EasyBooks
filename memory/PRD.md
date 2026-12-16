@@ -418,3 +418,6 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Account Aggregator is in the gap report only.
 - Regression: every file run one at a time is clean, except environment items (real email send, localhost XFF test, ERP flaky 503).
 - Open: soft warning when paying more than the payable; a batch stuck in "posting" after a crash; payable column alignment; blank loan rate is treated as 0%.
+
+## Round 45 (Dec 2026)
+- Removed every www.hannusoft.in offline link (home hero and footer). Replaced them with "Download offline software (Windows)" (OfflineDownloadLink.jsx), which downloads EasyBooksSetup.exe directly from the same /api/shop/download URL the /download page uses (GitHub releases/latest). It falls back to /download if no URL is set. The /download page is unchanged.

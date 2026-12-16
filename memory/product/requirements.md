@@ -813,3 +813,10 @@ User's words: "optiont add ca client should be eligble only for service sector o
 User's words: "Also add offline official utility link on income tax page"
 - On the "ITR JSON & tax audit" page (and in its upload checklist), add a clear link/button "Download official offline utility (Income Tax Department)" that opens the official downloads page https://www.incometax.gov.in/iec/foportal/downloads in a new tab.
 - Add a short note: download the offline utility for the same AY and ITR form, then import the JSON there to check it or complete the remaining schedules before uploading.
+
+---
+## Round 45 — START NOW: offline download link on the website
+User's words: "For offline version download remove hannusoft.in link from home and add direct link to download offline software"
+- Remove every www.hannusoft.in link for the offline version from the website home page, the footer and anywhere else on the site.
+- Replace it with a direct download of the latest offline Windows installer. Clicking starts the EasyBooksSetup.exe download straight away, using the same latest-release direct URL the /download page already uses (GitHub releases/latest/download/EasyBooksSetup.exe).
+- Label: "Download offline software (Windows)". Keep the existing /download page with its install steps.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OfflineDownloadLink } from "@/components/OfflineDownloadLink";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,7 @@ export const PublicFooter = () => (
       <div className="space-y-3"><div className="flex items-center gap-3"><EasyTallyLogo className="h-14 w-14" testid="footer-brand-logo" /><span className="font-heading text-lg font-extrabold text-white">EASYTALLY BOOKS</span></div><div className="bg-white rounded-lg inline-block px-2 py-1"><HannusoftLogo size={30} /></div><p className="text-slate-400">Complete finance software. Effortless to use. Built for your budget.</p></div>
       <div className="space-y-2"><div className="font-semibold text-white">Solutions</div>{IND_KEYS.map((k) => <Link key={k} to={`/solutions/${k}`} className="block hover:text-white">{INDUSTRIES[k].label}</Link>)}</div>
       <div className="space-y-2"><div className="font-semibold text-white">Product</div><Link to="/features" className="block hover:text-white">Features</Link><Link to="/pricing" className="block hover:text-white">Pricing</Link><Link to="/demo" className="block hover:text-white">Live Demo</Link><Link to="/download" className="block hover:text-white">Windows offline</Link>
-        <a href="https://www.hannusoft.in" target="_blank" rel="noopener noreferrer" className="block hover:text-white" data-testid="footer-offline-version-link">Offline version - www.hannusoft.in</a></div>
+        <OfflineDownloadLink icon={false} className="block hover:text-white" testid="footer-offline-version-link" /></div>
       <div className="space-y-2"><div className="font-semibold text-white">Company</div><Link to="/about" className="block hover:text-white">About Us & Vision</Link><Link to="/login" className="block hover:text-white">Login</Link><Link to="/signup" className="block hover:text-white">Start Free Trial</Link></div>
     </div>
     <div className="border-t border-white/10"><div className="max-w-6xl mx-auto px-5 py-4"><Copyright /></div></div>
