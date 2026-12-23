@@ -421,3 +421,11 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 
 ## Round 45 (Dec 2026)
 - Removed every www.hannusoft.in offline link (home hero and footer). Replaced them with "Download offline software (Windows)" (OfflineDownloadLink.jsx), which downloads EasyBooksSetup.exe directly from the same /api/shop/download URL the /download page uses (GitHub releases/latest). It falls back to /download if no URL is set. The /download page is unchanged.
+
+## Android "only Emergent logo" fix (Dec 2026)
+- Root cause: the site had no web app manifest, so Chrome "Add to Home screen" made a plain shortcut to whatever page was open. It was very likely made from the *.preview.emergentagent.com link, which shows the Emergent wake-up splash when the preview sleeps.
+- Added public/manifest.webmanifest (relative start_url /login?source=app, scope /, standalone, EASYTALLY BOOKS name, new-logo icons including maskable, theme #064e3b, background white).
+- Added public/sw.js: network-only for pages and API (a new deploy is always picked up), caches only content-hashed /static files and the offline page. Old caches are removed on activate, skipWaiting/clients.claim, updateViaCache none.
+- Added public/offline.html (no-internet screen, auto-retry when back online) and an in-app no-internet banner (NetStatus).
+- Added a notice inside an app installed from a preview link telling users to reinstall from hannusoft.com.
+- index.html description no longer says emergent.sh.

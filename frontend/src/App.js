@@ -1,4 +1,5 @@
 import "@/App.css";
+import { NetStatus, TestLinkNotice } from "@/components/NetStatus";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AppProvider, useApp } from "@/context/AppContext";
@@ -220,6 +221,8 @@ function App() {
         <HelpChat />
       </BrowserRouter>
       <Toaster richColors position="top-right" />
+      {!OFFLINE && <NetStatus />}
+      {!OFFLINE && <TestLinkNotice />}
     </AppProvider>
   );
 }
