@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DownloadAppButtons } from "@/components/DownloadAppButtons";
 import { OfflineDownloadLink } from "@/components/OfflineDownloadLink";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, Menu, X } from "lucide-react";
@@ -59,6 +60,7 @@ export const PublicFooter = () => (
         <OfflineDownloadLink icon={false} className="block hover:text-white" testid="footer-offline-version-link" /></div>
       <div className="space-y-2"><div className="font-semibold text-white">Company</div><Link to="/about" className="block hover:text-white">About Us & Vision</Link><Link to="/login" className="block hover:text-white">Login</Link><Link to="/signup" className="block hover:text-white">Start Free Trial</Link></div>
     </div>
+    <DownloadAppButtons testid="footer-download-app" label="Get the app" className="max-w-6xl mx-auto px-5 pb-8" />
     <div className="border-t border-white/10"><div className="max-w-6xl mx-auto px-5 py-4"><Copyright /></div></div>
   </footer>
 );

@@ -860,3 +860,15 @@ Manual payment flow (Razorpay isn't set up):
   - UPI ID yespay.mabs0127619IKIT8406@yesbankltd is correct.
   - The ₹10,000 offline lifetime licence = unlimited PCs on the office network (LAN).
   - Launch-offer 3–8 user plans: ₹6,000/year and ₹9,000 for 2 years (+ GST).
+
+---
+## Round 47 — START NOW: "Download app" buttons on the home page
+User's words: "Also add download app button on home page for both android and iphone"
+- Add two clear buttons on the website home page, visible on every device (desktop too), near the hero and in the footer:
+  - "Download for Android"
+  - "Download for iPhone"
+- There is no Play Store or App Store app yet. The buttons install the existing installable web app (PWA) from hannusoft.com:
+  - Android phone: opens Chrome's install prompt (reuse the Round 46 InstallAppButton). If the prompt isn't available, show short steps: ⋮ → Install app.
+  - iPhone: shows short steps: open in Safari → Share → Add to Home Screen.
+  - Desktop: a small popup with a QR code for hannusoft.com and the steps for both phones, so users scan and install on their phone.
+- Don't show store badges or claim Play Store/App Store availability. Hide the buttons once the app is installed on that phone. Light theme, and it must fit phones without sideways scrolling.

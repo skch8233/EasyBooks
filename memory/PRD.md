@@ -437,3 +437,5 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Backlog: payment-screenshot upload, licence-key check at submit, show "Lifetime" in admin table, Subscription select overflow at 390px, header overflow on mobile.
 - Round 46 follow-up (Dec 2026): optional payment screenshot upload (object storage, client compression, Super Admin "View screenshot"); licence key checked at submit for renewals/updates (tier-aware incl. legacy keys); admin licences table shows "Lifetime" + updates till; phone layout fixed (Subscription plan select, top bar); public manual-payment create (10/hr/IP) and proof upload (20/hr/IP) rate-limited.
 - Backlog: remove old proof files on re-upload/reject; stream size check on upload; FY star slightly cramped on phones.
+- Round 47 (Dec 2026): "Download for Android" / "Download for iPhone" buttons in home hero + shared public footer (DownloadAppButtons.jsx): Android install prompt or steps, iPhone Safari steps, desktop QR popup; hidden once installed; replaces Round 46 Install app button.
+- Backlog: steps text says hannusoft.com (QR uses current site); iPad (Mac UA) gets QR instead of Safari steps.

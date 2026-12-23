@@ -1,0 +1,37 @@
+{
+  "summary": "Round 47 Download for Android / iPhone (PWA install) buttons, frontend only. Tested in Playwright: desktop at 1440px; Pixel Chrome UA at 390px with and without a synthetic beforeinstallprompt (accepted and dismissed); iPhone Safari UA at 390px; standalone emulation (matchMedia override and navigator.standalone); /pricing footer; store wording. All requested checks pass. Two minor issues found: after a dismissed install prompt the Android button stops doing anything, and the 'Get the app' footer heading stays when the buttons are hidden.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DownloadAppButtons android()", "issue": "If the user dismisses the Chrome install prompt (userChoice outcome 'dismissed'), `deferred` is not cleared. On the next click prompt() is called again on the used event. Real Chrome rejects a second prompt() call with InvalidStateError, the promise rejection is not handled, and no dialog opens, so the Android button does nothing until the page is reloaded. Reproduced: a 2nd click called prompt() again and opened no dialog.", "selector": "[data-testid$='-download-app-android']", "priority": "MEDIUM"},
+      {"component": "PublicFooter (PublicNav.jsx line 63)", "issue": "When the app is installed (standalone mode, or after the appinstalled event / an accepted prompt), DownloadAppButtons returns null, but the 'Get the app' heading stays in the footer with nothing under it.", "selector": "footer 'Get the app'", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "DownloadAppButtons.android(): set deferred=null and call notify() no matter what userChoice returns. Wrap prompt() in try/catch. If the user dismissed or prompt() failed, open the 'android' steps dialog instead, so later clicks always do something.",
+    "Hide the 'Get the app' footer heading when the app is installed. Move the heading inside DownloadAppButtons (for example a `label` prop), or export installed() and check it in the footer."
+  ],
+  "critical_code_review_comments": [
+    "The steps text names 'hannusoft.com', but the QR code points to window.location.origin. That is correct in production but wrong on preview and other domains. Consider using window.location.host in the text.",
+    "iPadOS 13+ Safari reports a Mac user agent, so IS_IOS is false there and iPad users get the QR dialog instead of the Safari steps. Acceptable for 'iPhone', but you could also check navigator.maxTouchPoints>1 with /Macintosh/.",
+    "The installed flag in localStorage only counts on mobile user agents. That is good: desktop users are not hidden by mistake. Once the flag is set, the buttons stay hidden on that phone even if the user uninstalls the app (acceptable)."
+  ],
+  "verified": [
+    "Desktop 1440px: hero and footer android/iphone buttons visible. Both open {testid}-dialog with download-app-qr, which decodes (jsQR) to window.location.origin exactly, plus android and ios steps.",
+    "Android UA at 390px: without the prompt event, the Android button opens hero-download-app-android-steps (⋮ menu, Install app). The iPhone button opens the QR dialog. With a synthetic beforeinstallprompt that is accepted, prompt() is called once, no dialog opens, the hero and footer buttons disappear, and they stay hidden after reload (localStorage eb_app_installed=1). The appinstalled event also hides both.",
+    "iPhone UA at 390px: the iPhone button opens ios steps (Safari, Share, Add to Home Screen, Add). The Android button opens the QR dialog.",
+    "Standalone via the matchMedia override and via navigator.standalone=true: hero and footer buttons hidden.",
+    "scrollWidth is 390 on the home page and with the dialog open. Dialog is 358px wide and fits the screen.",
+    "No 'Play Store', 'App Store' or 'Google Play' text on the home page. No store badges.",
+    "/pricing: footer buttons present and no hero buttons. The old Round 46 'Install app' button is gone (count 0)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95%"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Fake beforeinstallprompt: new Event('beforeinstallprompt') with e.prompt and e.userChoice=Promise.resolve({outcome}), dispatched on window after load. The installed flag is localStorage eb_app_installed. Use fresh browser contexts per user agent."
+}

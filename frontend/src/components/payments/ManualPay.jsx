@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import QRCode from "qrcode";
 import { toast } from "sonner";
-import { Copy, Smartphone } from "lucide-react";
+import { Copy } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,36 +88,3 @@ export const ManualPayForm = ({ kind, plan, years = 1, buyer, amount, onDone }) 
     </div>
   );
 };
-
-// Phones only: one-tap install from the browser, or Add to Home Screen steps on iPhone
-export const InstallAppButton = () => {
-  const [prompt, setPrompt] = useState(null);
-  const [ios, setIos] = useState(false);
-  const [show, setShow] = useState(false);
-  const [steps, setSteps] = useState(false);
-  useEffect(() => {
-    const standalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone;
-    const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (standalone || !phone) return undefined;
-    const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-    setIos(isIos); setShow(isIos);
-    const h = (e) => { e.preventDefault(); setPrompt(e); setShow(true); };
-    const done = () => setShow(false);
-    window.addEventListener("beforeinstallprompt", h); window.addEventListener("appinstalled", done);
-    return () => { window.removeEventListener("beforeinstallprompt", h); window.removeEventListener("appinstalled", done); };
-  }, []);
-  if (!show) return null;
-  const install = async () => {
-    if (ios) return setSteps(!steps);
-    prompt.prompt();
-    const r = await prompt.userChoice;
-    if (r.outcome === "accepted") setShow(false);
-  };
-  return (
-    <div className="space-y-2" data-testid="install-app">
-      <Button onClick={install} className="h-12 rounded-full bg-white px-6 text-base font-semibold text-emerald-900 hover:bg-emerald-50" data-testid="install-app-button"><Smartphone className="mr-2 h-5 w-5" />Install app</Button>
-      {steps && <p className="max-w-xs rounded-lg bg-white/95 p-3 text-sm text-slate-800" data-testid="install-ios-steps">On iPhone: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>, then <b>Add</b>.</p>}
-    </div>
-  );
-};
-
