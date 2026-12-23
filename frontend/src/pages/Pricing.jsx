@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PaymentDetails, usePayInfo } from "@/components/payments/ManualPay";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import { Check } from "lucide-react";
@@ -54,13 +55,42 @@ export const PricingMatrix = () => {
   );
 };
 
+const LaunchOffer = () => {
+  const d = usePayInfo();
+  const o = d?.offer;
+  if (!o?.active) return null;
+  return (
+    <div className="mt-8 rounded-2xl border-2 border-amber-300 bg-amber-50 p-6" data-testid="launch-offer">
+      <div className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">Launch offer</div>
+      <div className="mt-1 font-heading text-2xl font-extrabold">Any industry plan: Rs {o.year.toLocaleString("en-IN")} + GST for 1 year, or Rs {o.two_year.toLocaleString("en-IN")} + GST for 2 years</div>
+      <p className="mt-1 text-sm text-slate-700">3 to 8 users: Rs {o.multi_year.toLocaleString("en-IN")} / year or Rs {o.multi_two_year.toLocaleString("en-IN")} for 2 years. Billing Only stays at Rs 2,500. For the first {o.limit.toLocaleString("en-IN")} paid users.</p>
+      <div className="mt-3 inline-block rounded-full bg-amber-600 px-4 py-1.5 text-sm font-bold text-white" data-testid="launch-seats-left">{o.left.toLocaleString("en-IN")} of {o.limit.toLocaleString("en-IN")} launch seats left</div>
+    </div>
+  );
+};
+
+const OfflineLifetime = () => (
+  <div className="mt-10 rounded-2xl border bg-white p-6" data-testid="pricing-offline-lifetime">
+    <h2 className="font-heading text-2xl font-bold">Offline software - lifetime licence</h2>
+    <p className="mt-1 text-slate-600">Pay once, use for life. No yearly renewal needed.</p>
+    <div className="mt-4 grid gap-4 sm:grid-cols-3">
+      {[["Single user", "Rs 8,000 + GST", "One computer, lifetime"], ["Unlimited users", "Rs 10,000 + GST", "Every computer on your office network, lifetime"], ["Yearly update plan (optional)", "Rs 2,000 + GST / year", "New versions after the first year"]].map(([t, p, n]) =>
+        <div key={t} className="rounded-xl border p-4"><div className="font-semibold">{t}</div><div className="mt-1 font-heading text-xl font-extrabold text-emerald-700">{p}</div><div className="text-sm text-slate-500">{n}</div></div>)}
+    </div>
+    <p className="mt-3 text-sm"><Link to="/buy" className="text-primary underline" data-testid="pricing-buy-lifetime">Buy a lifetime key</Link> · Annual offline keys are still available.</p>
+  </div>
+);
+
 export default function Pricing() {
   return (
     <PublicShell>
       <section className="max-w-6xl mx-auto px-5 py-16" data-testid="pricing-page">
         <h1 className="font-heading text-4xl sm:text-5xl font-extrabold tracking-tight">Honest, low-cost annual pricing</h1>
         <p className="mt-4 text-slate-600 max-w-2xl">Pick your industry. Every plan starts with a 30-day free trial with all features, then activates for 365 days the moment your payment is confirmed.</p>
+        <LaunchOffer />
         <div className="mt-10"><PricingMatrix /></div>
+        <OfflineLifetime />
+        <div className="mt-10 space-y-3" data-testid="pricing-pay"><h2 className="font-heading text-2xl font-bold">Pay by UPI or bank transfer</h2><p className="text-sm text-slate-600">After paying, sign in and send the UTR from Subscription, or from the Buy page for offline keys. We verify and activate within one working day.</p><PaymentDetails /></div>
         <p className="mt-6 text-sm text-slate-500">Need the standalone Windows software? <Link to="/download" className="text-primary underline">See the offline version</Link>.</p>
       </section>
     </PublicShell>

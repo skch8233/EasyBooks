@@ -9,13 +9,13 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from auth import ADMIN, SUPER, create_token, hash_password, verify_password
 from billing import _rzp, new_key
-from business import OFFLINE_PLANS, create_business
+from business import LIFETIME, OFFLINE_PLANS, create_business
 from db import db, NO_ID, new_id, now_iso, audit, clean
 from emailer import create_invoice, email_purchase
 from licensing import OFFLINE, check_pc, offline_status, read_state, save_code, sign_code, trial_state, verify_code
 
 router = APIRouter(prefix="/api")
-OfflinePlan = Literal["offline_first", "offline_renewal", "offline_multi_first", "offline_multi_renewal"]
+OfflinePlan = Literal["offline_first", "offline_renewal", "offline_multi_first", "offline_multi_renewal", "offline_lifetime_single", "offline_lifetime_unlimited", "offline_updates"]
 MACHINE_RE = re.compile(r"^[0-9A-F]{4}(-[0-9A-F]{4}){3}$")
 GSTIN_RE = re.compile(r"^[0-3][0-9][A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 KEY_RE = re.compile(r"^EB-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$")
@@ -96,7 +96,26 @@ def _single_code(lic: dict) -> str | None:
 
 async def issue_offline(b: Buyer, source: str, payment_id: str = "") -> dict:
     today, plan = date.today(), OFFLINE_PLANS[b.plan]
-    if plan["renewal"]:
+    if plan.get("updates"):
+        lic = await _existing(b.licence_key)
+        if lic["expires"] != LIFETIME:
+            raise HTTPException(400, "The update plan is for lifetime keys. For an annual key, buy the annual renewal.")
+        start = max(today, date.fromisoformat(lic.get("updates_until") or today.isoformat()))
+        upd = (start + timedelta(days=365)).isoformat()
+        entry = {"plan": b.plan, "issued": now_iso(), "updates_until": upd, "source": source, "payment_id": payment_id}
+        await db.offline_licences.update_one({"key": lic["key"]}, {"$set": {"updates_until": upd}, "$push": {"history": entry}})
+    elif plan["renewal"] and (await _existing(b.licence_key))["expires"] == LIFETIME:
+        raise HTTPException(400, "This is a lifetime key and never expires. Buy the yearly update plan to get new versions.")
+    elif plan.get("lifetime"):
+        upd = (today + timedelta(days=365)).isoformat()  # first year of updates is included
+        entry = {"plan": b.plan, "issued": now_iso(), "expires": LIFETIME, "updates_until": upd, "source": source, "payment_id": payment_id}
+        lic = {"key": new_key()}
+        await db.offline_licences.insert_one({"id": new_id(), "key": lic["key"], "name": b.name, "email": b.email.lower(), "phone": b.phone, "gstin": b.gstin,
+                                              "business_name": b.business_name or b.name, "plan": b.plan, "tier": plan["tier"], "max_pcs": plan["pcs"], "lifetime": True,
+                                              "expires": LIFETIME, "updates_until": upd, "machines": [], "history": [entry], "created_at": now_iso()})
+    if plan.get("updates") or plan.get("lifetime"):
+        pass
+    elif plan["renewal"]:
         lic = await _existing(b.licence_key)
         if _tier(lic) != plan["tier"]:
             want = "Multi-PC renewal" if _tier(lic) == "multi" else "Single-PC renewal"
@@ -116,10 +135,13 @@ async def issue_offline(b: Buyer, source: str, payment_id: str = "") -> dict:
     code = _single_code(lic)
     inv = await create_invoice(buyer={"name": lic["name"], "business_name": lic["business_name"], "email": lic["email"], "phone": b.phone, "gstin": b.gstin or lic.get("gstin", "")},
                                item=plan["name"], base=plan["price"], licence_key=lic["key"], payment_id=payment_id, source=source)
-    mail = await email_purchase(to=lic["email"], name=lic["name"], inv=inv, expires=lic["expires"], code=code, offline=True)
+    shown = "Lifetime (never expires)" if lic["expires"] == LIFETIME else lic["expires"]
+    if lic.get("updates_until"):
+        shown += f" - updates until {lic['updates_until']}"
+    mail = await email_purchase(to=lic["email"], name=lic["name"], inv=inv, expires=shown, code=code, offline=True)
     await db.offline_licences.update_one({"key": lic["key"]}, {"$set": {"last_invoice": inv["number"], "last_email": mail}})
     pcs = _pcs(lic)
-    return {"key": lic["key"], "code": code, "expires": lic["expires"], "plan": b.plan, "tier": plan["tier"], "max_pcs": plan["pcs"],
+    return {"key": lic["key"], "code": code, "expires": lic["expires"], "lifetime": lic["expires"] == LIFETIME, "updates_until": lic.get("updates_until"), "plan": b.plan, "tier": plan["tier"], "max_pcs": plan["pcs"],
             "pcs_used": len(pcs), "name": lic["name"], "business_name": lic["business_name"], "machine_id": pcs[0]["id"] if len(pcs) == 1 else None,
             "invoice_no": inv["number"], "email_status": mail["status"], "email": lic["email"]}
 

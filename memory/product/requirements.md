@@ -820,3 +820,43 @@ User's words: "For offline version download remove hannusoft.in link from home a
 - Remove every www.hannusoft.in link for the offline version from the website home page, the footer and anywhere else on the site.
 - Replace it with a direct download of the latest offline Windows installer. Clicking starts the EasyBooksSetup.exe download straight away, using the same latest-release direct URL the /download page already uses (GitHub releases/latest/download/EasyBooksSetup.exe).
 - Label: "Download offline software (Windows)". Keep the existing /download page with its install steps.
+
+---
+## Round 46 — START NOW (user's words)
+"Install Button: Add an "Install app" button on the phone home page for one-tap install from hannusoft.com also add pyment detail of company
+and for the frst 2000 users flat rate will 4000 of any industry and for 2 year purchase 6000 plud gst and for offline software lifetime version will be avilable at a singl cost 8000 for single user and 10000 for ulimited users work on an basis and 2000 annual subscription cost for updates plus gst it is optional"
+
+### 1. Install app button
+On phones, the website home page shows an "Install app" button that installs from hannusoft.com in one tap (the browser's install prompt). On iPhone, show "Share → Add to Home Screen" steps instead. Hide it once the app is installed.
+
+### 2. Company payment details (from the user's photos of the Yes Bank cheque and UPI standee)
+- Bank: YES BANK Ltd., Indirapuram branch: GR FLR, BG 16,17, Aditya City Center, Plot No 3, Vaibhav Khand, Indirapuram, Ghaziabad, Uttar Pradesh 201012
+- Account type: Current
+- Account number: 012761900008406
+- IFSC: YESB0000127
+- UPI ID: yespay.mabs0127619IKIT8406@yesbankltd (read from the photo; the user must verify it)
+- Account holder name: not visible in the photos; assume "Hannusoft Private Limited" until the user confirms.
+Show these on the Pricing page, the Subscription/renew page, the offline Buy page and the GST invoice/licence email. Generate a fresh UPI QR in the app from the UPI ID, with the amount filled in where the plan is known; don't use the photo. Super Admin can edit all these payment details.
+Manual payment flow (Razorpay isn't set up):
+1. The customer pays by UPI or NEFT and enters the UTR/reference, with an optional screenshot.
+2. The request appears in Super Admin.
+3. Super Admin verifies it and activates the plan or licence key (reusing the existing Extend / licence issue, so referral credits still work).
+4. The customer gets an email.
+
+### 3. Launch offer for the first 2000 users
+- Flat ₹4,000 + GST per year for ANY industry (1–2 users).
+- A 2-year purchase costs ₹6,000 + GST.
+- It applies to the first 2000 paid users; counted by paid purchases. Show "X of 2000 launch seats left" on the Pricing page. After 2000, the normal price list applies automatically. Super Admin can change the limit and switch the offer off.
+- Defaults (not specified by the user): the 3–8 user plans during the offer are 1.5× (₹6,000 per year, ₹9,000 for 2 years); Billing Only stays ₹2,500.
+
+### 4. Offline lifetime licence (new, alongside the existing annual offline keys)
+- Single user: ₹8,000 + GST, one-time, lifetime.
+- Unlimited users: ₹10,000 + GST, one-time, lifetime. Assumed to mean unlimited PCs/users on the office network (LAN), like the existing Multi-PC licence ("work on an basis" is unclear).
+- Optional update plan: ₹2,000 + GST per year for updates. Without it, the software keeps working forever on the last version they got.
+- The lifetime key must activate offline and never expire. The update-plan expiry only controls access to new versions.
+- Update the offline Buy page, Pricing page, Super Admin licence issue and the licence email.
+- USER CONFIRMED (Round 46): "yes,yes,yes (a), yes"
+  - Account holder name: Hannusoft Private Limited.
+  - UPI ID yespay.mabs0127619IKIT8406@yesbankltd is correct.
+  - The ₹10,000 offline lifetime licence = unlimited PCs on the office network (LAN).
+  - Launch-offer 3–8 user plans: ₹6,000/year and ₹9,000 for 2 years (+ GST).

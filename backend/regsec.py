@@ -25,7 +25,7 @@ OTP_TTL, TOKEN_TTL, CAPTCHA_TTL = 10, 30, 10
 MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
 ICAI_RE = re.compile(r"^\d{6}$")
 FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf")
-LIMITS = {"signup_ip": (10, 3600), "captcha": (60, 3600), "otp_ip": (15, 3600), "otp_email": (5, 3600), "verify_ip": (30, 3600)}
+LIMITS = {"signup_ip": (10, 3600), "captcha": (60, 3600), "otp_ip": (15, 3600), "otp_email": (5, 3600), "verify_ip": (30, 3600), "manual_pay_ip": (10, 3600), "manual_proof_ip": (20, 3600)}
 
 
 def _now():

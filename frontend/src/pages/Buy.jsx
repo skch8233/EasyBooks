@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ManualPayForm, PaymentDetails } from "@/components/payments/ManualPay";
 import { Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
@@ -47,11 +48,23 @@ const OfflineForm = ({ plan, enabled, onDone }) => {
   );
 };
 
+const LifetimeBuy = ({ p }) => {
+  const [b, setB] = useState({ name: "", email: "", phone: "", business_name: "", gstin: "", licence_key: "" });
+  const F = [["name", "Your name"], ["email", "Email (licence key is sent here)"], ["phone", "Mobile"], ["business_name", "Business name"], ["gstin", "GSTIN (optional)"], ...(p.renewal ? [["licence_key", p.key === "offline_updates" ? "Your lifetime licence key" : "Licence key to renew"]] : [])];
+  return (
+    <div className="space-y-3" data-testid="lifetime-buy">
+      <div className="grid gap-3 sm:grid-cols-2">{F.map(([k, l]) => <div key={k} className="space-y-1"><Label className="text-xs">{l}</Label><Input value={b[k]} onChange={(e) => setB({ ...b, [k]: k === "gstin" || k === "licence_key" ? e.target.value.toUpperCase() : e.target.value })} data-testid={`lifetime-${k}`} /></div>)}</div>
+      <PaymentDetails amount={p.total} note={`EASYTALLY ${p.name}`.slice(0, 50)} />
+      <ManualPayForm kind="offline" plan={p.key} buyer={{ ...b, email: b.email || null }} amount={p.total} />
+    </div>
+  );
+};
+
 const Card = ({ p, icon: I, children, highlight }) => (
   <div className={`rounded-2xl border bg-white p-6 space-y-4 ${highlight ? "border-primary shadow-lg" : ""}`} data-testid={`buy-plan-${p.key}`}>
     <div className="flex items-center gap-2"><I className="h-5 w-5 text-primary" /><h3 className="font-heading text-xl font-bold">{p.name}</h3></div>
     <div className="text-sm text-slate-600">{p.users_label}</div>
-    <div><span className="num text-3xl font-semibold">{price(p)}</span><span className="text-slate-500"> + 18% GST / year</span></div>
+    <div><span className="num text-3xl font-semibold">{price(p)}</span><span className="text-slate-500"> + 18% GST {p.key.includes("lifetime") ? "one-time, never expires" : "/ year"}</span></div>
     <div className="text-sm text-slate-500 num" data-testid={`buy-total-${p.key}`}>₹{amt(p.gst)} GST · ₹{amt(p.total)} total</div>
     {children}
   </div>
@@ -63,7 +76,8 @@ export default function Buy() {
   const [result, setResult] = useState(null);
   const [tier, setTier] = useState(sp.get("plan")?.includes("multi") ? "multi" : "single");
   const [renew, setRenew] = useState(!!sp.get("plan")?.includes("renewal"));
-  const tab = `offline_${tier === "multi" ? "multi_" : ""}${renew ? "renewal" : "first"}`;
+  const [life, setLife] = useState(sp.get("plan")?.startsWith("offline_lifetime") || sp.get("plan") === "offline_updates" ? sp.get("plan") : "");
+  const tab = life || `offline_${tier === "multi" ? "multi_" : ""}${renew ? "renewal" : "first"}`;
   useEffect(() => { axios.get(`${API}/public/plans`).then((r) => setD(r.data)).catch(() => toast.error("Could not load plans. Please refresh.")); }, []);
   if (!d) return <PublicShell><div className="p-10 text-slate-500">Loading...</div></PublicShell>;
   const off = Object.fromEntries(d.offline_plans.map((p) => [p.key, p]));
@@ -97,9 +111,13 @@ export default function Buy() {
             {[[false, "Buy first year"], [true, "Renew my key"]].map(([k, l]) => <button key={l} onClick={() => setRenew(k)} data-testid={`buy-tab-${k ? "renewal" : "first"}`}
               className={`rounded-full border px-4 py-2 text-sm font-medium ${renew === k ? "bg-slate-900 text-white border-slate-900" : "bg-white"}`}>{l}</button>)}
           </div>
-          <Card p={off[tab]} icon={renew ? RefreshCw : Monitor} highlight>
-            <OfflineForm key={tab} plan={off[tab]} enabled={d.payments_enabled} onDone={(r) => { setResult(r); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
-          </Card>
+          <div className="flex flex-wrap gap-2" data-testid="buy-lifetime-options"><span className="self-center text-sm font-semibold">Lifetime licence:</span>
+            {[["offline_lifetime_single", "Single user - Rs 8,000"], ["offline_lifetime_unlimited", "Unlimited users - Rs 10,000"], ["offline_updates", "Yearly update plan - Rs 2,000"], ["", "Annual keys"]].map(([k, l]) =>
+              <button key={l} onClick={() => setLife(k)} data-testid={`buy-life-${k || "annual"}`} className={`rounded-full border px-4 py-2 text-sm font-medium ${life === k ? "bg-emerald-700 text-white border-emerald-700" : "bg-white"}`}>{l}</button>)}</div>
+          {off[tab] && <Card p={off[tab]} icon={renew ? RefreshCw : Monitor} highlight>
+            {life ? <LifetimeBuy key={tab} p={off[tab]} /> : <OfflineForm key={tab} plan={off[tab]} enabled={d.payments_enabled} onDone={(r) => { setResult(r); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+          </Card>}
+          {!life && <div className="space-y-2" data-testid="buy-annual-manual"><h3 className="font-heading text-lg font-bold">Or pay by UPI / bank transfer</h3>{off[tab] && <LifetimeBuy key={`m-${tab}`} p={off[tab]} />}</div>}
         </section>
       </div>
     </PublicShell>

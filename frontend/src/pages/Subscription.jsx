@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ManualPayForm, PaymentDetails } from "@/components/payments/ManualPay";
 import { toast } from "sonner";
 import { Check, Crown, KeyRound, Loader2, MonitorX, ShieldCheck } from "lucide-react";
 import { AddonCard } from "@/components/mfg/common";
@@ -32,6 +33,30 @@ const PlanCard = ({ p, current, onPay, busy, enabled }) => (
     </Button>
   </div>
 );
+
+const ManualRenew = ({ plans }) => {
+  const [plan, setPlan] = useState("");
+  const [years, setYears] = useState(1);
+  const [q, setQ] = useState(null);
+  const [mine, setMine] = useState([]);
+  const loadMine = () => api.get("/payments/manual/mine").then((r) => setMine(r.data)).catch(() => {});
+  useEffect(() => { loadMine(); }, []);
+  useEffect(() => { if (!plan && plans?.length) setPlan(plans[0].key); }, [plans, plan]);
+  useEffect(() => { if (plan) api.get("/public/quote", { params: { kind: "online", plan, years } }).then((r) => setQ(r.data)).catch(() => setQ(null)); }, [plan, years]);
+  return (
+    <div className="space-y-3" data-testid="manual-renew">
+      <h2 className="font-heading text-xl font-bold">Pay by UPI or bank transfer</h2>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-full min-w-0 space-y-1 sm:w-auto"><div className="text-xs text-slate-500">Plan</div><select className="h-10 w-full max-w-full truncate rounded-md border bg-white px-2 text-sm sm:w-auto sm:max-w-md" value={plan} onChange={(e) => setPlan(e.target.value)} data-testid="manual-plan">{(plans || []).map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></div>
+        <div className="space-y-1"><div className="text-xs text-slate-500">Period</div><select className="h-10 rounded-md border bg-white px-2 text-sm" value={years} onChange={(e) => setYears(Number(e.target.value))} data-testid="manual-years"><option value={1}>1 year</option><option value={2}>2 years</option></select></div>
+        {q && <div className="text-sm" data-testid="manual-quote">{q.name}: <b>Rs {q.base.toLocaleString("en-IN")} + GST {q.gst.toLocaleString("en-IN")} = Rs {q.total.toLocaleString("en-IN")}</b></div>}
+      </div>
+      <PaymentDetails amount={q?.total} note={q ? `EASYTALLY ${q.plan}`.slice(0, 50) : undefined} />
+      <ManualPayForm kind="online" plan={plan} years={years} amount={q?.total} onDone={loadMine} />
+      {mine.length > 0 && <ul className="text-sm" data-testid="manual-mine">{mine.map((m) => <li key={m.id} className="flex justify-between border-b py-1.5"><span>{m.quote.name} · UTR {m.utr}</span><span className={`font-semibold capitalize ${m.status === "approved" ? "text-emerald-700" : m.status === "rejected" ? "text-rose-600" : "text-amber-700"}`}>{m.status === "pending" ? "Being verified" : m.status}{m.status === "rejected" && m.note ? ` - ${m.note}` : ""}</span></li>)}</ul>}
+    </div>
+  );
+};
 
 export default function Subscription() {
   const { industry } = useApp();
@@ -76,6 +101,8 @@ export default function Subscription() {
       {industry && industry.industry_type !== "manufacturing" && industry.industry_mode !== "billing" && (industry.mfg
         ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" data-testid="mfg-addon-active">Manufacturing add-on is switched on for this business.</div>
         : <AddonCard />)}
+
+      <ManualRenew plans={plans?.plans} />
 
       <div className="space-y-3">
         <h2 className="font-heading text-xl font-bold flex items-center gap-2"><KeyRound className="h-5 w-5" /> Offline licence keys</h2>

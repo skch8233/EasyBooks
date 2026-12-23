@@ -429,3 +429,11 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Added public/offline.html (no-internet screen, auto-retry when back online) and an in-app no-internet banner (NetStatus).
 - Added a notice inside an app installed from a preview link telling users to reinstall from hannusoft.com.
 - index.html description no longer says emergent.sh.
+
+## Round 46 (Dec 2026)
+- Install app button (Android prompt / iPhone steps), company payment details + UPI QR on Pricing/Subscription/Buy, manual UPI/NEFT with UTR -> Super Admin verify (UPI / NEFT payments tab).
+- Launch offer: first 2000 paid users (distinct businesses + offline buyers), Rs 4000/6000 (3-8 users 6000/9000), Billing Only 2500; applied in Pricing, Subscription cards, Razorpay order and manual quote.
+- Offline lifetime: Rs 8000 single, Rs 10000 unlimited LAN PCs, expires 9999-12-31, 1 yr updates; Rs 2000 update plan.
+- Backlog: payment-screenshot upload, licence-key check at submit, show "Lifetime" in admin table, Subscription select overflow at 390px, header overflow on mobile.
+- Round 46 follow-up (Dec 2026): optional payment screenshot upload (object storage, client compression, Super Admin "View screenshot"); licence key checked at submit for renewals/updates (tier-aware incl. legacy keys); admin licences table shows "Lifetime" + updates till; phone layout fixed (Subscription plan select, top bar); public manual-payment create (10/hr/IP) and proof upload (20/hr/IP) rate-limited.
+- Backlog: remove old proof files on re-upload/reject; stream size check on upload; FY star slightly cramped on phones.

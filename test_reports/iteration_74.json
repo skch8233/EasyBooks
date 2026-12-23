@@ -1,0 +1,36 @@
+{
+  "summary": "Round 46 follow-up tested (backend + UI). New suite test_round46b_proof_keys.py 11/11 after one fix; regression test_round46_manual_pay.py 17/17 (2 tests were updated because the key check now runs at submit instead of approval, as intended). UI: /buy at 390px shows the error toast for an unknown key on submit; a valid lifetime key plus a 4.2MB PNG screenshot submits OK (the screenshot is compressed to an 892KB JPEG and stored). Super Admin UPI/NEFT tab shows 'View screenshot' (opens a blob tab with the 1400x1000 image) and 'No screenshot'. In Offline licences, the lifetime key shows 'Lifetime / updates till 23-12-2027' and annual keys show the date. At 390px, ravi's dashboard and /subscription have scrollWidth 390, the manual-plan select fits (16-374px) and fy-switcher reads 'FY 2026-27'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/public/payments/manual (offline_renewal / offline_multi_renewal)", "issue": "FIXED by testing agent: the submit-time tier check used lic.get('tier'), which is missing on legacy annual keys (3 real keys have no tier field, e.g. EB-S5SH-... skch.ca@gmail.com). A renewal for them failed with 'This key is a None-PC key'. It now uses shop._tier(lic), the same as issue_offline."},
+      {"endpoint": "POST /api/public/payments/manual/{id}/proof", "issue": "The whole file is read into memory before the 5MB check. Re-uploading while pending replaces proof.path but leaves the old object in storage. Proofs are never removed from storage on reject. There is no rate limit on the public create/upload endpoints."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ManualPayForm", "issue": "After a successful submit, proof state is set to null but the uncontrolled <input type=file> still shows the old filename (e.g. 'proof_big.png'). A user could think it is still attached to the next request. Reset it with a key or a ref (e.target.value='').", "selector": "[data-testid='manual-pay-proof']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Phone 390px top bar", "issues": ["The fy-switcher star icon after 'FY 2026-27' is cramped against or clipped by the chevron (126px trigger). The text itself is readable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round46b_proof_keys.py", "/app/backend/tests/test_round46_manual_pay.py", "/app/test_reports/pytest/r46b.xml", "/app/test_reports/pytest/r46.xml"],
+  "action_items": [
+    "Reset the file input in ManualPayForm after a successful submit",
+    "Optional: delete or replace old proof objects on re-upload or reject; stream the size check; add a light rate limit on public manual payment create/upload",
+    "Optional: give fy-switcher a little more room on phones so the star is not clipped"
+  ],
+  "critical_code_review_comments": [
+    "payments_manual._create: use shop._tier(lic) for legacy keys (fixed)",
+    "upload_proof: a pending request can be uploaded to many times, and each upload leaves an orphan object in storage",
+    "proof_token is returned only by the create responses and is correctly stripped from the /mine and /platform lists"
+  ],
+  "updated_files": ["/app/backend/payments_manual.py", "/app/backend/tests/test_round46_manual_pay.py", "/app/backend/tests/test_round46b_proof_keys.py"],
+  "success_rate": {"backend": "100% (after fix; 27/28 before)", "frontend": "100% of flows; 1 low UI bug"},
+  "seed_data_creation": "Tests insert TEST annual keys EB-TEST-* (single, multi, legacy without tier) and manual_payments with email test_r46b@ex.in, deleting them by key/id afterwards. The 2 UI-created manual_payments were deleted by id. Uploaded proof objects remain in object storage (no delete helper).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: export REACT_APP_BACKEND_URL from frontend/.env; pytest tests/test_round46b_proof_keys.py -p no:xdist -o addopts=''. Lifetime multi key EB-P6FF-4Z9C-QEHA-5LZP was used only for submit checks (not approved in the new suite). The Super Admin route is /super-admin with tabs super-tab-manual-pay and super-tab-licences."
+}

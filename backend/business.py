@@ -20,6 +20,16 @@ OFFLINE_PLANS = {
     "offline_multi_first": {"key": "offline_multi_first", "name": "Offline Multi-PC - First Year", "users_label": "One key for up to 8 computers", "price": 18000, "max_users": 8, "tier": "multi", "pcs": 8, "renewal": False},
     "offline_multi_renewal": {"key": "offline_multi_renewal", "name": "Offline Multi-PC - Annual Renewal", "users_label": "Required every year after the first", "price": 10000, "max_users": 8, "tier": "multi", "pcs": 8, "renewal": True},
 }
+# Round 46: lifetime offline licences (never expire) + optional yearly update plan
+LIFETIME = "9999-12-31"
+OFFLINE_PLANS.update({
+    "offline_lifetime_single": {"key": "offline_lifetime_single", "name": "Offline Lifetime - Single User", "users_label": "One-time price, works for life on 1 computer", "price": 8000, "max_users": 8,
+                                "tier": "single", "pcs": 1, "renewal": False, "lifetime": True},
+    "offline_lifetime_unlimited": {"key": "offline_lifetime_unlimited", "name": "Offline Lifetime - Unlimited Users", "users_label": "One-time price, unlimited computers on your office network", "price": 10000,
+                                   "max_users": 8, "tier": "multi", "pcs": 999, "renewal": False, "lifetime": True},
+    "offline_updates": {"key": "offline_updates", "name": "Offline Lifetime - Yearly Update Plan (optional)", "users_label": "New versions for one more year", "price": 2000, "max_users": 8,
+                        "tier": "any", "pcs": 0, "renewal": True, "updates": True},
+})
 OFFLINE_TRIAL_DAYS = 30
 ERP_PLAN = {"key": "erp", "name": "Projects / ERP add-on", "users_label": "All ERP modules for your whole business", "price": 15000, "max_users": 8}
 INDUSTRIES = {

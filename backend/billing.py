@@ -75,7 +75,8 @@ class ExtendIn(BaseModel):
 async def plans(user=Depends(ANY)):
     _, kid = _rzp()
     ind, mode = industry_of(await get_business(user["business_id"]))
-    return {"plans": [p for p in PLANS.values() if p.get("industry") == ind and p.get("mode") == mode], "payments_enabled": bool(kid),
+    from payments_manual import offer_plan
+    return {"plans": [await offer_plan(p) for p in PLANS.values() if p.get("industry") == ind and p.get("mode") == mode], "payments_enabled": bool(kid),
             "trial_users": TRIAL_USERS, "industry": ind, "mode": mode}
 
 
@@ -106,7 +107,8 @@ async def create_order(body: OrderIn, user=Depends(ADMIN)):
     users = await db.users.count_documents({"business_id": bid, "active": True})
     if users > PLANS[body.plan]["max_users"]:
         raise HTTPException(400, f"You have {users} active users. This plan allows {PLANS[body.plan]['max_users']}. Disable users or pick the Multi User plan.")
-    plan = PLANS[body.plan]
+    from payments_manual import offer_plan
+    plan = await offer_plan(PLANS[body.plan])
     amount = int(round(plan["total"] * 100))
     try:
         order = client.order.create({"amount": amount, "currency": "INR", "receipt": f"eb_{bid[:8]}_{int(datetime.now().timestamp())}",
@@ -148,7 +150,7 @@ async def verify_payment(body: VerifyIn, user=Depends(ADMIN)):
     await audit("subscription", user["business_id"], "payment", user, note=f"{pay['plan']} plan paid, valid till {sub['subscription_ends'][:10]}")
     b = await get_business(user["business_id"])
     inv = await create_invoice(buyer={"name": user["name"], "business_name": b["name"], "email": user["email"], "gstin": b.get("gstin", "")},
-                               item=f"EASYTALLY BOOKS Online - {PLANS[pay['plan']]['name']}", base=PLANS[pay["plan"]]["price"],
+                               item=f"EASYTALLY BOOKS Online - {PLANS[pay['plan']]['name']}", base=pay.get("base") or PLANS[pay["plan"]]["price"],
                                licence_key=lic["key"], payment_id=body.razorpay_payment_id, source="payment")
     mail = await email_purchase(to=user["email"], name=user["name"], inv=inv, expires=sub["subscription_ends"])
     return {"ok": True, **sub, "licence_key": lic["key"], "invoice_no": inv["number"], "email_status": mail["status"]}

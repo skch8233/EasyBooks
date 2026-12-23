@@ -55,7 +55,7 @@ export const OfflineLicencesAdmin = () => {
       <DownloadLink />
       <div className="rounded-xl border bg-white p-6 space-y-3" data-testid="platform-offline-issue">
         <h2 className="font-heading text-xl font-bold">Issue offline licence (cash / bank payment received)</h2>
-        <div className="flex flex-wrap gap-2">{[["offline_first", "Single-PC first year"], ["offline_renewal", "Single-PC renewal"], ["offline_multi_first", "Multi-PC first year"], ["offline_multi_renewal", "Multi-PC renewal"]].map(([p, l]) => <button key={p} onClick={() => setF({ ...f, plan: p })} data-testid={`issue-plan-${p}`}
+        <div className="flex flex-wrap gap-2">{[["offline_first", "Single-PC first year"], ["offline_renewal", "Single-PC renewal"], ["offline_multi_first", "Multi-PC first year"], ["offline_multi_renewal", "Multi-PC renewal"], ["offline_lifetime_single", "Lifetime single"], ["offline_lifetime_unlimited", "Lifetime unlimited (LAN)"], ["offline_updates", "Lifetime update plan"]].map(([p, l]) => <button key={p} onClick={() => setF({ ...f, plan: p })} data-testid={`issue-plan-${p}`}
           className={`rounded-full border px-4 py-1.5 text-sm ${f.plan === p ? "bg-primary text-white border-primary" : ""}`}>{l}</button>)}</div>
         <div className="grid gap-2 sm:grid-cols-3">
           {[["name", "Name"], ["email", "Email"], ["phone", "Phone"], renewal ? ["licence_key", "Existing key EB-XXXX-..."] : ["business_name", "Business name"], ["gstin", "Buyer GSTIN (optional)"]].map(([k, l]) => (
@@ -70,7 +70,7 @@ export const OfflineLicencesAdmin = () => {
           <tbody>
             {rows.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-slate-500">No offline licences yet.</td></tr>}
             {rows.map((r) => <tr key={r.id} data-testid={`offline-row-${r.key}`}><td className="font-mono text-xs font-semibold">{r.key}</td><td>{r.name}<div className="text-xs text-slate-500">{r.email}</div></td><td>{r.business_name}</td>
-              <td className="font-mono text-xs">{dmy(r.expires)}</td>
+              <td className="font-mono text-xs" data-testid={`licence-valid-${r.key}`}>{r.expires === "9999-12-31" ? <><span className="font-sans font-semibold text-emerald-700">Lifetime</span><div className="text-slate-500">updates till {r.updates_until ? dmy(r.updates_until) : "-"}</div></> : dmy(r.expires)}</td>
               <td className="font-mono text-xs" data-testid={`offline-pc-${r.key}`}>
                 <div className="font-sans font-semibold" data-testid={`offline-pcs-count-${r.key}`}>{r.tier === "multi" ? "Multi-PC" : "Single-PC"} · {r.machines.length}/{r.max_pcs}</div>
                 {r.machines.length === 0 && <span className="text-slate-400">Not activated</span>}

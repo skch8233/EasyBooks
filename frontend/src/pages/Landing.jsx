@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ThreeWays } from "@/components/ThreeWays";
 import { PromoVideo } from "@/components/PromoVideo";
 import { OfflineDownloadLink } from "@/components/OfflineDownloadLink";
+import { InstallAppButton } from "@/components/payments/ManualPay";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowRight, BarChart3, FileText, Landmark, Package, Scale, ShieldCheck, Truck, Users } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -34,6 +35,7 @@ const Hero = () => {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to={`/signup?industry=${tab}`}><Button className="h-12 px-7 text-base bg-emerald-500 hover:bg-emerald-600" data-testid="landing-hero-trial-button">Start 30-day free trial</Button></Link>
             <Link to={`/demo?industry=${tab}`}><Button variant="outline" className="h-12 px-7 text-base bg-transparent text-white border-white/30 hover:bg-white/10 hover:text-white" data-testid="landing-hero-demo-button">Try the live demo</Button></Link>
+            <InstallAppButton />
             <OfflineDownloadLink className="inline-flex h-12 items-center gap-2 px-2 text-base font-semibold text-emerald-300 hover:text-emerald-200 underline-offset-4 hover:underline" testid="landing-offline-version-link" />
           </div>
         </div>

@@ -1,0 +1,40 @@
+{
+  "summary": "Round 46 (manual UPI/NEFT payments, company payment details, launch offer, lifetime offline licences, Install app button) tested end-to-end. Backend: new pytest suite test_round46_manual_pay.py, 17/17 pass (details, all quote prices incl. GST, online submit/mine/dup/bad UTR/role checks, approve extends expiry, double approve/reject refused, reject needs note, rejected UTR can be resubmitted, public offline lifetime unlimited -> key expires 9999-12-31 max_pcs 999 updates_until +365d, offline_updates extends updates_until by exactly 365 days and keeps expires, annual renewal on lifetime key refused with revert to pending, update plan on annual key refused, IFSC/UPI/account validation, non-super 403, offer off/limit 0 -> normal prices, restored to enabled/2000). UI: iPhone UA shows Install app + iOS steps; Android shows it only after beforeinstallprompt and hides after accept; hidden on desktop. Pricing (390px) shows launch offer banner (1,992 of 2,000 seats left), payment details card + QR + 5 copy buttons, no horizontal overflow. Buy page lifetime buttons, 'one-time, never expires' text, lifetime-* fields (licence_key only for update plan), submit works with success toast. Subscription (ravi) manual-renew works: quote 4,000/6,000 + GST, submit -> 'Being verified' in manual-mine. Super Admin tab manual-pay lists requests with approve/reject, reject without note shows error, reject with note works, details editor rejects bad IFSC, offer toggle hides Pricing banner, issue-plan lifetime buttons present. One new mobile overflow bug found on Subscription.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/public/plans, /api/billing/plans, POST /api/billing/order", "issue": "Still return normal plan prices (retail_complete 6000) while the launch offer is active, so the Buy page online cards, the Subscription plan cards and the Razorpay order show/charge Rs 6,000 while Pricing and the manual quote say Rs 4,000. Only the manual UPI/NEFT path uses the offer price."},
+      {"endpoint": "offer() in payments_manual.py", "issue": "'used' counts every subscription_ledger row with amount>0 (renewals and repeat payments from the same business too), not distinct paid businesses. Offline lifetime sales are not counted. Spec says 'first 2000 paid users'."},
+      {"endpoint": "POST /api/public/payments/manual (offline_updates / renewals)", "issue": "licence_key is not checked when the request is submitted. A wrong or annual key only fails when Super Admin clicks approve (request goes back to pending). Better to check the key at submit time."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Subscription ManualRenew plan select", "issue": "At 390px the manual-plan <select> grows to fit the long option text ('Wholesalers & Distributors - Complete Accounting & Billing (3 to 8 users)'). The page scrollWidth is 513px, so the page scrolls sideways. Fix: give the select w-full max-w-full (sm:w-auto) and make its wrapper min-w-0 / w-full.", "selector": "[data-testid='manual-plan']", "priority": "MEDIUM"},
+      {"component": "App top bar (logged in, mobile)", "issue": "This bug was there before this round. The header's right side (logout-button) reaches 418px at 390px width, so the dashboard scrollWidth is 418.", "selector": "[data-testid='logout-button']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Super Admin > Offline licences table", "issues": ["Lifetime keys show Valid till '31-12-9999'. Show 'Lifetime' plus updates_until instead."]},
+      {"screen": "Pricing", "issues": ["The banner testid is 'launch-offer' (seats: 'launch-seats-left'), not 'launch-offer-banner' as the review request says. It works; this is just a naming difference."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round46_manual_pay.py", "/app/test_reports/pytest/round46.xml"],
+  "action_items": [
+    "Fix the horizontal overflow on Subscription at 390px caused by the [data-testid=manual-plan] select (w-full/max-w-full)",
+    "Use the launch offer price in /public/plans, /billing/plans and /billing/order (or at least show the offer on the Buy page online cards and Subscription plan cards), so the prices are the same everywhere",
+    "Optional: count offer 'used' as distinct paid businesses; check licence_key when an offline_updates or renewal request is submitted; show 'Lifetime' instead of 9999-12-31 in the admin licences table"
+  ],
+  "critical_code_review_comments": [
+    "payments_manual.approve: the atomic pending->approving claim and the revert on exception are good. If the process crashes between the claim and the final update, the row stays 'approving' for ever and the UI cannot act on it.",
+    "_create builds the quote at submit time, so an approval after the offer ends still activates at the offer price. That is fine, but it is worth writing down.",
+    "ManualPayForm does not clear the buyer fields after an offline submit (only the UTR is cleared). This is minor."
+  ],
+  "updated_files": ["/app/backend/tests/test_round46_manual_pay.py"],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "95% (all flows work; 1 mobile overflow on Subscription)"},
+  "seed_data_creation": "None kept. The tests made TEST_ businesses (removed by the conftest run tag), plus manual_payments, offline_licences and invoices, all deleted by id. 2 UI-created requests (UTR TSUBC4E8EAB97 for ravi, TUIC7E851FA86 for the UI buyer) were rejected through the UI, which sent emails to ravi@gupta.in and a fake test address, then deleted by id. The launch offer was restored to enabled/2000 and the payment details to the original values. Ravi's business was not extended.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_round46_manual_pay.py -n 0. The suite cleans up after itself. The offer counter (used) was 8 during testing. The 2 manual_payments left in the DB are the main agent's earlier smoke runs (ravi 412345678901 approved; tb46@example.com offline lifetime approved).",
+  "test_credentials": "admin@easybooks.in / Admin@123 (superadmin), ravi@gupta.in / secret1"
+}

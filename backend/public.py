@@ -22,7 +22,8 @@ VOUCHER_FIELDS = ("voucher_type", "voucher_no", "invoice_no", "date", "party_nam
 @router.get("/public/plans")
 async def public_plans():
     _, kid = _rzp()
-    return {"plans": [p for p in PLANS.values() if not p.get("legacy")], "offline_plans": list(OFFLINE_PLANS.values()), "trial_days": TRIAL_DAYS, "trial_users": TRIAL_USERS, "payments_enabled": bool(kid)}
+    from payments_manual import offer_plan
+    return {"plans": [await offer_plan(p) for p in PLANS.values() if not p.get("legacy")], "offline_plans": list(OFFLINE_PLANS.values()), "trial_days": TRIAL_DAYS, "trial_users": TRIAL_USERS, "payments_enabled": bool(kid)}
 
 
 @router.post("/vouchers/{vid}/share")

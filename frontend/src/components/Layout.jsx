@@ -155,19 +155,19 @@ const TopBar = ({ onMenu }) => {
   const { user, logout, fys, fy, setFy } = useApp();
   const nav = useNavigate();
   return (
-    <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-white/90 backdrop-blur px-4 lg:px-8">
+    <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-2 sm:gap-3 border-b bg-white/90 backdrop-blur px-2 sm:px-4 lg:px-8">
       <button className="lg:hidden p-2 rounded-md hover:bg-slate-100" onClick={onMenu} data-testid="mobile-menu-button"><Menu className="h-5 w-5" /></button>
       <div className="flex items-center gap-2">
         <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wide text-slate-500">Financial Year</span>
         <Select value={fy?.id || ""} onValueChange={(id) => setFy(fys.find((f) => f.id === id))}>
-          <SelectTrigger className="h-10 w-[130px] font-mono" data-testid="fy-switcher"><SelectValue placeholder="FY" /></SelectTrigger>
+          <SelectTrigger className="h-10 w-[126px] sm:w-[130px] px-2 sm:px-3 font-mono" data-testid="fy-switcher"><SelectValue placeholder="FY" /></SelectTrigger>
           <SelectContent>
             {fys.map((f) => <SelectItem key={f.id} value={f.id} data-testid={`fy-option-${f.name}`}>FY {f.name}{f.is_active ? " ★" : ""}{f.locked ? " (locked)" : ""}</SelectItem>)}
           </SelectContent>
         </Select>
-        <CompanyYear />
+        <span className="hidden sm:inline"><CompanyYear /></span>
       </div>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-3">
         <GlobalSearch />
         <QuickCreate />
         <BusinessSwitcher />
@@ -175,7 +175,7 @@ const TopBar = ({ onMenu }) => {
           <div className="text-sm font-semibold" data-testid="topbar-user-name">{user?.name}</div>
           <div className="text-[11px] uppercase tracking-wide text-emerald-700 font-semibold" data-testid="topbar-user-role">{user?.role}</div>
         </div>
-        {!OFFLINE && <button onClick={() => { logout(); nav("/login"); }} data-testid="logout-button" className="flex items-center gap-2 h-10 px-3 rounded-md border text-sm hover:bg-slate-50">
+        {!OFFLINE && <button onClick={() => { logout(); nav("/login"); }} data-testid="logout-button" className="flex shrink-0 items-center gap-2 h-10 px-2.5 sm:px-3 rounded-md border text-sm hover:bg-slate-50">
           <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Logout</span>
         </button>}
       </div>
