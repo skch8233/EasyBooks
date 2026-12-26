@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ManualPaymentsAdmin } from "@/components/superadmin/ManualPaymentsAdmin";
+import { PlayStoreAdmin } from "@/components/superadmin/PlayStoreAdmin";
+import { VoiceAiAdmin } from "@/components/superadmin/VoiceAiAdmin";
 import { Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Building2, CalendarClock, Download, IndianRupee, Search, ShieldCheck } from "lucide-react";
@@ -206,7 +208,7 @@ export default function SuperAdmin() {
     <div className="space-y-6" data-testid="super-admin-page">
       <div><h1 className="font-heading text-3xl font-extrabold tracking-tight">Super Admin</h1><p className="text-slate-500 mt-1">All organizations, subscriptions, plans and SaaS revenue.</p></div>
       <Tabs defaultValue="overview">
-        <TabsList className="h-auto bg-slate-100 p-1">{[["overview", "Overview"], ["orgs", "Organizations"], ["memberships", "CA memberships"], ["plans", "Subscription plans"], ["payments", "Payments & renewals"], ["licences", "Offline licences"], ["manual-pay", "UPI / NEFT payments"], ["deletions", "Client deletions"], ["share-earn", "Share & Earn payouts"], ["help", "Help chat"]].map(([v, l]) =>
+        <TabsList className="h-auto bg-slate-100 p-1">{[["overview", "Overview"], ["orgs", "Organizations"], ["memberships", "CA memberships"], ["plans", "Subscription plans"], ["payments", "Payments & renewals"], ["licences", "Offline licences"], ["manual-pay", "UPI / NEFT payments"], ["play-store", "Play Store"], ["voice-ai", "Voice AI credits"], ["deletions", "Client deletions"], ["share-earn", "Share & Earn payouts"], ["help", "Help chat"]].map(([v, l]) =>
           <TabsTrigger key={v} value={v} className="px-4 py-2" data-testid={`super-tab-${v}`}>{l}</TabsTrigger>)}</TabsList>
         <TabsContent value="overview" className="mt-5"><Overview /></TabsContent>
         <TabsContent value="help" className="mt-5"><HelpAdmin /></TabsContent>
@@ -215,6 +217,8 @@ export default function SuperAdmin() {
         <TabsContent value="payments" className="mt-5"><Payments /></TabsContent>
         <TabsContent value="licences" className="mt-5"><OfflineLicencesAdmin /></TabsContent>
         <TabsContent value="manual-pay" className="mt-5"><ManualPaymentsAdmin /></TabsContent>
+        <TabsContent value="play-store" className="mt-5"><PlayStoreAdmin /></TabsContent>
+        <TabsContent value="voice-ai" className="mt-5"><VoiceAiAdmin /></TabsContent>
         <TabsContent value="deletions" className="mt-5"><SuperDeletions /></TabsContent>
         <TabsContent value="share-earn" className="mt-5"><SuperShareEarn /></TabsContent>
         <TabsContent value="memberships" className="mt-5"><SuperMemberships /></TabsContent>

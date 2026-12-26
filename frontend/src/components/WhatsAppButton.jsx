@@ -5,7 +5,7 @@ import { errMsg } from "@/lib/api";
 import { doneMessage, shareInvoice } from "@/lib/whatsapp";
 
 export const WhatsAppButton = ({ voucher, testid = "whatsapp-share-button", compact = false }) => {
-  if (voucher?.voucher_type !== "sales" || voucher.status === "cancelled") return null;
+  if (!["sales", "credit_note", "debit_note"].includes(voucher?.voucher_type) || voucher.status === "cancelled") return null;
   const share = (channel) => async (e) => {
     e.stopPropagation();
     try { const d = await shareInvoice(voucher, channel); toast.success(doneMessage(d, voucher.party_name || "the customer")); } catch (err) { toast.error(errMsg(err)); }

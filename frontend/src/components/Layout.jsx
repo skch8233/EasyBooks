@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Banknote, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet, AlarmClock, PartyPopper, UtensilsCrossed, ChefHat, BedDouble, Printer, FileJson, CalendarClock } from "lucide-react";
+import { Mic, Upload, LayoutDashboard, PlusCircle, ListOrdered, BookUser, BarChart3, Settings, ShieldCheck, LogOut, Menu, X, CreditCard, Building2, AlertTriangle, Landmark, Banknote, Package, BellRing, Briefcase, Users, ShoppingCart, GraduationCap, Wallet, Stethoscope, Pill, Repeat, Receipt, FileText, ChevronDown, ChevronUp, HardHat, Factory, Scale, Gift, ClipboardCheck, FileSearch, Stamp, FileSpreadsheet, AlarmClock, PartyPopper, UtensilsCrossed, ChefHat, BedDouble, Printer, FileJson, CalendarClock } from "lucide-react";
 import { navFor, isBillingOnly } from "@/lib/industry";
 import { BusinessSwitcher } from "@/components/BusinessSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -47,6 +47,7 @@ const NAV = [
   { to: "/reports/gstr-3b", label: "GST Returns", icon: Landmark, id: "gst", match: (p) => p.startsWith("/reports/gstr") },
   { to: "/gst-recon", label: "GSTR-2A/2B Reconciliation", icon: Scale, id: "gst-recon" },
   { to: "/ai-books", label: "Smart Accounting", icon: BarChart3, id: "ai-books" },
+  { to: "/voice", label: "Voice Accounting", icon: Mic, id: "voice", online: true },
   { to: "/approvals", label: "Approvals", icon: ShieldCheck, id: "approvals" },
   { to: "/groups-centres", label: "Groups & Cost Centres", icon: BookUser, id: "groups-centres" },
   { to: "/year-closing", label: "Year-end Closing", icon: BarChart3, id: "year-closing" },
@@ -81,7 +82,7 @@ const MFG_NAV = [
 ];
 
 const GROUPS = [
-  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "hr", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "events", "hotel-tables", "hotel-kitchen", "hotel-rooms", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers", "ai-books"] },
+  { id: "daily", label: "Daily work", ids: ["dashboard", "pos", "students", "payroll", "hr", "patients", "pharmacy", "recurring", "tds", "con-billing", "con-labour", "events", "hotel-tables", "hotel-kitchen", "hotel-rooms", "create-invoice", "invoices", "sales-register", "clients", "new-voucher", "vouchers", "ai-books", "voice"] },
   { id: "mfg", label: "Manufacturing", ids: ["mfg", "mfg-orders", "mfg-boms", "mfg-planning", "mfg-jobwork", "mfg-reports"] },
   { id: "masters", label: "Masters & projects", ids: ["ledgers", "groups-centres", "stock", "reminders", "erp"] },
   { id: "reports", label: "Reports & year end", ids: ["reports", "analysis", "year-end", "final-accounts", "year-closing", "gst", "gst-recon", "tds-rules", "eway", "payables-alerts", "itr", "advance-tax", "roc", "banking"] },

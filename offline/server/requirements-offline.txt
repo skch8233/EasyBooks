@@ -24,3 +24,4 @@ rapidocr_onnxruntime==1.4.4
 opencv-python
 pymupdf
 reportlab
+jsonschema==4.26.0

@@ -92,6 +92,13 @@ async def offer_plan(p: dict) -> dict:
 
 
 async def quote(kind: str, plan: str, years: int) -> dict:
+    if kind == "ai_credits":
+        from voice import settings as voice_settings
+        p = next((x for x in (await voice_settings())["packs"] if x["key"] == plan), None)
+        if not p:
+            raise HTTPException(400, "Choose an AI credit pack")
+        gst = round(p["price"] * GST)
+        return {"plan": plan, "name": f"{p['credits']:,} AI credits (Voice Accounting)", "base": p["price"], "gst": gst, "total": p["price"] + gst, "years": 1, "credits": p["credits"]}
     if kind == "offline":
         p = OFFLINE_PLANS.get(plan)
         if not p:
@@ -113,12 +120,12 @@ async def quote(kind: str, plan: str, years: int) -> dict:
 
 
 @router.get("/public/quote")
-async def public_quote(kind: Literal["online", "offline"], plan: str, years: int = Query(1, ge=1, le=2)):
+async def public_quote(kind: Literal["online", "offline", "ai_credits"], plan: str, years: int = Query(1, ge=1, le=2)):
     return await quote(kind, plan, 1 if kind == "offline" else years)
 
 
 class ManualIn(BaseModel):
-    kind: Literal["online", "offline"]
+    kind: Literal["online", "offline", "ai_credits"]
     plan: str = Field(..., max_length=60)
     years: Literal[1, 2] = 1
     method: Literal["UPI", "NEFT", "RTGS", "IMPS"] = "UPI"
@@ -163,9 +170,10 @@ async def _create(body: ManualIn, bid: str = "", user_email: str = "") -> dict:
 
 @router.post("/payments/manual")
 async def submit_logged_in(body: ManualIn, user=Depends(ADMIN)):
-    if body.kind != "online":
+    if body.kind == "offline":
         raise HTTPException(400, "Use the offline Buy page for offline keys")
-    return await _create(body, user.get("home_business_id") or user["business_id"], user["email"])
+    bid = user["business_id"] if body.kind == "ai_credits" else user.get("home_business_id") or user["business_id"]
+    return await _create(body, bid, user["email"])
 
 
 @router.post("/public/payments/manual")
@@ -240,6 +248,11 @@ async def approve(pid: str, body: DecideIn, user=Depends(SUPER)):
             res = await superadmin.extend(r["business_id"], superadmin.ExtendIn(period="days", days=365 * r["years"], plan=r["plan"], amount=r["quote"]["total"],
                                                                                  method="UPI" if r["method"] == "UPI" else "NEFT", reference=r["utr"], note=f"Manual payment {pid}"), user)
             out = {"new_expiry": res.get("new_expiry") or res.get("subscription_ends")}
+        elif r["kind"] == "ai_credits":
+            from ai_acct import _balance, _credit, wallet_key
+            key = await wallet_key(r["business_id"])
+            await _credit(key, r["quote"]["credits"], "topup", user, f"Voice Accounting pack {r['quote']['credits']} AI credits (UPI/NEFT {r['utr']})", ref=pid)
+            out = {"ai_credits": r["quote"]["credits"], "ai_balance": await _balance(key)}
         else:
             from shop import Buyer, issue_offline
             res = await issue_offline(Buyer(plan=r["plan"], name=r["name"], email=r["email"], phone=r["phone"], business_name=r["business_name"], licence_key=r["licence_key"],
@@ -270,7 +283,7 @@ async def _mail(r: dict, ok: bool, note: str, out: dict):
     from emailer import send_email
     q = r["quote"]
     if ok:
-        extra = f"<p>Licence key: <b>{out['licence_key']}</b></p>" if out.get("licence_key") else f"<p>Your plan is active till {str(out.get('new_expiry') or '')[:10]}.</p>"
+        extra = f"<p>Licence key: <b>{out['licence_key']}</b></p>" if out.get("licence_key") else f"<p>{out['ai_credits']:,} AI credits are added. AI credit balance: {out['ai_balance']:,g}.</p>" if out.get("ai_credits") else f"<p>Your plan is active till {str(out.get('new_expiry') or '')[:10]}.</p>"
         html = f"<p>Hello,</p><p>We received your payment of Rs {q['total']:,} (UTR {r['utr']}) for {q['name']}. Thank you.</p>{extra}<p>EASYTALLY BOOKS - Hannusoft</p>"
         subject = "Payment received - EASYTALLY BOOKS"
     else:

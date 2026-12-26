@@ -108,10 +108,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-offline.txt pyinstaller
-          $mods = @(Get-ChildItem ../../backend -Filter *.py | ForEach-Object { $_.BaseName }) + @("bcrypt","email_validator","openpyxl","xlrd","pdfplumber","pypdfium2","PIL","numpy","pymupdf","reportlab","httpx")
+          $mods = @(Get-ChildItem ../../backend -Filter *.py | ForEach-Object { $_.BaseName }) + @("bcrypt","email_validator","openpyxl","xlrd","pdfplumber","pypdfium2","PIL","numpy","pymupdf","reportlab","httpx","jsonschema")
           Write-Host "Server modules: $($mods -join ', ')"
           $hidden = $mods | ForEach-Object { "--hidden-import"; $_ }
-          pyinstaller --noconfirm --onedir --name easybooks-server --paths ../../backend --collect-all uvicorn --collect-submodules motor --collect-submodules pymongo --collect-submodules cryptography --copy-metadata razorpay --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all pypdfium2 --collect-all pypdfium2_raw --collect-all pdfplumber --collect-all pdfminer --collect-submodules openpyxl --collect-submodules cv2 --copy-metadata pdfminer.six --copy-metadata rapidocr_onnxruntime --collect-all pymupdf --collect-submodules reportlab --collect-data reportlab --add-data "../../backend/assets;assets" @hidden offline_server.py
+          pyinstaller --noconfirm --onedir --name easybooks-server --paths ../../backend --collect-all uvicorn --collect-submodules motor --collect-submodules pymongo --collect-submodules cryptography --copy-metadata razorpay --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all pypdfium2 --collect-all pypdfium2_raw --collect-all pdfplumber --collect-all pdfminer --collect-submodules openpyxl --collect-submodules cv2 --copy-metadata pdfminer.six --copy-metadata rapidocr_onnxruntime --collect-all pymupdf --collect-submodules reportlab --collect-data reportlab --collect-all jsonschema --collect-all jsonschema_specifications --collect-all referencing --add-data "../../backend/assets;assets" @hidden offline_server.py
 
       - name: Add the MongoDB database engine
         if: env.FROZEN != '1'
@@ -121,6 +121,29 @@ jobs:
           $bin = (Get-ChildItem mongo -Recurse -Filter mongod.exe | Select-Object -First 1).DirectoryName
           New-Item -ItemType Directory -Force offline/desktop/mongodb | Out-Null
           Get-ChildItem $bin -File | Where-Object { $_.Extension -ne ".pdb" -and $_.Name -notlike "mongos*" } | Copy-Item -Destination offline/desktop/mongodb
+
+      - name: Self-test the offline server (the build fails if it does not start)
+        if: env.FROZEN != '1'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $data = Join-Path $env:RUNNER_TEMP "eb-selftest"
+          New-Item -ItemType Directory -Force (Join-Path $data "db") | Out-Null
+          $key = [regex]::Match((Get-Content offline/desktop/main.js -Raw), 'LICENCE_PUBLIC_KEY = "([^"]+)"').Groups[1].Value
+          $mongo = Start-Process offline/desktop/mongodb/mongod.exe -ArgumentList "--dbpath `"$(Join-Path $data 'db')`" --port 27799 --bind_ip 127.0.0.1" -PassThru -WindowStyle Hidden
+          $env:MONGO_URL = "mongodb://127.0.0.1:27799"; $env:DB_NAME = "selftest"; $env:JWT_SECRET = "selftest-secret-0123456789abcdef"
+          $env:LICENCE_PUBLIC_KEY = $key; $env:EB_DATA_DIR = $data; $env:FRONTEND_DIR = (Resolve-Path frontend/build).Path; $env:EB_PORT = "8799"; $env:OFFLINE_MODE = "1"
+          $srv = Start-Process offline/server/dist/easybooks-server/easybooks-server.exe -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $data "out.log") -RedirectStandardError (Join-Path $data "err.log")
+          $ok = $false; $health = $null
+          for ($i = 0; $i -lt 90 -and -not $srv.HasExited; $i++) {
+            try { $health = Invoke-RestMethod "http://127.0.0.1:8799/api/health" -TimeoutSec 3; $ok = $true; break } catch { Start-Sleep -Seconds 2 }
+          }
+          $page = $null; if ($ok) { try { $page = (Invoke-WebRequest "http://127.0.0.1:8799/" -UseBasicParsing -TimeoutSec 10).Content } catch { } }
+          Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue; Stop-Process -Id $mongo.Id -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $data -Recurse -Filter *.log | ForEach-Object { Write-Host "----- $($_.FullName)"; Get-Content $_.FullName -Tail 60 }
+          if (-not $ok) { Write-Host "::error::The offline server did not start. See the logs above."; exit 1 }
+          if ($health.disabled_features) { Write-Host "::error::Offline server started without: $($health.disabled_features | ConvertTo-Json -Compress)"; exit 1 }
+          if (-not ($page -match 'id="root"')) { Write-Host "::error::The offline server did not serve the app screens."; exit 1 }
+          Write-Host "Offline server self-test passed: $($health | ConvertTo-Json -Compress)"
 
       - name: Make the one-click installer
         if: env.FROZEN != '1'

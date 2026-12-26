@@ -32,7 +32,6 @@ import erp_sales
 import erp_purchase
 import erp_reports
 import final_accounts
-import eway
 import fa_tax
 import gstin
 import ca
@@ -45,7 +44,6 @@ import events
 import hotel
 import practice
 import hr
-import help as helpbot
 import mfg
 import analysis
 import ai_acct
@@ -57,7 +55,6 @@ import billwise
 import approvals
 import yearend
 import search_prefs
-import ai_chat
 import gst_recon
 import stock_locations
 import client_deletion
@@ -66,24 +63,34 @@ import migration
 import regsec
 import referrals
 import modules
-import ca_tools
-import itr
-import advance_tax
-import roc
-import banking
-import payments_manual
 import payables_alerts
 import asyncio
+import importlib
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
+OFFLINE = os.environ.get("OFFLINE_MODE") == "1"
+# Feature modules load one by one, so a missing library in one of them can never stop the server (offline bundle) from starting.
+OPTIONAL = ("eway", "help", "ai_chat", "ca_tools", "itr", "advance_tax", "roc", "banking", "payments_manual", "playstore", "voice")
+ONLINE_ONLY = {"payments_manual", "playstore", "voice"}
+LOAD_ERRORS = {}
+FEATURES = {}
+for _name in OPTIONAL:
+    try:
+        FEATURES[_name] = importlib.import_module(_name)
+    except Exception as _exc:
+        LOAD_ERRORS[_name] = f"{type(_exc).__name__}: {_exc}"
+        logger.exception("feature module %s could not load and is switched off", _name)
 
 app = FastAPI(title="EASYTALLY BOOKS Accounting")
 for r in (auth.router, auth.users_router, routes_ledgers.router, routes_vouchers.router, routes_reports.router, routes_admin.router,
           billing.router, gst.router, public.router, stock.router, reminders.router, shop.router, erp_core.router, erp_sales.router,
-          erp_purchase.router, erp_reports.router, final_accounts.router, eway.router, fa_tax.router, gstin.router, ca.router,
-          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, ai_chat.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router, migration.router, regsec.router, referrals.router, modules.router, ca_tools.router, payables_alerts.router, events.router, hotel.router, practice.router, hr.router, helpbot.router, itr.router, advance_tax.router, roc.router, banking.router, payments_manual.router):
+          erp_purchase.router, erp_reports.router, final_accounts.router, fa_tax.router, gstin.router, ca.router,
+          industry.router, superadmin.router, bank_stmt.router, pwreset.router, construction.router, mfg.router, analysis.router, ai_acct.router, tds.router, msg_accounts.router, client_reports.router, ledger_groups.router, billwise.router, approvals.router, yearend.router, search_prefs.router, gst_recon.router, stock_locations.router, client_deletion.router, ca_membership.router, migration.router, regsec.router, referrals.router, modules.router, payables_alerts.router, events.router, hotel.router, practice.router, hr.router):
     app.include_router(r)
+for _name, _mod in FEATURES.items():
+    if not (OFFLINE and _name in ONLINE_ONLY):
+        app.include_router(_mod.router)
 
 
 @app.get("/health")
@@ -93,7 +100,7 @@ async def health():
 
 @app.get("/api/health")
 async def api_health():
-    return {"status": "ok"}
+    return {"status": "ok", **({"disabled_features": LOAD_ERRORS} if LOAD_ERRORS else {})}
 
 
 @app.get("/api/")
@@ -221,8 +228,11 @@ async def startup():
         await db.gst_recon_flags.create_index([("business_id", ASCENDING), ("gstin", ASCENDING)], unique=True)
     except Exception as exc:
         logger.error("index creation: %s", exc)
-    await business.migrate_legacy()
-    if os.environ.get("OFFLINE_MODE") == "1":
+    try:
+        await business.migrate_legacy()
+    except Exception as exc:  # old books must never stop the app from opening
+        logger.exception("legacy migration failed: %s", exc)
+    if OFFLINE:
         return
     try:
         await ai_acct.migrate_client_credits()
@@ -230,8 +240,9 @@ async def startup():
         logger.error("AI credit migration: %s", exc)
     await auth.seed_admin()
     asyncio.create_task(client_reports.scheduler())
-    asyncio.create_task(advance_tax.scheduler())
-    asyncio.create_task(roc.scheduler())
+    for _name in ("advance_tax", "roc"):
+        if _name in FEATURES:
+            asyncio.create_task(FEATURES[_name].scheduler())
     try:
         routes_admin.init_storage()
     except Exception as exc:

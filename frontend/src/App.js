@@ -1,4 +1,5 @@
 import "@/App.css";
+import VoiceAccounting from "@/pages/VoiceAccounting";
 import { NetStatus, TestLinkNotice } from "@/components/NetStatus";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
@@ -63,6 +64,7 @@ import YearClosing from "@/pages/YearClosing";
 import Pricing from "@/pages/Pricing";
 import Solutions from "@/pages/Solutions";
 import About, { Features } from "@/pages/About";
+import { DeleteAccount, Privacy, Terms } from "@/pages/Legal";
 import Demo from "@/pages/Demo";
 import Pos from "@/pages/industry/Pos";
 import Students from "@/pages/industry/Students";
@@ -126,6 +128,9 @@ function App() {
           <Route path="/demo" element={OFFLINE ? <Navigate to="/" replace /> : <Demo />} />
           <Route path="/buy" element={<Buy />} />
           <Route path="/download" element={<DownloadPage />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/delete-account" element={<DeleteAccount />} />
           <Route path="/activate" element={<Activate />} />
           <Route path="/i/:token" element={<PublicInvoice />} />
           <Route path="/pay/:token" element={<PayPage />} />
@@ -154,6 +159,7 @@ function App() {
             <Route path="roc" element={<Roc />} />
             <Route path="banking" element={<Banking />} />
             <Route path="ai-books" element={<AiBooks />} />
+            {!OFFLINE && <Route path="voice" element={<VoiceAccounting />} />}
             <Route path="groups-centres" element={<GroupsCentres />} />
             <Route path="year-closing" element={<YearClosing />} />
             <Route path="reports/:report" element={<Reports />} />

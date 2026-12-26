@@ -1,3 +1,4 @@
+import { stateLabel } from "@/lib/gstInvoice";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
@@ -42,6 +43,16 @@ const Row = ({ it, i, line, rates, set, remove, canRemove, stock, pick, isSale }
   );
 };
 
+const PartyDetails = ({ p }) => {
+  if (!p) return null;
+  return (
+    <div className="rounded-md border bg-slate-50 px-3 py-2 text-xs text-slate-600" data-testid="party-details">
+      <div data-testid="party-details-gstin"><b className="text-slate-800">GSTIN:</b> {p.gstin || "Unregistered"}{p.state ? ` · ${stateLabel(p.state)}` : ""}</div>
+      <div data-testid="party-details-address"><b className="text-slate-800">Address:</b> {p.address || "Not added"}</div>
+    </div>
+  );
+};
+
 export const ItemsForm = ({ type, ledgers, value, onChange, stock = [], onLedgerAdded, onStockChanged }) => {
   const { settings } = useApp();
   const rates = settings?.gst_rates || [0, 5, 12, 18, 28];
@@ -73,7 +84,8 @@ export const ItemsForm = ({ type, ledgers, value, onChange, stock = [], onLedger
         <div className="space-y-2"><div className="flex items-center justify-between"><Label>Party (Customer / Supplier / Cash)</Label>
           <button type="button" onClick={() => setAddParty(true)} className="flex items-center gap-1 text-xs font-medium text-primary hover:underline" data-testid="voucher-add-party-button"><UserPlus className="h-3.5 w-3.5" />{isSale ? "New customer" : "New supplier"}</button></div>
           <LedgerSelect ledgers={ledgers} groups={PARTY_GROUPS} value={value.party} onChange={pickParty} testid="party-ledger-select" placeholder="Select party" />
-          {isSale && <GstinPicker mode="ledger" testid="voucher-buyer-gstin" onPicked={(id, rec) => { if (rec) onLedgerAdded?.(rec); pickParty(id, rec); }} />}</div>
+          {isSale && <GstinPicker mode="ledger" testid="voucher-buyer-gstin" onPicked={(id, rec) => { if (rec) onLedgerAdded?.(rec); pickParty(id, rec); }} />}
+          <PartyDetails p={ledgers.find((l) => l.id === value.party)} /></div>
         <div className="space-y-2"><Label>{isSale ? "Sales Ledger" : "Purchase Ledger"}</Label>
           <LedgerSelect ledgers={ledgers} groups={[isSale ? "sales" : "purchase"]} value={value.account} onChange={(account) => onChange({ ...value, account })} testid="account-ledger-select" /></div>
         <div className="space-y-2"><Label>GST Type</Label>

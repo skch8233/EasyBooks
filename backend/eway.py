@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+import ewb_schema
 from auth import ANY, WRITE
 from db import db, NO_ID, new_id, now_iso, audit, clean
 
@@ -22,6 +23,22 @@ class EwbNo(BaseModel):
     ewb_date: str = ""
 
 
+class BuildIn(BaseModel):
+    form: dict
+
+
+@router.get("/masters")
+async def eway_masters(user=Depends(ANY)):
+    return ewb_schema.masters()
+
+
+@router.post("/build")
+async def build_eway(b: BuildIn, user=Depends(ANY)):
+    s = await db.settings.find_one({"business_id": user["business_id"]}, NO_ID) or {}
+    doc = ewb_schema.build(b.form, s)
+    return {"json": doc, "errors": ewb_schema.validate(doc)}
+
+
 @router.get("")
 async def list_eway(user=Depends(ANY)):
     rows = await db.eway_bills.find({"business_id": user["business_id"]}, NO_ID).sort("created_at", -1).to_list(500)
@@ -30,6 +47,9 @@ async def list_eway(user=Depends(ANY)):
 
 @router.post("")
 async def save_eway(b: EwayIn, user=Depends(WRITE)):
+    errs = ewb_schema.validate(b.ewb_json)
+    if errs:
+        raise HTTPException(400, "E-way bill JSON is not valid: " + "; ".join(errs[:5]))
     doc = {"id": new_id(), "business_id": user["business_id"], **b.model_dump(), "doc_no": str(b.data.get("docNo", "")), "status": "json_ready",
            "ewb_no": "", "created_by": user["name"], "created_at": now_iso()}
     await db.eway_bills.insert_one({**doc})

@@ -1,0 +1,33 @@
+{
+  "summary": "Light retest of the Round 50 Voice Accounting fixes and the Round 51 Google verification file. All fixes are verified. Backend: test_round50_voice.py 32/32 passed (after updating 2 outdated assertions in the test) and the new test_round51_voice_fixes.py 9/9 passed. Frontend: the desktop group change + Re-check + approve flow, the receivables link, the 390px voice-lines table and the Google file in a browser with the service worker registered all pass.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/voice/sessions/{id}/cancel", "issue": "A session id from another business returns 400 'already handled' instead of 404. Cosmetic only; no data leaks."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [
+    {"screen": "/voice entry preview (phone 390px)", "issues": ["The ledger input is narrow (about 100px), so long names like 'Rent Expenses' are cut off as 'Rent Exp'. Not blocking.", "The date field uses the browser's native date picker, not the shadcn calendar (this was already the case before)."]}
+  ]},
+  "verified": [
+    "(a) Sales preview: changing voice-line-group-0 from sundry_debtors to sundry_creditors and clicking Re-check keeps sundry_creditors (the issue text says 'under Sundry Creditors'). After approve, the ledger is created in sundry_creditors (checked in the UI and the API).",
+    "(b) Receivables answer link is /reports/receivables and opens that route. The API returns /reports/payables for payables.",
+    "(c) The entry reply is exactly 'The entry is ready. Please check it and approve.'; a Hinglish session gets the fixed Hindi reply.",
+    "With the module off, speak, sessions and cancel return 403. Speak of another user's session in the same business returns 404, in both directions (admin and data_entry). Cancel of the admin's session by a data_entry user returns 403. Admin cancel of the data_entry user's session returns 200.",
+    "Rollback with two new ledgers: when the 2nd ledger fails (name over 120 characters), the call returns 4xx, not 500. The 1st new ledger is removed and the session goes back to draft. A failed post also removes the new ledger (regression test).",
+    "Account 'Cash' used as the sales ledger: approve is blocked with 400 'Fix these first: ... must be a Sales ledger'. 'New ledger ... under ...' and fuzzy-match notices stay non-blocking.",
+    "Free grant: 10 credits once per owner. The voice_free_grants marker has done:true and credits:10.",
+    "GET /api/platform/voice-ai voice_used is >= 0 and equals minus the sum of usage+refund credits whose note starts with 'Voice: '.",
+    "Phone 390px: the voice-lines table scrollWidth (316) equals its container width (316). Ledger, Debit and Credit are all visible and the credit inputs sit at x 245-321 inside a viewport ending at 353.",
+    "Round 51: curl GET /google7fc798589c74cf66.html returns 200, text/html, content-length 53, and the body is exactly the expected line with no newline. In a browser with the service worker registered and in control (visit / first), the page shows exactly that text and has no #root. sw.js skips /google*.html and /.well-known/."
+  ],
+  "test_report_links": ["/app/backend/tests/test_round50_voice.py", "/app/backend/tests/test_round51_voice_fixes.py", "/app/test_reports/pytest/r51_voice.xml", "/app/test_reports/pytest/r51_fixes.xml"],
+  "action_items": ["Optional: return 404 from cancel when the session id is not in this business.", "Optional: widen the ledger input or show the full name (title/tooltip) on phone."],
+  "critical_code_review_comments": [
+    "voice.py _to_ai: line groups now override the party/account copy (the new-ledger list is built with the later entry winning). This is correct for the UI, but an API client that sets only party.group is overridden by the group on the line.",
+    "Two-ledger rollback: a pydantic ValidationError inside create_ledger is caught by the generic except and the ledgers are rolled back. The response is 4xx (no 500 in the logs)."
+  ],
+  "updated_files": ["/app/backend/tests/test_round50_voice.py (test_preview_unbalanced_and_missing_group_block now blanks the line group too, because the line group wins by design; test_speak_and_stt accepts a Devanagari transcript for the fixed Hindi reply)", "/app/backend/tests/test_round51_voice_fixes.py (new)"],
+  "success_rate": {"backend": "100% (41/41)", "frontend": "100%"},
+  "seed_data_creation": "TEST businesses were created by the tests and by ui_setup_r50.py. All were cleaned up (the module fixture cleans up by bid, and ui_setup_r50.py clean was run).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run the voice tests one file at a time with -n 0 and export REACT_APP_BACKEND_URL (the files read it from the environment). test_round50_voice.py takes about 60s and test_round51_voice_fixes.py about 16s, both with live AI. For UI checks use tests/ui_setup_r50.py (password Test@1234) and then run 'clean'."
+}

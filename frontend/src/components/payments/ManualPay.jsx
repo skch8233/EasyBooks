@@ -67,7 +67,7 @@ export const ManualPayForm = ({ kind, plan, years = 1, buyer, amount, onDone }) 
     setBusy(true);
     try {
       const body = { kind, plan, years, ...f, ...(buyer || {}) };
-      const { data } = kind === "online" ? await api.post("/payments/manual", body) : await axios.post(`${API}/public/payments/manual`, body);
+      const { data } = kind !== "offline" ? await api.post("/payments/manual", body) : await axios.post(`${API}/public/payments/manual`, body);
       let note = "";
       if (proof) {
         const fd = new FormData(); fd.append("token", data.proof_token); fd.append("file", await shrink(proof));

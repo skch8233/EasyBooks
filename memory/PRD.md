@@ -439,3 +439,15 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Backlog: remove old proof files on re-upload/reject; stream size check on upload; FY star slightly cramped on phones.
 - Round 47 (Dec 2026): "Download for Android" / "Download for iPhone" buttons in home hero + shared public footer (DownloadAppButtons.jsx): Android install prompt or steps, iPhone Safari steps, desktop QR popup; hidden once installed; replaces Round 46 Install app button.
 - Backlog: steps text says hannusoft.com (QR uses current site); iPad (Mac UA) gets QR instead of Safari steps.
+
+## Round 50 Voice Accounting (Dec 2026)
+- /voice page (module "voice", online only): mic -> whisper-1 STT -> editable transcript -> Claude claude-sonnet-5-5 JSON proposal -> server preview (double-entry lines, GST via compute_items, new ledgers flagged, issues) -> edit/Re-check -> Approve posts via routes_vouchers.create (approvals/locks apply) or Send for approval (data_entry). Questions/reports from real report functions, tts-1 spoken replies.
+- AI credits: separate wallet (ai_wallets/ai_credit_log via ai_acct.wallet_key), 1 credit/command, packs ai500 Rs 499 / ai2000 Rs 1499 + GST via manual UPI/NEFT (kind ai_credits), Super Admin "Voice AI credits" tab (settings + grant), 10 free credits once per owner email / CA firm+client GSTIN.
+- Audit: voice_sessions (transcript, ai, proposal, edited, approved_by, voucher_id, credits) + audit log.
+- Backlog: gate+own-user check on /voice/speak and cancel; voice_used stat uses note regex; partial new-ledger rollback; app calendar for voice date; credit column hidden on phones; STT file-type whitelist; wrong account group not blocking in preview.
+- Still pending from Round 49: note wording, pincode duplicate errors, distance 0, ERP debit notes as real debit notes.
+
+## Offline 1.0.30 startup crash fix (Dec 2026)
+- Root cause: VERSION.txt stayed 1.0.30, so later code was rebuilt as "1.0.30" (tag offline-final-v1.0.30-<time>). itr_schema.py and ewb_schema.py import jsonschema, which was missing from requirements-offline.txt, so the server crashed on import. ewb_schema.json was also outside the bundled assets.
+- Fix: jsonschema in requirements-offline plus PyInstaller collect-all; ewb_schema.json moved to backend/assets; server.py loads feature modules one by one (LOAD_ERRORS, /api/health disabled_features); online-only voice/playstore/payments_manual routers skipped offline; migrate_legacy wrapped in try; offline_server.py writes logs/server-startup.log and server-app.log; main.js writes logs/server.log and database.log, stops a leftover server, reuses a running DB, catches early exit, shows log paths with an "Open log folder" button; workflow self-test step; VERSION 1.0.31.
+- Verified: clean venv from requirements-offline with internet blocked; v1.0.29 data opened by v1.0.30 then by the new code. Customer steps: offline/CUSTOMER-RECOVERY.md.

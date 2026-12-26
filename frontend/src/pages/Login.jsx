@@ -70,6 +70,7 @@ export default function Login() {
           {OFFLINE ? <OfflineSetupLink /> : <>
           <p className="mt-6 text-sm text-slate-600">New trader or shop owner? <Link to="/signup" className="text-primary font-semibold hover:underline" data-testid="goto-signup-link">Start your 30-day free trial</Link></p>
           <p className="mt-2 text-sm"><Link to="/welcome" className="text-slate-500 hover:underline" data-testid="goto-landing-link">See features & pricing</Link></p></>}
+          {!OFFLINE && <div className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500" data-testid="login-legal-links"><Link to="/privacy" className="hover:underline">Privacy Policy</Link><Link to="/terms" className="hover:underline">Terms of Use</Link><Link to="/delete-account" className="hover:underline" data-testid="login-delete-account-link">Delete my account</Link></div>}
           <div className="mt-10 lg:hidden"><MadeBy /></div>
         </form>
       </div>

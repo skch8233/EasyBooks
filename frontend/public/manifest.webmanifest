@@ -1,18 +1,30 @@
 {
+  "id": "/login",
   "name": "EASYTALLY BOOKS",
   "short_name": "EasyTally",
-  "description": "Accounting, GST and ERP for Indian businesses",
-  "id": "/login",
+  "description": "Accounting, GST and ERP for Indian businesses: GST invoices, GSTR-1 and GSTR-3B, E-Way Bill, inventory, payroll and final accounts. A product of Hannusoft.",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": ["business", "finance", "productivity"],
   "start_url": "/login?source=app",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#064e3b",
+  "prefer_related_applications": false,
   "icons": [
     { "src": "/logo192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/logo512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/play/screenshots/1-dashboard.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Dashboard with profit, invoices and pending payments" },
+    { "src": "/play/screenshots/2-new-invoice.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Create a GST invoice" },
+    { "src": "/play/screenshots/3-sales-voucher.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Tally-style vouchers with shortcuts" },
+    { "src": "/play/screenshots/4-gstr1.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "GSTR-1 summary" },
+    { "src": "/play/screenshots/5-gstr3b.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "GSTR-3B with ITC and tax payable" },
+    { "src": "/play/screenshots/6-profit-loss.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Profit and loss report" }
   ]
 }

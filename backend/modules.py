@@ -22,6 +22,7 @@ MODULES = {
     "approvals": ("Approvals", "Control", "Maker-checker approval of entries", ["approvals"], None, True),
     "year_closing": ("Year-end closing", "Accounting", "Close the year and carry balances forward", ["year-closing"], None, True),
     "smart_accounting": ("Smart Accounting", "Smart tools", "Read bills and statements with free OCR, Quick Answers", ["ai-books"], None, True),
+    "voice": ("Voice Accounting", "Smart tools", "Speak entries, ledgers and questions in Hindi or English; AI prepares a preview you approve. Uses paid AI credits", ["voice"], None, True),
     "ca": ("CA clients", "CA tools", "Manage client businesses, profiles, bank statements", ["ca"], None, True),
     "migration": ("Import from Tally / others", "Connectivity", "Bring data from Tally, BUSY, Marg or Excel", ["migration"], None, True),
     "share_earn": ("Share & Earn", "Business", "Referral code, wallet and payouts", ["share-earn"], None, True),
@@ -105,7 +106,7 @@ async def set_modules(body: ModulesIn, user=Depends(ADMIN)):
 
 
 GATED = (("/api/ca-tools/audit", "ca_audit"), ("/api/ca-tools/26as", "ais_recon"), ("/api/ca-tools/udin", "udin"), ("/api/ca-tools/gstr9", "gstr9"),
-         ("/api/alerts/payables", "payables_alerts"), ("/api/eway-bills", "eway"), ("/api/gst-recon", "gst_recon"), ("/api/events", "events"), ("/api/hotel", "hotel"), ("/api/practice", "practice"), ("/api/hr", "hr"), ("/api/itr", "itr"), ("/api/advance-tax", "advance_tax"), ("/api/roc", "roc"), ("/api/banking", "banking"))
+         ("/api/alerts/payables", "payables_alerts"), ("/api/eway-bills", "eway"), ("/api/gst-recon", "gst_recon"), ("/api/events", "events"), ("/api/hotel", "hotel"), ("/api/practice", "practice"), ("/api/hr", "hr"), ("/api/itr", "itr"), ("/api/advance-tax", "advance_tax"), ("/api/roc", "roc"), ("/api/banking", "banking"), ("/api/voice", "voice"))
 
 
 async def module_gate(request: Request, user=Depends(ANY)):

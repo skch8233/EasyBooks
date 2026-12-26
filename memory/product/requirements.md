@@ -872,3 +872,92 @@ User's words: "Also add download app button on home page for both android and ip
   - iPhone: shows short steps: open in Safari → Share → Add to Home Screen.
   - Desktop: a small popup with a QR code for hannusoft.com and the steps for both phones, so users scan and install on their phone.
 - Don't show store badges or claim Play Store/App Store availability. Hide the buttons once the app is installed on that phone. Light theme, and it must fit phones without sideways scrolling.
+
+---
+## Round 48 — START NOW: Google Play Store listing
+User's words: "Play Store App: Put EASYTALLY BOOKS in the Google Play Store so customers find and trust it easily"
+Approach: publish the existing installable web app (PWA) as a Play Store app through a Trusted Web Activity (TWA). It's the same app, and it updates automatically with every Redeploy. No separate native app.
+The builder prepares everything that lives in our app:
+1. PWA quality: the manifest has everything Play/TWA packaging needs (id, name, short_name, description, categories, 512px maskable and regular icons, screenshots, theme and background colours, start_url, scope, display standalone). The service worker and offline page are working.
+2. Digital Asset Links: serve https://hannusoft.com/.well-known/assetlinks.json for package name "com.hannusoft.easytallybooks". The SHA-256 signing-key fingerprint is editable in Super Admin, because it comes from the Play Console after the user uploads the app. Until it's set, serve a valid file with no fingerprint.
+3. Pages Play requires:
+   - A public Privacy Policy page (/privacy).
+   - A public "Delete my account" page (/delete-account) that explains how to request account and data deletion, with a request form going to Super Admin. Respect the 8-year retention rule for accounting records already built.
+   - Terms page (/terms), if missing.
+4. Store listing kit, at a Super Admin page or a downloadable zip:
+   - App name, short description (80 characters), full description (4,000 characters), in English and Hindi.
+   - A 512x512 icon.
+   - A 1024x500 feature graphic.
+   - 4–8 phone screenshots of the real app (dashboard, invoice, GST, reports).
+5. A written step-by-step guide for the user in /app/memory/product/play-store-steps.md, also shown on that Super Admin page:
+   - Create the AAB with PWABuilder.com (Android, package com.hannusoft.easytallybooks).
+   - Upload to the Play Console.
+   - Copy the SHA-256 fingerprint into Super Admin.
+   - Fill in the store listing, content rating, data safety and app access (demo login for reviewers).
+   - Closed testing, then production.
+PENDING USER INPUT: Google Play developer account type (personal or organisation).
+
+---
+## Round 49 — START NOW, before resuming Round 48 (user's words)
+"add eway bill schema also in debit note and credit note gst number and address of party is not showing plz rectify"
+1. BUG (fix first): on debit notes and credit notes, the party's GST number (GSTIN) and address don't show. They must show the same way as on sales invoices: on screen when the party is picked, on the printed/PDF note, and on the shared copy. Reproduce it first, then fix and recheck it in at least 2 industries.
+2. E-way bill on debit and credit notes: allow generating the e-way bill JSON from credit notes and debit notes too, as well as invoices.
+   - The user uploaded the official NIC e-way bill JSON attributes file, saved at /app/memory/product/samples/ewb/EWB_Attributes.xlsx. Its sheets are: EWB Attributes, Schema (official JSON schema), Validations, Sample JSON (bulk "billLists" format) and Master Codes (supplyType, subSupplyType, docType, transMode, vehicleType, state codes, units).
+   - Use this exact schema and the master codes for ALL e-way bill JSON (invoices, credit notes, debit notes): the correct docType codes for each document, supplyType (outward/inward) and subSupplyType.
+   - Validate against the schema before download, with plain error messages, as was done for ITR.
+   - Copy the schema into the app's backend.
+Then resume Round 48 (Google Play Store prep), which was cancelled partway. Check what was already done before continuing.
+- USER CLARIFICATION (Round 49): "point 1 continue and use eway bill schema to enerate ewaybill json file in eway bill section thats it"
+  - Do point 1 (the debit/credit note party GSTIN and address bug).
+  - For e-way bills: use the official schema ONLY in the existing E-way bill section, to generate the e-way bill JSON file. Do NOT add e-way bill generation to debit/credit notes.
+  - Nothing else in this round.
+
+---
+## Round 50 — START NOW, FIRST priority: Voice-Based Accounting (paid AI credits)
+User's words:
+"Voice-Based Accounting
+Create sales, purchase, payment, receipt, journal and contra entries through voice.
+Create ledgers and record expenses by speaking.
+Ask questions about cash balance, bank balance, outstanding payments and profits.
+Generate trial balance, P&L and balance sheet through voice commands.
+AI should understand, prepare entries and show a preview for approval before posting
+Important Requirements
+Support Hindi and English voice conversations.
+Work in existing online system
+Maintain double-entry accounting accuracy.
+Include AI verification, editing, approval and audit trails.
+Maintain complete data security and user permissions.
+Integrate without disturbing existing Easytally Books modules do this first in using this features user should have credits"
+
+Decisions (from the user's earlier choices; defaults that Super Admin can edit):
+- This feature uses REAL paid AI and needs credits. It is an explicit exception to the free-only rule, for Voice Accounting only. Smart Accounting stays free.
+- Speech-to-text: OpenAI Whisper (Hindi and English, including Hinglish). AI understanding: Claude Sonnet 5.5 (the user earlier asked for Claude 5.5 for AI tasks). Spoken replies: OpenAI TTS (Hindi or English to match the user). All run on the Emergent universal key.
+- AI credits: a SEPARATE "AI credits" wallet per business. Do not mix it with Share & Earn referral credits, which are worth ₹10 each; label the two clearly differently.
+  - Default packs: 500 AI credits for ₹499 + GST, and 2,000 AI credits for ₹1,499 + GST (the user approved these earlier).
+  - Default use: 1 AI credit per voice command or question.
+  - Bought through the existing manual UPI/NEFT payment flow (Razorpay is off). Super Admin verifies and the credits are added. Super Admin can also grant credits.
+  - With no credits, the voice button shows "Buy AI credits".
+  - Every use goes in a credit ledger. Users cannot edit their balance.
+  - Old AI credit records from before the free-only change are kept; reuse them if suitable.
+- Flow:
+  1. Tap the mic and speak.
+  2. The transcript is shown and can be edited.
+  3. The AI prepares the entry: voucher type, ledgers, amounts, GST, date, party, and narration.
+  4. A preview shows the double-entry lines, with the debit and credit totals checked and anything unclear highlighted.
+  5. The user can edit it, then Approve or Cancel. Nothing posts without approval.
+  6. Posting uses the existing voucher engine, so all existing rules apply (GST, TDS, stock, project optional, approvals and maker-checker if switched on, locked periods).
+- New ledgers: proposed in the preview and created only on approval.
+- Questions (cash/bank balance, outstanding, profit) and reports (trial balance, P&L, balance sheet): answered from the real books using the existing report functions. Show the numbers with a link to the full report, and speak a short summary.
+- Permissions: respect roles. A Viewer can only ask questions. Data Entry and Accountant can prepare entries. Posting follows the existing approval rules.
+- Audit trail: store the transcript, the AI's proposed entry, the user's edits, who approved it, the posted voucher id and the credits used.
+- Module: a "Voice Accounting" module, online only. It's hidden in the offline app. Switchable in Settings → Modules.
+- Security: send only what's needed to the AI. Don't store raw audio longer than processing needs.
+- The previous Round 49 follow-ups (note wording, pincode errors, distance 0, ERP debit notes as real debit notes) are still pending. Finish them AFTER Round 50.
+- USER DECISION (Round 50): "Yes 10 free credits". Every new business gets 10 free AI credits once, at sign-up, to try Voice Accounting. Existing businesses also get 10 free credits once when the feature launches. Free credits can't be claimed again by deleting and re-creating a business; tie them to the CA membership or owner email, the same as the one-trial rule. Super Admin can change the number.
+
+---
+## Round 51 — Google Search Console verification file (do right after the Round 50 safety fixes)
+User's words: "Upload to: https://hannusoft.com/ To stay verified, don't remove the file, even after verification succeeds."
+- Serve the file at https://hannusoft.com/google7fc798589c74cf66.html, exactly as uploaded, saved at /app/memory/product/samples/google/google7fc798589c74cf66.html.
+- Its exact content is the single line: google-site-verification: google7fc798589c74cf66.html
+- Put it in frontend/public so it is served as a plain static file (not caught by the React router or service worker), and keep it permanently.

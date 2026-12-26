@@ -1,0 +1,44 @@
+{
+  "summary": "Round 50 Voice Accounting tested end-to-end with live AI (claude-sonnet-5-5 via LiteLLM, whisper-1, tts-1). Backend: new pytest suite test_round50_voice.py, 32 tests, 31 pass. Covered: free grant once per owner email, 402 at zero balance, Super Admin grant, Hinglish rent payment, sales with a new party and GST (5250 / 5000 / 125 / 125), receipt/journal/contra, ledger intent, preview recompute, unbalanced and missing-group blocking, approve -> voucher + new ledger + audit, double approve 400, rollback of new ledgers when posting fails, viewer refused, data_entry -> awaiting_review -> admin posts, accountant + approvals -> pending_approval, questions and reports matching /api/reports/*, speak mp3 with a max of 3 plays, STT on a real mp3 with a tiny file giving '', quote 499/90/589, manual UPI -> SA approve -> +500 topup, SA settings validation, module off. Frontend: 6 Playwright runs on desktop and 390px mobile on TEST businesses, plus a short check as ravi@gupta.in. 4 functional bugs and 2 minor issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/voice/speak, POST /api/voice/sessions/{id}/cancel", "issue": "Neither endpoint calls _gate(). With the voice module switched off, speak still returns 200 (and makes a paid TTS call) and cancel returns 200. Every other /api/voice/* route returns 403. Test TestEdge::test_module_off_speak_cancel got {'speak': 200, 'sessions': 403, 'cancel': 200}."},
+      {"endpoint": "POST /api/voice/speak", "issue": "Only checks business_id, not user_id. Any user in the business can play another user's session, but the spec says 'own session only'."},
+      {"endpoint": "GET /api/platform/voice-ai (voice_used)", "issue": "The aggregate matches any note that starts with 'Voice'. That includes topups ('Voice Accounting pack 500 AI credits ...') and refunds, so the Super Admin tab showed '-493 AI credits used'. Fix: filter on kind 'usage' (minus 'refund') instead of the note text."},
+      {"endpoint": "voice._make_ledgers / approve", "issue": "If the 2nd of several new ledgers fails to create, the 1st is left behind: 'made' is only assigned after _make_ledgers returns, so the except block cannot remove it. Pass the list in or append as you go."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "VoiceAccounting EntryPreview (sales/purchase)", "issue": "Changing the new party's group in voice-line-group-0 is ignored. After Re-check it went back to sundry_debtors (tested: chose sundry_creditors). Cause: _to_ai builds new_ledgers from lines + [party, account], keyed by name, so p.party.group (last) overwrites the line's group. If the AI gives no group for a new party, the user cannot fix it: approve stays blocked with 'choose its group'. Fix: when the line group changes, also update p.party/p.account (or put party/account first in _to_ai), or add a group select next to voice-party.", "selector": "[data-testid=voice-line-group-0]", "priority": "HIGH"},
+      {"component": "Voice answer link for receivables/payables", "issue": "voice.answer returns link '/reports/outstanding?kind=receivables', but the frontend has no 'outstanding' report id (it uses 'receivables' and 'payables'). The link falls back to Day Book. Use '/reports/receivables' and '/reports/payables'. The '?to=' on the trial balance link is also ignored by Reports.jsx.", "selector": "[data-testid=voice-answer-link]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/voice entry preview", "issues": ["voice-date uses the browser's native <input type=date> instead of the shadcn calendar used elsewhere", "On a 390px phone the Credit column of voice-lines is off-screen inside the table's own scroll. The page does not scroll sideways, but users may not see the credit amounts."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round50_voice.py", "/app/backend/tests/ui_setup_r50.py", "/app/test_reports/pytest/r50_voice.xml"],
+  "action_items": [
+    "Fix the sales/purchase new-party group edit being overwritten in _to_ai (party/account vs lines precedence) or add a group select for voice-party/voice-account",
+    "Change the outstanding answer link to /reports/receivables and /reports/payables",
+    "Add await _gate(user) to /voice/speak and /voice/sessions/{id}/cancel; restrict speak to the session's own user_id",
+    "Compute voice_used in GET /platform/voice-ai from kind usage/refund, not the note regex",
+    "Make _make_ledgers rollback-safe if it fails partway",
+    "Optional: for entry/ledger intents, use a fixed 'ready to check and approve' reply. The AI said 'payment entry bana di' (sounds already posted) in a Hinglish session."
+  ],
+  "critical_code_review_comments": [
+    "approve(): issues that start with \"'\" (fuzzy match AND \"'X' must be a Sales ledger\") are treated as non-blocking. A wrong account group is only caught later by the voucher engine (it returned 400 in the test). Make the group-mismatch issue blocking explicitly.",
+    "/voice/stt accepts any content type and only shows the generic 502 'Could not hear that clearly' for unsupported files. Consider whitelisting webm/mp3/m4a/wav/ogg with a clear 400.",
+    "_free_grant inserts the grant marker before crediting. If _credit fails, the owner loses the free credits for good (minor).",
+    "AI failure refund path (kind 'refund') was code-reviewed only. A live AI failure could not be forced."
+  ],
+  "updated_files": ["/app/backend/tests/test_round50_voice.py", "/app/backend/tests/ui_setup_r50.py"],
+  "success_rate": {"backend": "97% (31/32)", "frontend": "90% (all flows work; 2 functional UI bugs)"},
+  "test_credentials": "ravi@gupta.in / secret1, admin@easybooks.in / Admin@123 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Only TEST_R50* businesses, created by pytest (removed by conftest tag cleanup) and by ui_setup_r50.py (removed with 'clean'). Ravi's real data: 1 AI credit used by a UI 'What is my cash balance?' question (balance 5 -> 4); no vouchers posted. Super Admin voice-ai settings were saved with the same values (1/10/ai500/ai2000).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_round50_voice.py -n 0 (about 45 s, live AI, sequential). Report APIs are under /api/reports/*. For UI: python tests/ui_setup_r50.py makes 'main' (10 free credits) and 'empty' (0 credits) TEST businesses, with tokens in /tmp/r50.json; inject them as localStorage/sessionStorage 'eb_token'; run 'clean' afterwards. The mic/MediaRecorder recording UI was NOT tested (headless, no microphone); STT was tested via the API only."
+}

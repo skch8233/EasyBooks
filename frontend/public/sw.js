@@ -17,6 +17,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  if (/^\/google[0-9a-f]+\.html$/.test(url.pathname) || url.pathname.startsWith("/.well-known/")) return; // site verification files: always straight from the server
   if (url.pathname === "/logo192.png") {
     e.respondWith(fetch(req).catch(() => caches.match("/logo192.png")));
     return;
