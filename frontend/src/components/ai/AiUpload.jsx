@@ -35,7 +35,7 @@ export const AiUpload = ({ bid, ro, docs, onChange, toBank }) => {
           <Input placeholder="Note (optional), e.g. all bills are for the Pune branch" value={note} onChange={(e) => setNote(e.target.value)} data-testid="ai-upload-note" />
           <Button onClick={send} disabled={!files.length || busy} data-testid="ai-upload-submit"><FileUp className="h-4 w-4 mr-1" />{busy ? "Uploading..." : `Read ${files.length || ""} file(s) with AI`}</Button>
         </>}
-        <p className="text-xs text-slate-500">Bank statements? Use <button className="text-primary font-semibold underline" onClick={toBank} data-testid="ai-to-bank">Bank Statement Upload</button> - it reads every bank's layout for free and feeds reconciliation here.</p>
+        <p className="text-xs text-slate-500">Bank statements? Use <button className="text-primary font-semibold underline" onClick={() => toBank()} data-testid="ai-to-bank">Bank Statement Upload</button> - it reads every bank's layout for free and feeds reconciliation here.</p>
       </Card>
       <Card className="lg:col-span-3 overflow-x-auto" data-testid="ai-docs-card">
         <div className="font-semibold mb-2">Documents ({(docs || []).length})</div>

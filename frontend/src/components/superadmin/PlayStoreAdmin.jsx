@@ -6,6 +6,8 @@ import { ASSETS, LISTING, STEPS } from "@/lib/playListing";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
+const rich = (t) => t.split("**").map((x, i) => (i % 2 ? <b key={i} className="text-slate-900">{x}</b> : x));
+
 const copy = (t) => { navigator.clipboard?.writeText(t); toast.success("Copied"); };
 
 const Fingerprints = () => {
@@ -65,7 +67,7 @@ const Guide = () => (
   <div className="space-y-3 rounded-xl border bg-white p-5" data-testid="play-guide">
     <h3 className="font-heading text-lg font-bold">Step-by-step: publish on Google Play</h3>
     <ol className="space-y-3">{STEPS.map(([t, d], i) => (
-      <li key={t} className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-sm font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><p className="text-sm text-slate-600">{d}</p></div></li>))}</ol>
+      <li key={t} className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-sm font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><p className="text-sm text-slate-600">{rich(d)}</p></div></li>))}</ol>
   </div>
 );
 

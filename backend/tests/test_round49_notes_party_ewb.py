@@ -196,9 +196,20 @@ class TestEwbBuild:
         assert gst_msgs == ["Add a valid company GSTIN in Settings"], gst_msgs
 
 
+class TestEwbRound49Followups:
+    def test_distance_zero_allowed(self, ewb):
+        d = _b(ewb, transDistance="0")
+        assert not any("distance" in m.lower() for m in d["errors"]), d["errors"]
+
+    def test_single_pincode_message(self, ewb):
+        d = _b(ewb, toPincode="12")
+        pin = [m for m in d["errors"] if "pincode" in m.lower()]
+        assert pin == ["To pincode must be 6 digits"], pin
+
+
 class TestEwbSave:
     def test_save_invalid_rejected(self, ewb):
-        bad = _b(ewb, transDistance="0")["json"]
+        bad = _b(ewb, transDistance="5000")["json"]
         r = ewb.post(f"{API}/eway-bills", json={"source": "manual", "data": bad["billLists"][0], "ewb_json": bad})
         assert r.status_code == 400 and "not valid" in r.json()["detail"]
 

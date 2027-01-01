@@ -16,7 +16,7 @@ from routes_admin import _storage
 router = APIRouter(prefix="/api")
 COMPANY_FIELDS = ("company_name", "address", "state", "gstin", "phone", "email", "upi_id", "bank_name", "bank_account", "bank_ifsc", "invoice_terms", "pan")
 PARTY_FIELDS = ("name", "gstin", "state", "address", "phone")
-VOUCHER_FIELDS = ("voucher_type", "voucher_no", "invoice_no", "date", "party_name", "party_ledger_id", "gst_type", "items", "totals", "amount", "narration", "reference_no", "status", "entries", "invoice_format", "gst_meta", "project_code", "project_name")
+VOUCHER_FIELDS = ("voucher_type", "doc_kind", "voucher_no", "invoice_no", "date", "party_name", "party_ledger_id", "gst_type", "items", "totals", "amount", "narration", "reference_no", "status", "entries", "invoice_format", "gst_meta", "project_code", "project_name")
 
 
 @router.get("/public/plans")
@@ -33,7 +33,7 @@ async def share_voucher(vid: str, body: Optional[msg.ShareIn] = None, user=Depen
         raise HTTPException(404, "Voucher not found")
     if v["voucher_type"] not in ("sales", "credit_note", "debit_note") or v.get("status") == "cancelled":
         raise HTTPException(400, "Only active sales invoices, credit notes and debit notes can be shared")
-    word = {"credit_note": "credit note", "debit_note": "debit note"}.get(v["voucher_type"], "invoice")
+    word = {"credit_note": "credit note", "debit_note": "debit note"}.get(v.get("doc_kind") or v["voucher_type"], "invoice")
     token = v.get("share_token") or secrets.token_urlsafe(16)
     if not v.get("share_token"):
         await db.vouchers.update_one({"id": vid}, {"$set": {"share_token": token}})

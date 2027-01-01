@@ -961,3 +961,21 @@ User's words: "Upload to: https://hannusoft.com/ To stay verified, don't remove 
 - Serve the file at https://hannusoft.com/google7fc798589c74cf66.html, exactly as uploaded, saved at /app/memory/product/samples/google/google7fc798589c74cf66.html.
 - Its exact content is the single line: google-site-verification: google7fc798589c74cf66.html
 - Put it in frontend/public so it is served as a plain static file (not caught by the React router or service worker), and keep it permanently.
+
+---
+## Round 52 (after the Round 49 follow-ups and the Round 48 check) — Bank statement upload for every user
+User's words: "Option to upload bank statement should be in smart accounting page so every user can easily use it and also in ca client"
+- Add the existing bank statement upload and reconciliation to the Smart Accounting page (own books), for EVERY business and industry, not just CA accounts.
+- Keep it in CA Clients → Client Profile as it is.
+- Reuse the same engine: formats CSV/Excel/PDF/scan with free OCR, the bank picker, suggested ledgers, invoice/bill matching, duplicate checks, approve/reject/reverse, reconciliation, and UPI invoice-number matching. No duplicate code. Ledgers are auto-created only on approval.
+- Respect roles: Viewer can only view.
+- Offline: also on the offline Smart Accounting page, with local OCR.
+- User note on Play Store: "Package ID change to : com.hannusoft.easytallybooks." The package ID is exactly com.hannusoft.easytallybooks, with no trailing dot. Make sure assetlinks and the guide use exactly that.
+
+## Payment details update (apply NOW, small): new UPI ID and QR
+User's words: "Use this scanner and upi id till I get razerpay key"
+- The new UPI ID REPLACES the old one everywhere: yespay.bizsbiz328266@yesbankltd (payee HANNUSOFT PRIVATE LIMITED, YES BANK).
+- The user's official YES BANK UPI QR image (download it into the app's files; don't hotlink): https://customer-assets-m6fa6gv7.emergentagent.net/job_bharat-books-10--8pob58tc/artifacts/0c4e7f0cd274533e_e548dfba-44a2-4c78-83e0-fce12e882417.jpeg
+- Show this official QR on the Pricing, Subscription/renew, offline Buy and AI credits pages, and in the payment emails. Keep the generated amount-filled QR too, but use the NEW UPI ID.
+- Update the default payment details AND the saved Super Admin payment settings in the database, online and offline. Bank account details are unchanged.
+- This stays until Razorpay keys are added.

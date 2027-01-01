@@ -68,7 +68,7 @@ def test_payment_details():
     d = requests.get(f"{API}/public/payment-details").json()
     assert d["holder"] == "Hannusoft Private Limited" and d["bank"] == "YES BANK Ltd."
     assert d["account_no"] == "012761900008406" and d["ifsc"] == "YESB0000127" and d["account_type"] == "Current"
-    assert d["upi_id"] == "yespay.mabs0127619IKIT8406@yesbankltd" and "Indirapuram" in d["branch"]
+    assert d["upi_id"] == "yespay.bizsbiz328266@yesbankltd" and "Indirapuram" in d["branch"]
     o = d["offer"]
     for k in ("enabled", "limit", "used", "left", "active"):
         assert k in o

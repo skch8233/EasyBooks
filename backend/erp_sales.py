@@ -377,6 +377,16 @@ async def _number_used(bid: str, n: str) -> bool:
     return bool(await db.erp_invoices.find_one({"business_id": bid, "number": n}) or await db.erp_used_numbers.find_one({"business_id": bid, "number": n}))
 
 
+async def migrate_debit_notes() -> int:
+    """Older ERP debit notes were saved as plain sales vouchers. Mark them as debit notes; amounts and entries stay untouched. Safe to run again."""
+    n = 0
+    async for note in db.erp_notes.find({"kind": "debit", "voucher_id": {"$exists": True}}, {"_id": 0, "voucher_id": 1, "number": 1}):
+        r = await db.vouchers.update_one({"id": note["voucher_id"], "voucher_type": "sales", "doc_kind": {"$exists": False}},
+                                         {"$set": {"doc_kind": "debit_note", "invoice_no": note["number"], "migrated_from": "sales_r49"}})
+        n += r.modified_count
+    return n
+
+
 def _voucher_in(inv: dict, sales_ledger: str, vtype: str = "sales", lines: list | None = None, ref: str = "") -> VoucherIn:
     lines = lines if lines is not None else inv["items"]
     return VoucherIn(voucher_type=vtype, date=inv["date"], reference_no=ref or inv["number"], party_ledger_id=inv["client_ledger_id"],
@@ -541,6 +551,9 @@ async def add_note(iid: str, n: NoteIn, user=Depends(erp("finalize"))):
     number = f"{pre}/{_fy_name(n.date)}/{await next_seq(bid, pre + ':' + _fy_name(n.date)):04d}"
     v = await create_voucher(_voucher_in({**inv, "date": n.date}, await _sales_ledger(bid), "credit_note" if n.kind == "credit" else "sales",
                                          items, ref=f"{number} against {inv['number']}"), user=user)
+    if n.kind == "debit":
+        # posts like a sale (more outward value + output GST) but is issued, printed and shared as a DEBIT NOTE
+        await db.vouchers.update_one({"id": v["id"]}, {"$set": {"doc_kind": "debit_note", "invoice_no": number}})
     doc = {"id": new_id(), "business_id": bid, "invoice_id": iid, "invoice_number": inv["number"], "project_id": inv.get("project_id"), "client_id": inv["client_id"],
            "kind": n.kind, "number": number, "date": n.date, "reason": n.reason, "items": items, "totals": totals, "status": "active",
            "voucher_id": v["id"], "voucher_no": v["voucher_no"], "created_by": user["name"], "created_at": now_iso()}

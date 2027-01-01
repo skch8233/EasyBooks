@@ -1,0 +1,42 @@
+{
+  "summary": "Round 49 follow-ups + Round 48 Play Store + Round 52 own-books bank statement. Backend: test_round49_notes_party_ewb.py 28/28, test_round48_playstore.py 10/10, new test_round52_debitnote_ownbank.py 11/11 (ERP debit note doc_kind/EDN/share/public, legacy migration idempotent with entries untouched, own-business profile/statements 200, upload/approve/reverse/reject/reconcile for retail + manufacturing, ledger created only on approval, viewer 403 'Viewers can only look', other business 403). Backend restart: startup migration runs cleanly. Frontend: dialog-print-button verified for sales/voucher CN/voucher DN/ERP CN/ERP DN in wholesale + services businesses (headers, Issuer Details, Details of Party with GSTIN+address, 'Total X Value (in Words)', 'this credit/debit note' declaration, Note block, no 'Goods once sold'; sales still TAX INVOICE/Supplier Details/Receiver); ERP DN prints DEBIT NOTE with EDN number, share text says debit note. ravi@gupta.in /ai-books: Read documents > ai-to-bank switches to Bank statement tab, SBI CSV upload -> 6 rows with suggested ledgers, approve/reverse/reject and reconciliation work; viewer sees tab read-only (no upload card). Play Store: manifest + all icons/screenshots 200, assetlinks package exactly com.hannusoft.easytallybooks, /privacy /terms /delete-account 390px no sideways scroll, /sw.js /offline.html 200, Super Admin guide bold Package ID line + Wrong signing key step with Use mine / Request upload key reset / keytool, bad fingerprint rejected; play-store-steps.md matches. Found and fixed 2 small frontend bugs (see updated_files).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/reports/gstr1", "issue": "ERP debit notes (voucher_type sales + doc_kind debit_note, invoice_no EDN/...) are reported in the B2B invoice table and counted in invoice_count (cdn/note_count stay 0). Amounts are right (as designed) but for GSTR-1 filing a debit note belongs in CDNR/CDNUR with note type D. Consider routing doc_kind=debit_note rows into cdn with type 'D' (positive sign)."},
+      {"endpoint": "POST /api/ca/clients/{bid}/bank/statements (own books)", "issue": "Upload itself (before any approval) auto-creates the bank ledger (e.g. 'State Bank of India A/c 5678') and sets its opening balance from the statement (₹1,00,000 in the sample) with no counter entry, so the business's trial balance gets an opening difference just from uploading. Pre-existing CA behaviour, but now exposed to every business on /ai-books; the brief says ledgers are created only on approval. Consider creating the bank ledger/opening only on first approval or asking the user."},
+      {"endpoint": "ERP add_note debit", "issue": "ERP debit notes take the next SAL/ voucher number (e.g. SAL/2026-27/0003) from the sales counter, so the internal sales voucher series has numbers used by debit notes. invoice_no is EDN/... so printing is fine; only cosmetic in Vouchers list/Dashboard Recent Transactions (shows 'Sales SAL/..../0003')."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AiUpload.jsx (CA Client Profile > Smart Accounting Assistant)", "issue": "FIXED: 'Bank Statement Upload' link used onClick={toBank}; ClientProfile's toBank(t) does setTab(t || 'bank'), so it got the click event and the whole tab area went blank. Changed to onClick={() => toBank()}. Verified: now opens client-tab-bank.", "selector": "[data-testid='ai-to-bank']", "priority": "HIGH"},
+      {"component": "PublicInvoice.jsx (/i/<token>)", "issue": "FIXED: page header used voucher_type only, so ERP debit notes showed 'Invoice EDN/...' above a DEBIT NOTE document. Now uses doc_kind || voucher_type; verified header 'Debit Note EDN/2026-27/0001'.", "selector": "body header title", "priority": "MEDIUM"},
+      {"component": "Vouchers list / VoucherDialog title / Dashboard recent transactions", "issue": "ERP debit note rows still show the type badge/label 'Sales' (VT[voucher_type]). Given the user complaint, consider showing 'Debit Note' when doc_kind === 'debit_note'.", "selector": "[data-testid^='voucher-row-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/ai-books Bank statement (own books)", "issues": ["Copy still says 'Bank ledger in client books' and 'No statements uploaded for this client yet.' on the user's own books - reword for own-books context."]},
+      {"screen": "/delete-account", "issues": ["'What should we delete?' uses a native <select> instead of the shadcn Select used elsewhere."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_round52_debitnote_ownbank.py", "/app/backend/tests/test_round49_notes_party_ewb.py", "/app/backend/tests/test_round48_playstore.py", "/app/backend/tests/ui_setup_r52.py", "/app/test_reports/pytest/r52.xml"],
+  "action_items": [
+    "Decide GSTR-1 treatment for ERP debit notes (doc_kind debit_note) - move them to CDNR/CDNUR with note type D instead of B2B invoices",
+    "Own-books bank upload: don't create the bank ledger + opening balance before approval (or confirm with the user) - it unbalances trial balance opening",
+    "Show 'Debit Note' label for doc_kind debit_note vouchers in Vouchers list, VoucherDialog title and Dashboard recent transactions",
+    "Reword 'client books' / 'for this client' texts in BankUpload when used from /ai-books"
+  ],
+  "critical_code_review_comments": [
+    "migrate_debit_notes only marks vouchers with voucher_type 'sales' and no doc_kind - correct and idempotent (second run 0 modified, entries/totals unchanged).",
+    "routes_vouchers.update_voucher keeps invoice_no from 'before' so EDN number survives edits; doc_kind is not in _prepare output - verify update_one $set of data does not drop doc_kind (it uses $set so it is kept).",
+    "bank_stmt.client_ctx now trusts user['business_id'] == bid with the signed-in role - good; other business still 403 (tested).",
+    "AiBooks toBank ignores the 'recon' argument from AiFinal (open('bank') -> toBank('recon')); on /ai-books it opens the upload sub-tab instead of Reconciliation."
+  ],
+  "updated_files": ["/app/frontend/src/components/ai/AiUpload.jsx", "/app/frontend/src/pages/PublicInvoice.jsx", "/app/backend/tests/test_round52_debitnote_ownbank.py", "/app/backend/tests/ui_setup_r52.py"],
+  "success_rate": {"backend": "100% (49/49 across 3 files)", "frontend": "95% (2 bugs found and fixed, 1 low label issue open)"},
+  "seed_data_creation": "TEST_R52 businesses (pytest ones auto-removed by conftest; UI ones + CA client + viewer deleted by id). On ravi@gupta.in: uploaded 1 SBI statement, approved+reversed 1 entry, rejected 1; afterwards deleted the statement, the cancelled PMT/2026-27/0001 voucher (payment counter reset to 0), and the 2 auto ledgers ('State Bank of India A/c 5678', 'Bank Charges'). Audit log rows for these actions remain. Delete-account UI submit was blocked by the 'Too many attempts' IP limit (round48 rate-limit test ran first from the same pod IP) - flow itself covered by test_round48 test_flow.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with export REACT_APP_BACKEND_URL=... and -n 0. test_round52_debitnote_ownbank.py covers A2/A3/C1-C3 API (uses subprocess to call erp_sales.migrate_debit_notes). ui_setup_r52.py creates 2 TEST businesses with sales/CN/DN + ERP CN/DN and writes /tmp/r52_ui.json (clean up by bid afterwards). Rejected bank rows are not counted as duplicates on re-upload (by design)."
+}

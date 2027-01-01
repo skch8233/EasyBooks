@@ -46,7 +46,7 @@ function goods(d) {
     <div class=r><div style="border:1px solid #c9d2df;background:#f3f5f9;padding:5px 12px;font-weight:700">${esc(d.copy || "Original for Recipient")}</div>${d.status === "cancelled" ? "<div class=cxl>CANCELLED</div>" : ""}</div>
   </div>
   <div class="box" style="margin-top:12px"><div class=grid2>
-    <div class=cell><div class=sec>Supplier Details</div><div style="font-weight:700;font-size:12.5px">${esc(c.company_name)}</div><div>${esc(c.address)}</div>
+    <div class=cell><div class=sec>${doc(d).issuer}</div><div style="font-weight:700;font-size:12.5px">${esc(c.company_name)}</div><div>${esc(c.address)}</div>
       ${c.gstin ? `<div><b>GSTIN:</b> ${esc(c.gstin)}</div>` : ""}${c.state ? `<div><b>State Name &amp; Code:</b> ${esc(stateLabel(c.state))}</div>` : ""}
       ${c.phone || c.email ? `<div>${c.phone ? `<b>Phone:</b> ${esc(c.phone)}` : ""}${c.phone && c.email ? "  |  " : ""}${c.email ? `<b>Email:</b> ${esc(c.email)}` : ""}</div>` : ""}</div>
     <div class=cell><div class=sec>${doc(d).word} Particulars</div><div><b>${doc(d).word} No.:</b> ${esc(d.number || "DRAFT")}</div><div><b>${doc(d).word} Date:</b> ${dmy(d.date).replace(/-/g, "/")}</div>
@@ -57,12 +57,12 @@ function goods(d) {
   </div><div class=grid2 style="border-top:1px solid #d5dbe5">${party(d.buyer, doc(d).party)}${party(cons, "Details of Consignee (Shipped To)")}</div></div>
   <table class=items style="margin-top:12px;border:1px solid #d5dbe5"><thead><tr><th class=c>S.No</th><th>Description of Goods / Services</th><th class=c>HSN/SAC</th><th class=c>Qty</th><th class=c>UQC</th><th class=r>Rate (₹)</th><th class=r>Disc. (₹)</th><th class=r>Taxable (₹)</th><th class=c>GST</th><th class=r>Total (₹)</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td colspan=3>Total</td><td class=c>${totQty}</td><td></td><td></td><td class=r>${amt(t.discount)}</td><td class=r>${amt(t.taxable)}</td><td></td><td class=r>${amt(t.total)}</td></tr></tfoot></table>
-  <div class=words><b>Total Invoice Value (in Words):</b> ${words(d.net)}.</div>
+  <div class=words><b>Total ${doc(d).word} Value (in Words):</b> ${words(d.net)}.</div>
   <div class="box pb" style="display:grid;grid-template-columns:1.25fr 1fr">
     <div class=cell><div class=sec>Bank Details</div>${c.bank_name ? `<div><b>Bank Name:</b> ${esc(c.bank_name)}</div>` : ""}<div><b>Account Name:</b> ${esc(c.company_name)}</div>
       ${c.bank_account ? `<div><b>Account No.:</b> ${esc(c.bank_account)}</div>` : ""}${c.bank_ifsc ? `<div><b>IFSC Code:</b> ${esc(c.bank_ifsc)}${c.bank_branch ? `  |  <b>Branch:</b> ${esc(c.bank_branch)}` : ""}</div>` : ""}
       ${c.upi_id ? `<div><b>UPI:</b> ${esc(c.upi_id)}</div>` : ""}${d.qr ? `<div style="margin-top:6px;display:flex;gap:8px;align-items:center"><img src="${d.qr}" style="width:84px"/><span class=muted>Scan to pay via UPI</span></div>` : ""}
-      <div class=sec style="margin-top:12px">Terms &amp; Conditions</div><div style="white-space:pre-line">${esc(d.terms || "1. Goods once sold will not be taken back or exchanged.\n2. Interest @ 18% p.a. will be charged on overdue payments.\n3. Subject to local jurisdiction.")}</div></div>
+      <div class=sec style="margin-top:12px">${doc(d).note ? "Note" : "Terms &amp; Conditions"}</div><div style="white-space:pre-line">${esc(doc(d).note || d.terms || "1. Goods once sold will not be taken back or exchanged.\n2. Interest @ 18% p.a. will be charged on overdue payments.\n3. Subject to local jurisdiction.")}</div></div>
     <div class=cell style="border-left:1px solid #d5dbe5"><div class=sec>Tax &amp; Amount Summary</div><table class=sum>
       <tr><td>Total Taxable Value</td><td class=r>${money(t.taxable)}</td></tr>
       <tr><td>Add: CGST${intra && t.cgst ? ` (${rateBreak(d.items, "cgst")})` : " (0%)"}</td><td class=r>${money(t.cgst)}</td></tr>
@@ -72,7 +72,7 @@ function goods(d) {
       <tr class=grand><td>Grand Total</td><td class=r>${money(t.total)}</td></tr>${extraRows(d)}
       ${d.extra?.length ? `<tr class=grand><td>Net Payable</td><td class=r>${money(d.net)}</td></tr>` : ""}</table></div>
   </div>
-  <div class="box pb" style="margin-top:14px;display:grid;grid-template-columns:1.25fr 1fr"><div class=cell><b>Declaration:</b><br/>We declare that this invoice shows the actual price of the goods and services described and that all particulars are true and correct.</div>
+  <div class="box pb" style="margin-top:14px;display:grid;grid-template-columns:1.25fr 1fr"><div class=cell><b>Declaration:</b><br/>We declare that this ${doc(d).word.toLowerCase()} shows the actual price of the goods and services described and that all particulars are true and correct.</div>
     <div class="cell r" style="border-left:1px solid #d5dbe5"><b>For ${esc(c.company_name)}</b><div style="height:52px;display:flex;justify-content:flex-end;align-items:center">${d.signature ? `<img class=sig src="${d.signature}"/>` : ""}</div>${esc(d.signatory || "Authorized Signatory")}</div></div>
   <div class=foot><span>Computer Generated ${esc(doc(d).foot)}</span><span>${esc(d.number || "")}</span></div></div>`;
 }
@@ -103,7 +103,7 @@ function service(d) {
       ${d.billing_period ? `<div><b>Billing Period:</b> ${esc(d.billing_period)}</div>` : ""}${d.project ? `<div><b>Project:</b> ${esc(d.project)}</div>` : ""}${d.po_reference ? `<div><b>PO / WO Ref.:</b> ${esc(d.po_reference)}</div>` : ""}</div></div>
   <table class=items style="margin-top:16px;border:1px solid #d5dbe5"><thead><tr><th class=c style="width:42px">S.No</th><th>Description of Services</th><th style="width:70px">SAC Code</th><th class=r style="width:120px">Taxable Value (₹)</th><th class=c style="width:60px">GST %</th><th class=r style="width:110px">Total (₹)</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td colspan=3>Total Service Value</td><td class=r>${amt(t.taxable)}</td><td></td><td class=r>${amt(t.total)}</td></tr></tfoot></table>
-  <div class=words style="border-left:4px solid #2f2a7a"><b>Total Invoice Value (in Words):</b> ${words(d.net)}.</div>
+  <div class=words style="border-left:4px solid #2f2a7a"><b>Total ${doc(d).word} Value (in Words):</b> ${words(d.net)}.</div>
   <div class="box pb" style="display:grid;grid-template-columns:1.3fr 1fr;margin-top:14px">
     <div class=cell><div class=sec>SAC-wise Tax Summary</div><table class=items style="border:1px solid #d5dbe5"><thead><tr style="--ac:#eef2f8"><th style="color:#1f2937">SAC</th><th class=r style="color:#1f2937">Taxable (₹)</th>
       ${intra ? `<th class=c style="color:#1f2937">CGST %</th><th class=r style="color:#1f2937">CGST (₹)</th><th class=c style="color:#1f2937">SGST %</th><th class=r style="color:#1f2937">SGST (₹)</th>` : `<th class=c style="color:#1f2937">IGST %</th><th class=r style="color:#1f2937">IGST Amt (₹)</th>`}</tr></thead><tbody>${sacRows}</tbody></table>
@@ -117,17 +117,17 @@ function service(d) {
       ${d.extra?.length ? `<tr class=grand><td>Net Payable</td><td class=r>${money(d.net)}</td></tr>` : ""}</table>
       <div class=muted style="font-style:italic;margin-top:8px">Note: Please quote Invoice No. <b>${esc(d.number || "")}</b> in all NEFT/RTGS payment advisories.</div></div>
   </div>
-  <div class="box pb" style="margin-top:14px;display:grid;grid-template-columns:1.3fr 1fr"><div class=cell><b>Terms &amp; Declaration:</b><div style="white-space:pre-line">${esc(d.terms || `1. Payment is due by the due date mentioned above.\n2. Applicable TDS may be deducted on the taxable value (₹${amt(t.taxable)}) and TDS certificate furnished.`)}</div><div style="margin-top:6px"><b>Declaration:</b> We declare that this invoice shows the actual price of the services described and that all particulars are true and correct.</div></div>
+  <div class="box pb" style="margin-top:14px;display:grid;grid-template-columns:1.3fr 1fr"><div class=cell><b>${doc(d).note ? "Note &amp; Declaration" : "Terms &amp; Declaration"}:</b><div style="white-space:pre-line">${esc(doc(d).note || d.terms || `1. Payment is due by the due date mentioned above.\n2. Applicable TDS may be deducted on the taxable value (₹${amt(t.taxable)}) and TDS certificate furnished.`)}</div><div style="margin-top:6px"><b>Declaration:</b> We declare that this ${doc(d).word.toLowerCase()} shows the actual price of the services described and that all particulars are true and correct.</div></div>
     <div class="cell r" style="border-left:1px solid #d5dbe5"><b style="color:#2f2a7a">For ${esc(c.company_name)}</b><div style="height:52px;display:flex;justify-content:flex-end;align-items:center">${d.signature ? `<img class=sig src="${d.signature}"/>` : ""}</div>${esc(d.signatory || "Authorized Signatory")}</div></div>
   <div class=foot><span>Computer Generated ${esc(doc(d).foot)} — Valid Without Physical Signature if Digitally Signed</span><span>${esc(d.number || "")}</span></div></div>`;
 }
 
 const NOTE_SUB = "Issued under Section 34 of CGST Act, 2017 &amp; Rule 53 of CGST Rules";
 const DOCS = {
-  credit_note: { title: "CREDIT NOTE", sub: NOTE_SUB, word: "Credit Note", foot: "Credit Note", party: "Details of Recipient (Party)" },
-  debit_note: { title: "DEBIT NOTE", sub: NOTE_SUB, word: "Debit Note", foot: "Debit Note", party: "Details of Party (Supplier)" },
+  credit_note: { title: "CREDIT NOTE", sub: NOTE_SUB, word: "Credit Note", foot: "Credit Note", party: "Details of Party", issuer: "Issuer Details", note: "This credit note reduces the value of the original invoice mentioned above. The recipient should reverse the input tax credit to this extent." },
+  debit_note: { title: "DEBIT NOTE", sub: NOTE_SUB, word: "Debit Note", foot: "Debit Note", party: "Details of Party", issuer: "Issuer Details", note: "This debit note adjusts the value of the original invoice or bill mentioned above." },
 };
-const doc = (d) => DOCS[d.doc_type] || { title: "TAX INVOICE", sub: "Issued under Section 31 of CGST Act, 2017 &amp; Rule 46 of CGST Rules", word: "Invoice", foot: "Tax Invoice", party: "Details of Receiver (Billed To)" };
+const doc = (d) => DOCS[d.doc_type] || { title: "TAX INVOICE", sub: "Issued under Section 31 of CGST Act, 2017 &amp; Rule 46 of CGST Rules", word: "Invoice", foot: "Tax Invoice", party: "Details of Receiver (Billed To)", issuer: "Supplier Details", note: "" };
 
 export const renderGstBody = (d) => `<style>${CSS}</style><div class=gi data-testid="gst-invoice-${d.fmt}">${d.fmt === "service" ? service(d) : goods(d)}</div>`;
 export const renderGstPage = (d) => `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${esc(doc(d).foot)} ${esc(d.number)}</title><style>@page{size:A4;margin:12mm}body{margin:0}</style></head><body>${renderGstBody(d)}</body></html>`;
@@ -140,9 +140,9 @@ export function fromVoucher(v, s, p = {}, extra = {}) {
   const m = meta(v.gst_meta);
   const items = (v.items || []).map((i) => ({ ...i, unit: i.unit || "", discount: 0, taxable: i.amount, total: i.total }));
   const t = v.totals || { taxable: v.amount, cgst: 0, sgst: 0, igst: 0, total: v.amount };
-  return { fmt: v.invoice_format || "goods", doc_type: v.voucher_type, company: s || {}, number: v.invoice_no || v.voucher_no, date: v.date, status: v.status, gst_type: v.gst_type,
+  return { fmt: v.invoice_format || "goods", doc_type: v.doc_kind || v.voucher_type, company: s || {}, number: v.invoice_no || v.voucher_no, date: v.date, status: v.status, gst_type: v.gst_type,
     buyer: { name: v.party_name, address: p.address, gstin: p.gstin, state: p.state }, ...m, place_of_supply: m.place_of_supply || p.state || s?.state,
-    items, totals: { ...t, discount: 0 }, net: t.total, terms: s?.invoice_terms, project: v.project_code ? `${v.project_code} · ${v.project_name}` : "", po_reference: v.reference_no, ...extra };
+    items, totals: { ...t, discount: 0 }, net: t.total, terms: ["credit_note", "debit_note"].includes(v.doc_kind || v.voucher_type) ? "" : s?.invoice_terms, project: v.project_code ? `${v.project_code} · ${v.project_name}` : "", po_reference: v.reference_no, ...extra };
 }
 
 export function fromErp(doc, company, extra = {}) {

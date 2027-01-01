@@ -232,6 +232,19 @@ async def startup():
         await business.migrate_legacy()
     except Exception as exc:  # old books must never stop the app from opening
         logger.exception("legacy migration failed: %s", exc)
+    try:
+        import erp_sales
+        if (n := await erp_sales.migrate_debit_notes()):
+            logger.info("marked %s older ERP debit notes as debit notes", n)
+    except Exception as exc:
+        logger.exception("debit note migration failed: %s", exc)
+    if not OFFLINE:
+        try:
+            import payments_manual
+            if await payments_manual.migrate_upi():
+                logger.info("updated saved UPI ID to the new YES BANK ID")
+        except Exception as exc:
+            logger.exception("UPI migration failed: %s", exc)
     if OFFLINE:
         return
     try:

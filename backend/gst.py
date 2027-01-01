@@ -54,6 +54,8 @@ async def gstr1(month: str = MONTH, user=Depends(ANY)):
                    "place_of_supply": pos, "rate": rate, "invoice_value": v["totals"].get("total", 0), **{k: _f(x) for k, x in r.items()}}
             if v["voucher_type"] == "credit_note":
                 cdn.append({**row, "note_type": "Credit Note"})
+            elif v.get("doc_kind") == "debit_note":  # ERP debit note issued to the customer: CDNR/CDNUR note type D (adds tax)
+                cdn.append({**row, "note_type": "Debit Note"})
             elif gstin:
                 b2b.append(row)
             else:
@@ -64,10 +66,12 @@ async def gstr1(month: str = MONTH, user=Depends(ANY)):
     b2c_rows = [{"place_of_supply": pos, "rate": rate, **{k: _f(x) for k, x in a.items()}} for (pos, rate), a in sorted(b2c.items())]
     hsn_rows = [{"hsn": h, "rate": rate, "qty": round(a["qty"], 3), **{k: _f(a[k]) for k in ("taxable",) + HEADS},
                  "total": _f(a["taxable"] + sum(a[x] for x in HEADS))} for (h, rate), a in sorted(hsn.items())]
-    out, cn = _tot(b2b + b2c_rows), _tot(cdn)
+    out, cn = _tot(b2b + b2c_rows), _tot([c for c in cdn if c["note_type"] == "Credit Note"])
+    dn = _tot([c for c in cdn if c["note_type"] == "Debit Note"])
     return {"month": month, "gstin": s.get("gstin", ""), "b2b": b2b, "b2c": b2c_rows, "cdn": cdn, "hsn": hsn_rows,
-            "summary": {"b2b": _tot(b2b), "b2c": _tot(b2c_rows), "cdn": cn,
-                        "net": {k: _f(out[k] - cn[k]) for k in out}, "invoice_count": sum(1 for v in vs if v["voucher_type"] == "sales"),
+            "summary": {"b2b": _tot(b2b), "b2c": _tot(b2c_rows), "cdn": cn, "debit_notes": dn,
+                        "net": {k: _f(out[k] + dn[k] - cn[k]) for k in out},
+                        "invoice_count": sum(1 for v in vs if v["voucher_type"] == "sales" and v.get("doc_kind") != "debit_note"),
                         "note_count": len({c["voucher_no"] for c in cdn}), "b2b_count": len({r["voucher_no"] for r in b2b}), "b2c_count": len(b2c_docs)}}
 
 

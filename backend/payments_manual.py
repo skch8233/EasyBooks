@@ -18,7 +18,9 @@ from superadmin import SUPER
 router = APIRouter(prefix="/api")
 GST = 0.18
 DETAILS = {"holder": "Hannusoft Private Limited", "bank": "YES BANK Ltd.", "branch": "Indirapuram: GR FLR, BG 16,17, Aditya City Center, Plot No 3, Vaibhav Khand, Indirapuram, Ghaziabad, Uttar Pradesh 201012",
-           "account_type": "Current", "account_no": "012761900008406", "ifsc": "YESB0000127", "upi_id": "yespay.mabs0127619IKIT8406@yesbankltd"}
+           "account_type": "Current", "account_no": "012761900008406", "ifsc": "YESB0000127", "upi_id": "yespay.bizsbiz328266@yesbankltd"}
+OLD_UPI = ("yespay.mabs0127619IKIT8406@yesbankltd",)
+QR_PATH = "/pay/yesbank-upi-qr.jpg"
 OFFER = {"enabled": True, "limit": 2000, "year": 4000, "two_year": 6000, "multi_year": 6000, "multi_two_year": 9000}
 
 
@@ -35,6 +37,19 @@ async def offer() -> dict:
     o.update(used=used, left=max(o["limit"] - used, 0))
     o["active"] = bool(o["enabled"]) and o["left"] > 0
     return o
+
+
+async def migrate_upi() -> int:
+    r = await db.platform_settings.update_one({"_id": "payment_details", "upi_id": {"$in": list(OLD_UPI)}}, {"$set": {"upi_id": DETAILS["upi_id"]}})
+    return r.modified_count
+
+
+def _pay_block(d: dict) -> str:
+    from html import escape
+    from emailer import site_url
+    base = site_url()
+    img = f'<p><img src="{base}{QR_PATH}" alt="YES BANK UPI QR" width="220" style="width:220px;height:auto"></p>' if base.startswith("https://") else ""
+    return (f"<p><b>Pay to {escape(d['holder'])}</b><br>UPI ID: <b>{escape(d['upi_id'])}</b><br>{escape(d['bank'])}, A/c {escape(d['account_no'])}, IFSC {escape(d['ifsc'])}</p>{img}")
 
 
 @router.get("/public/payment-details")
@@ -284,10 +299,10 @@ async def _mail(r: dict, ok: bool, note: str, out: dict):
     q = r["quote"]
     if ok:
         extra = f"<p>Licence key: <b>{out['licence_key']}</b></p>" if out.get("licence_key") else f"<p>{out['ai_credits']:,} AI credits are added. AI credit balance: {out['ai_balance']:,g}.</p>" if out.get("ai_credits") else f"<p>Your plan is active till {str(out.get('new_expiry') or '')[:10]}.</p>"
-        html = f"<p>Hello,</p><p>We received your payment of Rs {q['total']:,} (UTR {r['utr']}) for {q['name']}. Thank you.</p>{extra}<p>EASYTALLY BOOKS - Hannusoft</p>"
+        html = f"<p>Hello,</p><p>We received your payment of Rs {q['total']:,} (UTR {r['utr']}) for {q['name']}. Thank you.</p>{extra}<p>For renewals and top-ups, scan our official UPI QR:</p>{_pay_block(await details())}<p>EASYTALLY BOOKS - Hannusoft</p>"
         subject = "Payment received - EASYTALLY BOOKS"
     else:
-        html = f"<p>Hello,</p><p>We could not verify your payment with UTR {r['utr']} for {q['name']}.</p><p>Reason: {note}</p><p>Please reply to this email or submit the correct UTR.</p><p>EASYTALLY BOOKS - Hannusoft</p>"
+        html = f"<p>Hello,</p><p>We could not verify your payment with UTR {r['utr']} for {q['name']}.</p><p>Reason: {note}</p><p>Please reply to this email or submit the correct UTR.</p>{_pay_block(await details())}<p>EASYTALLY BOOKS - Hannusoft</p>"
         subject = "Payment not verified - EASYTALLY BOOKS"
     try:
         await send_email(to=r["email"], subject=subject, html=html)

@@ -61,8 +61,9 @@ class MatchIn(BaseModel):
 
 async def client_ctx(bid: str, user=Depends(ANY)) -> dict:
     home = user.get("home_business_id") or user["business_id"]
-    if bid == home:
-        raise HTTPException(403, "Bank Statement Upload is for CA client businesses. Open it from CA Clients > client profile.")
+    if bid == user["business_id"]:
+        # own books (Smart Accounting page) or the client the CA is working in: the signed-in role applies
+        return {**user, "business_id": bid, "home_business_id": home, "own_books": True}
     m = await db.memberships.find_one({"user_id": user["id"], "business_id": bid}, NO_ID)
     if not m:
         raise HTTPException(403, "You do not have access to this client")
@@ -312,8 +313,9 @@ async def upload(file: UploadFile = File(...), bank_key: str = Form(...), bank_l
         bname = f"{BANKS[bank_key][0] if bank_key != 'other' else 'Bank'}{' A/c ' + res['meta']['account_no'][-4:] if res['meta'].get('account_no') else ''}"
         bank_led = _find(ledgers, bname, ["bank"])[0] or await _mk_ledger(ctx, bname, "bank", ledgers)
     val = _validate(rows, res["meta"])
-    if bank_led.get("auto_from_bank") and val["opening"] is not None and not await db.vouchers.count_documents({"business_id": bid, "entries.ledger_id": bank_led["id"]}) \
-            and not bank_led.get("opening_balance"):
+    # own books: never change opening balances just by uploading (it would unbalance the trial balance); CA client books keep the old behaviour
+    if not ctx.get("own_books") and bank_led.get("auto_from_bank") and val["opening"] is not None \
+            and not await db.vouchers.count_documents({"business_id": bid, "entries.ledger_id": bank_led["id"]}) and not bank_led.get("opening_balance"):
         ob = val["opening"]
         await db.ledgers.update_one({"id": bank_led["id"]}, {"$set": {"opening_balance": abs(ob), "opening_type": "Dr" if ob >= 0 else "Cr"}})
     sid = new_id()

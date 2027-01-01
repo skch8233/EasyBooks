@@ -122,6 +122,8 @@ def build(f: dict, s: dict) -> dict:
 def _schema_errors(doc: dict) -> list:
     msgs, seen = [], set()
     for e in sorted(Validator(SCHEMA).iter_errors(doc), key=lambda e: [str(p) for p in e.path]):
+        if e.path and e.path[-1] in ("fromPincode", "toPincode") and e.validator in ("minimum", "maximum"):
+            continue  # the rule check below gives one clear "must be 6 digits" message
         if e.instance == "URP" and e.path and e.path[-1] in ("fromGstin", "toGstin"):
             continue  # Validations sheet rule 8: unregistered party is passed as URP
         path = [p for p in e.path if p != "billLists" and not isinstance(p, int)]
@@ -184,8 +186,8 @@ def validate(doc: dict, today: str = "") -> list:
         e.append("For import, the bill-from state must be 'Other Country' (99)")
     if not b.get("fromTrdName") or not b.get("toTrdName"):
         e.append(f"{'Recipient' if out else 'Supplier'} name is required")
-    if not (0 < int(b.get("transDistance") or 0) <= 4000):
-        e.append("Approximate distance must be 1 to 4000 km")
+    if not (0 <= int(b.get("transDistance") or 0) <= 4000):
+        e.append("Approximate distance must be 0 to 4000 km (0 lets the portal work it out from the pincodes)")
     mode = b.get("transMode")
     if mode not in MODE:
         e.append("Choose a transport mode")

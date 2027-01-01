@@ -32,8 +32,11 @@ export const PaymentDetails = ({ amount, note = "EASYTALLY BOOKS" }) => {
   }, [d, amount, note]);
   if (!d) return null;
   return (
-    <div className="grid gap-5 rounded-xl border bg-white p-5 md:grid-cols-[220px_1fr]" data-testid="payment-details">
-      <div className="text-center">{qr && <img src={qr} alt="UPI QR code" className="mx-auto h-[220px] w-[220px]" data-testid="payment-upi-qr" />}<div className="mt-1 text-xs text-slate-500">Scan with any UPI app{amount ? ` - Rs ${Number(amount).toLocaleString("en-IN")}` : ""}</div></div>
+    <div className="grid gap-5 rounded-xl border bg-white p-5 lg:grid-cols-[auto_1fr]" data-testid="payment-details">
+      <div className="flex flex-wrap justify-center gap-4">
+        <div className="text-center"><img src="/pay/yesbank-upi-qr.jpg" alt="Official YES BANK UPI QR of Hannusoft Private Limited" className="mx-auto h-[260px] w-auto rounded-md border" data-testid="payment-official-qr" /><div className="mt-1 text-xs text-slate-500">Official YES BANK QR</div></div>
+        {qr && amount && <div className="text-center"><img src={qr} alt="UPI QR code with amount" className="mx-auto h-[180px] w-[180px]" data-testid="payment-upi-qr" /><div className="mt-1 max-w-[180px] text-xs text-slate-500">Or scan to pay Rs {Number(amount).toLocaleString("en-IN")} (amount filled in)</div></div>}
+      </div>
       <div>
         <div className="mb-2 font-heading font-bold">Pay to {d.holder}</div>
         <Row l="UPI ID" v={d.upi_id} testid="payment-upi-id" /><Row l="Bank" v={d.bank} testid="payment-bank" /><Row l="Account no." v={d.account_no} testid="payment-account" />

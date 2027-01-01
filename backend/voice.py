@@ -359,7 +359,7 @@ async def ask(body: AskIn, user=Depends(ANY)):
         await _refund(bid, s["per_command"], user, "Voice: AI could not answer, credit returned", sid)
         raise HTTPException(502, "The AI could not understand that right now. Your credit was returned. Please try again.")
     try:
-        doc = await _process(user, body, ai, sid, s)
+        doc = json.loads(json.dumps(await _process(user, body, ai, sid, s), default=float))
     except Exception:
         await _refund(bid, s["per_command"], user, "Voice: could not prepare, credit returned", sid)
         raise HTTPException(502, "Could not prepare that. Your credit was returned. Please try again or say it another way.")

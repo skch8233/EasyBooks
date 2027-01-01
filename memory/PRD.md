@@ -451,3 +451,15 @@ JWT email/password; roles Admin / Accountant / Viewer; single company + FY manag
 - Root cause: VERSION.txt stayed 1.0.30, so later code was rebuilt as "1.0.30" (tag offline-final-v1.0.30-<time>). itr_schema.py and ewb_schema.py import jsonschema, which was missing from requirements-offline.txt, so the server crashed on import. ewb_schema.json was also outside the bundled assets.
 - Fix: jsonschema in requirements-offline plus PyInstaller collect-all; ewb_schema.json moved to backend/assets; server.py loads feature modules one by one (LOAD_ERRORS, /api/health disabled_features); online-only voice/playstore/payments_manual routers skipped offline; migrate_legacy wrapped in try; offline_server.py writes logs/server-startup.log and server-app.log; main.js writes logs/server.log and database.log, stops a leftover server, reuses a running DB, catches early exit, shows log paths with an "Open log folder" button; workflow self-test step; VERSION 1.0.31.
 - Verified: clean venv from requirements-offline with internet blocked; v1.0.29 data opened by v1.0.30 then by the new code. Customer steps: offline/CUSTOMER-RECOVERY.md.
+
+## Round 49 follow-ups, Round 48 readiness, Round 52 (Dec 2026)
+- Notes print with Issuer Details, note wording and a Note block, no sales terms. E-way: one pincode message, distance 0-4000.
+- ERP debit notes: voucher_type sales (posting/GST unchanged) + doc_kind debit_note + invoice_no EDN; startup migrate_debit_notes (idempotent); GSTR-1 lists them in CDN as Debit Note (net = out + dn - cn), not as invoices.
+- Play Store: guide + play-store-steps.md with bold Package ID com.hannusoft.easytallybooks and a Wrong signing key step; readiness check passed.
+- Round 52: Smart Accounting > Bank statement tab (OwnBank.jsx) reuses the CA bank engine for own books; client_ctx allows the signed-in business; own-books upload no longer sets the bank opening balance.
+- Backlog: Debit Note label in voucher lists/dialog; own-books copy says "client"; bank ledger still auto-created at upload (opening not set); AiBooks toBank ignores recon.
+
+## Payment details update (Jan 2027)
+- UPI ID replaced everywhere with yespay.bizsbiz328266@yesbankltd (default + saved Super Admin setting migrated at startup, idempotent).
+- Official YES BANK QR saved at frontend/public/pay/yesbank-upi-qr.jpg; shown on Pricing, Subscription, Buy, Voice AI credits (shared PaymentDetails) and in payment received/not-verified emails. Amount-filled generated QR kept (uses new ID) when an amount is known.
+- Fixed Voice Accounting 500 when a report answer contained Decimal values.
